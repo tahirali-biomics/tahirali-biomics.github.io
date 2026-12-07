@@ -1,0 +1,2 @@
+Window_size_bp	Minimum_SNPs	Original_valid_SNPs	SNPs_in_complete_windows	SNPs_in_terminal_windows	SNPs_in_eligible_windows	Total_complete_windows	Eligible_windows	Empty_windows	Low_SNP_windows	Candidate_windows	Background_windows	Zero_FST_windows	Candidate_mean_FST	Background_mean_FST	Delta_mean_FST
+10000	1	648916	648735	181	648735	11911	10975	936	0	476	10499	0	0.0391389177835316	0.0391687885373141	-2.98707537824613e-05

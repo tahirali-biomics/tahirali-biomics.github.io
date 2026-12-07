@@ -1,0 +1,3 @@
+Test	Gene_statistic	Tested_terms	Nominal_p_below_005	BH_below_005	BH_pass_percent
+Fisher	Maximum SNP FST per gene	2412	155	0	0
+KS	Maximum SNP FST per gene	2412	383	17	0.704809286898839

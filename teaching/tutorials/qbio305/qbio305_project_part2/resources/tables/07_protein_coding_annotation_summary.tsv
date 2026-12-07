@@ -1,0 +1,2 @@
+Course_genes	Reference_genes	Shared_genes	Reference_only_genes	Course_only_genes	Reference_loci_represented_percent	Course_loci_found_in_reference_percent	Jaccard_similarity
+27206	26896	26162	734	1044	97.2709696609161	96.1626111887084	0.936363636363636
