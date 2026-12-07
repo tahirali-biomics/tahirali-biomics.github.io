@@ -7573,7 +7573,9 @@ border-radius: 12px;
 (function () {
   function addCopyButtons() {
     document.querySelectorAll('pre.r, pre.bash, pre.sourceCode').forEach(function (pre) {
-      if (!pre.querySelector('code') || pre.querySelector('.code-copy-button') ||
+      var quartoScaffold = pre.closest('.code-copy-outer-scaffold');
+      if ((quartoScaffold && quartoScaffold.querySelector('.code-copy-button')) ||
+          !pre.querySelector('code') || pre.querySelector('.code-copy-button') ||
           (pre.parentElement && pre.parentElement.querySelector('.code-copy-button')) ||
           pre.closest('.qbio-copy-wrap')) return;
       var code = pre.querySelector('code');
