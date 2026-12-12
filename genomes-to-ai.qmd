@@ -33,6 +33,32 @@ listing:
 </figure>
 ```
 
+<!-- BEGIN POPGENLM-V04-RETROSPECTIVE -->
+```{=html}
+<style>
+#popgenlm-v04-field-note {display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);gap:1.6rem;align-items:center;margin:1.8rem 0 2.8rem;padding:clamp(1rem,3vw,2rem);border:1px solid #c8d7d6;border-radius:16px;background:#faf9f4;}
+#popgenlm-v04-field-note img {display:block;width:100%;height:auto;object-fit:contain;border-radius:6px;}
+#popgenlm-v04-field-note h2 {margin:.3rem 0 .8rem;font-size:clamp(1.4rem,2.4vw,2rem);line-height:1.2;}
+#popgenlm-v04-field-note .field-note-date {font-size:.82rem;color:#596565;}
+#popgenlm-v04-field-note .field-note-kicker {font-size:.8rem;letter-spacing:.08em;text-transform:uppercase;color:#355b67;font-weight:700;}
+#popgenlm-v04-field-note .field-note-actions {display:flex;flex-wrap:wrap;gap:.7rem;}
+@media (max-width:760px) {#popgenlm-v04-field-note {grid-template-columns:1fr;}}
+</style>
+<section id="popgenlm-v04-field-note" aria-labelledby="popgenlm-v04-field-note-title">
+ <a href="posts/2026-12-12-can-ai-help-us-decide-which-dna-changes-to-study-first/index.html" aria-label="Read the PopGenLM v0.4 release retrospective"><img src="assets/writings/popgenlm-v04-final-slide.webp" alt="PopGenLM v0.4 overview: the workflow, shortlist gains and losses, and limits of plant transfer predictions." loading="lazy"></a>
+ <div>
+  <div class="field-note-kicker">Latest field note · PopGenLM v0.4 retrospective</div>
+  <h2 id="popgenlm-v04-field-note-title">Can AI help us decide which DNA changes to study first?</h2>
+  <p>A model score changed the experimental shortlist. The next question is what that change actually tells a biologist.</p>
+  <p>Botanic1-S at 4 kb recovered 19/34 association targets versus 17/34 for the matched baseline. Three entered the top five; one left. Causal-SNP recovery remains unestimable.</p>
+  <p class="field-note-date">12 December 2026 · v0.4.0 stable · v0.5 in development</p>
+  <div class="field-note-actions"><a class="button-primary" href="posts/2026-12-12-can-ai-help-us-decide-which-dna-changes-to-study-first/index.html">Read the field note</a><a class="button-secondary" href="https://colab.research.google.com/github/tahirali-biomics/popgenlm-bench/blob/v0.4.0/notebooks/v0.4/popgenlm-v04-overview.ipynb">Open v0.4 Colab</a></div>
+ </div>
+</section>
+```
+<!-- END POPGENLM-V04-RETROSPECTIVE -->
+
+
 ## Why this journey begins with data
 
 Biology has always been an information science. Taxonomists organised visible diversity; geneticists inferred inheritance from crosses; population geneticists turned allele frequencies into models of drift, selection, migration, and demography. The computational scale changed gradually and then dramatically. Handwritten observations became databases. Individual loci became whole genomes. Sanger sequencing gave way to high-throughput short reads, long reads, chromosome-scale assemblies, population resequencing, metagenomes, single-cell measurements, spatial assays, and continuous environmental data.
