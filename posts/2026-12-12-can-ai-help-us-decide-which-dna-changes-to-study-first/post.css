@@ -1,0 +1,10 @@
+/* Scoped article rules; no shared stylesheet is changed. */
+main.content {max-width: 1040px;}
+main.content p, main.content li {line-height:1.75;}
+main.content figure {margin:2rem auto;}
+main.content figure img {display:block;width:100%;height:auto;object-fit:contain;max-height:none;}
+main.content figcaption {color:#596565;font-size:.88rem;line-height:1.55;}
+main.content table {display:block;max-width:100%;overflow-x:auto;font-size:.9rem;}
+main.content th, main.content td {min-width:110px;vertical-align:top;}
+main.content a {text-underline-offset:.18em;}
+@media (max-width:640px) {main.content table {font-size:.82rem;}main.content th, main.content td {min-width:125px;}}

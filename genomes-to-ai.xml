@@ -18,6 +18,7 @@
 </image>
 <generator>quarto-1.8.24</generator>
 <lastBuildDate>Sun, 30 Aug 2026 22:00:00 GMT</lastBuildDate>
+<item><title>Can AI help us decide which DNA changes to study first?</title><link>https://tahirali-biomics.github.io/posts/2026-12-12-can-ai-help-us-decide-which-dna-changes-to-study-first/</link><guid isPermaLink="true">https://tahirali-biomics.github.io/posts/2026-12-12-can-ai-help-us-decide-which-dna-changes-to-study-first/</guid><pubDate>Sat, 12 Dec 2026 09:00:00 +0100</pubDate><description>A PopGenLM v0.4 retrospective: Botanic1-S recovered 19/34 association targets versus 17/34 for the matched baseline. Three entered the top five; one left. Association recovery does not establish causal nucleotides.</description></item>
 <item>
   <title>Why I am building PopGenLM Bench</title>
   <dc:creator>Dr Tahir Ali</dc:creator>
