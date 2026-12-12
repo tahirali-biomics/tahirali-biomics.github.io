@@ -12,6 +12,8 @@ import re
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from repair_sitemap_lastmod import main as repair_sitemap_lastmod
+
 
 ROOT = Path(__file__).resolve().parents[1]
 SITE = ROOT / "_site"
@@ -86,6 +88,7 @@ def main() -> None:
         raise RuntimeError(f"Archived HTML not copied to site: {missing[0]}")
     changed = sum(repair_page(page, assets) for page in pages)
     print(f"Checked {len(pages)} archived pages; updated stylesheet links in {changed}")
+    repair_sitemap_lastmod()
 
 
 if __name__ == "__main__":

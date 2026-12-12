@@ -1,7 +1,12 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <!-- index.qmd last committed at 2026-09-03T18:19:16+02:00 (9d0ce7c); Projects source updated 2026-12-11. -->
   <url>
     <loc>https://tahirali-biomics.github.io/index.html</loc>
-    <lastmod>2025-09-18T12:36:29.680Z</lastmod>
+    <lastmod>2026-09-03</lastmod>
+  </url>
+  <url>
+    <loc>https://tahirali-biomics.github.io/projects.html</loc>
+    <lastmod>2026-12-11</lastmod>
   </url>
 </urlset>
