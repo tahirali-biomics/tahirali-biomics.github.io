@@ -34,9 +34,27 @@ body-classes: popgenlm-page
 
 <p class="status-badge blue">Development staging · v0.4.0 remains the latest release</p>
 
+When several DNA changes are inherited together, it can be hard to tell which one influences how much RNA a gene produces. If you can test only a few candidates in the lab, which would you choose? PopGenLM Bench uses *Arabidopsis* data to ask whether predictions from DNA add useful evidence to the measurements and evolutionary information biologists already use.
+
+v0.5 asks two questions: **How well can a model predict a gene's RNA abundance from its DNA sequence?** And **if one DNA letter changes, how much does the model predict that expression will change?** For example, among linked changes near a gene, a large predicted change might help choose a candidate for a reporter assay, which measures how a DNA fragment affects gene activity. The prediction helps decide what to test; only an experiment can measure the effect.
+
 v0.5 extends the benchmark from variant prioritization to two separate questions: how sequence models rank Arabidopsis variants, and whether sequence-derived representations can predict measured gene expression or paired regulatory allele effects. The engineering work adds reference/alignment contracts, model-specific provenance, separately supervised expression heads, family-aware gene splits, shared metrics and CPU-recomputed figures. Sequence likelihood and conservation remain variant/conservation evidence; they are not expression. A supervised head is an additional trained predictor and is labelled separately from the underlying sequence model.
 
 **Every result on the inspected 300-gene set and the published v0.4 loci is development evidence.** The expression set has already influenced implementation. The additional 600 genes remain reserved and unscored; they will be opened only after the complete preprocessing, model/checkpoint, metric and comparison protocol is frozen. New independent variant loci are a separate unfinished endpoint: the expression reserve cannot replace them. Held-out association-signal recovery is not causal-nucleotide validation.
+
+### 18 December 2026 · What the new local checks show {#v05-december-update}
+
+On the **same 255 previously inspected development-test genes**, the one-fit Basenji-5K Arabidopsis reimplementation predicted median expression with RMSE **0.875**, versus **0.903** for the matched training-mean baseline. Its separate maximum-expression fit had RMSE **0.702**, versus **0.686** for that baseline, so the maximum fit performed worse. RMSE summarizes prediction error; lower is better. These are log<sub>10</sub>(TPM + 0.1) units, where TPM is an RNA-abundance measure. The inspected genes have influenced development, so these numbers are not independent validation or a comparison of the original published *B. napus* model.
+
+Both Basenji fits also produced locally checked REF/ALT predictions for **271 of the 1,205 existing candidate DNA changes**. The others were excluded by the frozen input rules: **206** fall in masked protein-coding sequence, **506** lie outside the model's sequence window, and **222** lack sufficiently resolved transcript boundaries. ALT−REF here means the predicted expression with the alternative DNA letter minus that with the reference letter. Checks of the paired calculation passed; measured allele effects and causal tests are pending. The absolute-expression errors above answer a different question from these predicted allele changes.
+
+The locally checked Xpresso **without half-life** reimplementation covers **435/1,205** paired candidates, with **359** coding-sequence masked and **411** outside its window; its focused figure uses saved predictions. Full Xpresso still has unresolved transcript input boundaries and lacks a verified original trained checkpoint. Corrected nemo paired tables have separate verified paths for an Arabidopsis native **reimplementation**, a *B. napus* to Arabidopsis transfer ridge, and a *B. napus* scalar head (**507/1,205** covered on each path). Agreement of local calculations does not establish scalar-head calibration, the paper's exact native result, or biological effect accuracy. [Read the model and task status](#v05-model-status) and [the original Figure 2 scope](#original-figure-2-plan-and-unfinished-work).
+
+### Try it in Colab {#v05-try-colab}
+
+[**Open the pinned Panel D notebook in Colab**](https://colab.research.google.com/github/tahirali-biomics/popgenlm-bench/blob/8601f6eefa4bb111ecee5c64ac29c2269c2a49be/notebooks/v0.5/nemo_figure2_panel_d_public.ipynb) to redraw one development-only Arabidopsis expression panel from saved public plotting data. It **does not run model inference** or reproduce all of Figure 2. Its immutable source and public downloads passed local checks; the Colab URL returned HTTP 200, but an interactive preview, hosted execution and reproduction by an independent researcher have not been recorded.
+
+The overview, Xpresso, nemo and Basenji focused notebooks have local CPU execution evidence, but **no v0.5 Colab link is ready for them**: their exact notebook sources still need immutable public revisions and their permitted input packages need public access and verification. The overview's public *inputs* passed anonymous download checks; its notebook source remains unpublished. Those checks do not imply hosted Colab execution. The released [v0.4.0 overview Colab](https://colab.research.google.com/github/tahirali-biomics/popgenlm-bench/blob/v0.4.0/notebooks/v0.4/popgenlm-v04-overview.ipynb) remains available separately.
 
 ### Current model and task coverage {#v05-model-status}
 
@@ -62,10 +80,10 @@ The table retains the complete 22-row model/architecture/baseline scope. “Eval
 | nemo90 | scientifically not applicable | planned | planned | planned | planned |
 | nemo80 | scientifically not applicable | planned | planned | planned | planned |
 | Xpresso | scientifically not applicable | planned | planned | planned | planned |
-| Xpresso without halflife | scientifically not applicable | evaluated | planned | planned | planned |
+| Xpresso without half-life | scientifically not applicable | evaluated | locally verified paired predictions; biological effects pending | planned | focused figure/notebook locally verified; public inputs pending |
 | PhytoExpr ensemble / CNN | scientifically not applicable | planned | planned | planned | planned |
 | PhytoExpr transformer | scientifically not applicable | planned | planned | planned | planned |
-| Basenji-5K | scientifically not applicable | planned | planned | planned | planned |
+| Basenji-5K · Arabidopsis reimplementation | scientifically not applicable | median and maximum one-fit development results verified | 271 paired predictions per fit verified; measured effects pending | original B. napus and further folds/transfers pending | median/maximum figures and notebooks locally verified; public pins pending |
 | Training mean | scientifically not applicable | evaluated | planned | evaluated | implementing |
 | GC/mask ridge | scientifically not applicable | evaluated | planned | evaluated | implementing |
 | 3-mer ridge | scientifically not applicable | evaluated | planned | evaluated | implementing |
@@ -76,6 +94,8 @@ The table retains the complete 22-row model/architecture/baseline scope. “Eval
 The original PlantCaduceus checkpoint remains **l32**, not a verified Small model. GPN-MSA’s locally pinned runtime is distinct from its upstream status: current upstream deprecates GPN-MSA in favor of GPN-Star and supports inference only; no compatible plant-trained checkpoint has been verified here. The Arabidopsis engineering POC is not published-model performance. GPN-Star has an Arabidopsis checkpoint/alignment and completed local inference, but its exact TAIR10 checkpoint-generation/context/calibration manifest remains unresolved. A 209-variant chromosome-1 audit gives FP16 signed calibrated-LLR MAE 0.000703 and maximum absolute residual 0.004519 against public scores; this subset-only residual audit does not settle the protocol. The independently supplied calibrated-magnitude field is not computed as the absolute signed score. Its 128-bp development comparison stays archived, and the 256-bp prioritization remains provisional. Neither GPN score is an expression measurement.
 
 ### Development figures: what is supported so far
+
+On a phone, open a figure’s existing SVG or PNG link in its caption to inspect it full size.
 
 ```{=html}
 <figure class="benchmark-figure popgenlm-release-figure">
