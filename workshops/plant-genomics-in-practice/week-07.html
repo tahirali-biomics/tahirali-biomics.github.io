@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.24">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Week 07: Where do the 80 population VCF samples come from?">
+
+<title>Week 07 · Plant Genomics in Practice – Dr. Tahir Ali</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../profile.webp" rel="icon">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script async="" src="https://www.googletagmanager.com/gtag/js?id=G-0LPGXESG7T"></script>
+
+<script type="text/javascript">
+
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
+</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+
+<link rel="stylesheet" href="../../styles.css">
+<meta property="og:title" content="Week 07 · Plant Genomics in Practice">
+<meta property="og:description" content="Week 07: Where do the 80 population VCF samples come from?">
+<meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-07.png">
+<meta property="og:site_name" content="Dr. Tahir Ali">
+<meta property="og:image:alt" content="Geographic locations of the 80 accessions in the population VCF (40 Spanish and 40 Swedish), matched to their climate records.">
+<meta property="og:image:height" content="800">
+<meta property="og:image:width" content="1120">
+<meta name="twitter:title" content="Week 07 · Plant Genomics in Practice">
+<meta name="twitter:description" content="Week 07: Where do the 80 population VCF samples come from?">
+<meta name="twitter:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-07.png">
+<meta name="twitter:image:alt" content="Geographic locations of the 80 accessions in the population VCF (40 Spanish and 40 Swedish), matched to their climate records.">
+<meta name="twitter:image-height" content="800">
+<meta name="twitter:image-width" content="1120">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/programme.css">
+</head>
+
+<body class="nav-sidebar docked programme-page quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-full">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+      <a href="../../index.html" class="sidebar-logo-link">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../popgenlm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">PopGenLM</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../genomes-to-ai.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Genomes to AI</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../projects.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Projects</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../publications.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Publications</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../cv.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Résumé</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../teaching/teaching.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Teaching</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshops/workshops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Workshops</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="https://github.com/tahirali-biomics" class="sidebar-item-text sidebar-link" target="_blank">
+ <span class="menu-text">GitHub</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    
+<!-- main -->
+<main class="content column-page-right" id="quarto-document-content"><header id="title-block-header" class="quarto-title-block"></header>
+
+
+
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">
+February · Weeks 5–8 · Week 07
+</div>
+<h1 id="week-title">
+Where do the 80 population VCF samples come from?
+</h1>
+<p class="lead">
+Audit exact IDs and join to the VCF population key and climate summary.
+</p>
+<div class="tag-row">
+<span class="tag">Population metadata</span><span class="tag">Plant Genomics in Practice</span>
+</div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<p><a class="button-secondary" href="notebooks/week_07.ipynb" download="">Download week 07 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span></p>
+</div>
+<section id="scientific-background" class="level2">
+<h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
+<p>By the end of this week, learners will validate VCF-header IDs against the VCF-specific population key, join that key to the climate table, and audit the separate Day 1 metadata crosswalk independently.</p>
+</section>
+<section id="biological-question" class="level2">
+<h2 class="anchored" data-anchor-id="biological-question">Biological question</h2>
+<p><strong>Question:</strong> Where do the 80 population VCF samples come from?</p>
+<p><strong>Working hypothesis/prediction:</strong> If accession identifiers and metadata keys are harmonized, all 80 VCF samples should resolve to coordinates and climate rows; predict a complete join only after auditing each source key.</p>
+<p><strong>Null or capability check:</strong> Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.</p>
+</section>
+<section id="hypothesis-prediction-and-inference" class="level2">
+<h2 class="anchored" data-anchor-id="hypothesis-prediction-and-inference">Hypothesis, prediction and inference</h2>
+<p><strong>Rationale and prediction:</strong> The population key should assign 40 ESP and 40 SWE accessions and match the population VCF exactly.</p>
+<p><strong>Analysis and observed evidence:</strong> The VCF header contains 80 sample IDs and matches the 80-row VCF-specific population key exactly (40 ESP, 40 SWE). Joining the key to the climate table yields 80/80 <code>both</code> rows. The separate Day 1 accession metadata has 76 rows: 22 IDs overlap the population key, 58 population-key IDs are absent from Day 1, and 54 Day 1 IDs are absent from the population set.</p>
+<p><strong>Interpretation and scientific inference:</strong> The VCF-header → population-key check and population-key → climate-table join both pass. The Day 1 table is a distinct teaching dataset with a different accession selection; its ID differences do not indicate failure of either population-VCF join.</p>
+</section>
+<section id="hands-on-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="hands-on-analysis">Hands-on analysis</h2>
+<section id="notebook-code-cell-8" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-8">Notebook code cell 8</h3>
+<p><strong>Purpose and inputs:</strong> Compare the actual VCF header to its population key, then join that population dataset to its climate table. The Day 1 accession table is audited separately because it is a different sample design.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare the VCF header, population key and climate table; inspect Day 1 metadata separately.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> subprocess</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Read the VCF-specific 80-sample population key and drop a copied header row if present.</span></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a>pop_key <span class="op">=</span> pd.read_csv(DATA <span class="op">/</span> <span class="st">"population_vcf/pop1.txt"</span>, sep<span class="op">=</span><span class="vs">r"</span><span class="dv">\s</span><span class="op">+</span><span class="vs">"</span>, names<span class="op">=</span>[<span class="st">"sample"</span>, <span class="st">"pop"</span>], comment<span class="op">=</span><span class="st">"#"</span>)</span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>pop_key <span class="op">=</span> pop_key[pop_key[<span class="st">"sample"</span>] <span class="op">!=</span> <span class="st">"sample"</span>].copy()</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Read the sample IDs stored in the exact population VCF header.</span></span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a>source_vcf <span class="op">=</span> DATA <span class="op">/</span> <span class="st">"population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"</span></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a>vcf_header_ids <span class="op">=</span> subprocess.check_output([<span class="st">"bcftools"</span>, <span class="st">"query"</span>, <span class="st">"-l"</span>, <span class="bu">str</span>(source_vcf)], text<span class="op">=</span><span class="va">True</span>).splitlines()</span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Preserve sample identifiers as strings and require one row per population-key accession.</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>pop_key[<span class="st">"sample"</span>] <span class="op">=</span> pop_key[<span class="st">"sample"</span>].astype(<span class="bu">str</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> pop_key[<span class="st">"sample"</span>].is_unique <span class="kw">and</span> <span class="bu">len</span>(vcf_header_ids) <span class="op">==</span> <span class="dv">80</span></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">set</span>(vcf_header_ids) <span class="op">==</span> <span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]), <span class="st">"VCF header and population key must match exactly"</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the 80-row climate table and separate 76-row Day 1 teaching crosswalk.</span></span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>climate <span class="op">=</span> pd.read_csv(DATA <span class="op">/</span> <span class="st">"climate/climate_data_summary.csv"</span>, dtype<span class="op">=</span>{<span class="st">"sample"</span>: <span class="bu">str</span>})</span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>day1 <span class="op">=</span> pd.read_csv(DATA <span class="op">/</span> <span class="st">"day1_metadata/Accesions.csv"</span>, dtype<span class="op">=</span>{<span class="st">"sample"</span>: <span class="bu">str</span>})</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> climate[<span class="st">"sample"</span>].is_unique <span class="kw">and</span> <span class="bu">len</span>(climate) <span class="op">==</span> <span class="dv">80</span></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Join the population key to climate; this is the population dataset used for the map.</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>joined <span class="op">=</span> pop_key.merge(climate, on<span class="op">=</span>[<span class="st">"sample"</span>, <span class="st">"pop"</span>], how<span class="op">=</span><span class="st">"outer"</span>, indicator<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"VCF header ↔ population key: 80/80 IDs match; groups:"</span>, pop_key[<span class="st">"pop"</span>].value_counts().to_dict())</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Population key ↔ climate:"</span>, joined[<span class="st">"_merge"</span>].value_counts().to_dict())</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Audit Day 1 metadata separately; its different selection is not a failed VCF-climate join.</span></span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Separate Day 1 crosswalk:"</span>, {<span class="st">"rows"</span>: <span class="bu">len</span>(day1), <span class="st">"shared_IDs"</span>: <span class="bu">len</span>(<span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]) <span class="op">&amp;</span> <span class="bu">set</span>(day1[<span class="st">"sample"</span>])), <span class="st">"population_IDs_absent_from_Day1"</span>: <span class="bu">len</span>(<span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]) <span class="op">-</span> <span class="bu">set</span>(day1[<span class="st">"sample"</span>])), <span class="st">"Day1_IDs_absent_from_population"</span>: <span class="bu">len</span>(<span class="bu">set</span>(day1[<span class="st">"sample"</span>]) <span class="op">-</span> <span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]))})</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> (joined[<span class="st">"_merge"</span>] <span class="op">==</span> <span class="st">"both"</span>).<span class="bu">all</span>() <span class="kw">and</span> <span class="bu">len</span>(joined) <span class="op">==</span> <span class="dv">80</span></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a>joined.to_csv(OUT <span class="op">/</span> <span class="st">"week07_join_audit.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the verified location coordinates; points can overlap because accessions share sites.</span></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Set fig, ax from the stated inputs and parameters.</span></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>,<span class="dv">5</span>))</span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a><span class="co"># Process each `(label, group)` from the displayed collection.</span></span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label, group <span class="kw">in</span> joined.groupby(<span class="st">"pop"</span>):</span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Call `ax.scatter` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a>    ax.scatter(group[<span class="st">"lon"</span>], group[<span class="st">"lat"</span>], label<span class="op">=</span>label, alpha<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Call `ax.set` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Longitude (degrees east)"</span>, ylabel<span class="op">=</span><span class="st">"Latitude (degrees north)"</span>, title<span class="op">=</span><span class="st">"Locations of the 80 VCF accessions"</span>)</span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="co"># Call `ax.legend` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>ax.legend(title<span class="op">=</span><span class="st">"Population label"</span>)<span class="op">;</span> fig.tight_layout()<span class="op">;</span> fig.savefig(OUT<span class="op">/</span><span class="st">"week07_sample_locations.png"</span>, dpi<span class="op">=</span><span class="dv">160</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>What the code and output support:</strong> The VCF header and population key match 80/80 IDs; the key-to-climate join has 80/80 matches. The separate Day 1 metadata comparison reports 22 shared IDs, 58 population IDs absent from Day 1 and 54 Day 1 IDs absent from the population set. This independent crosswalk is not used to invalidate the climate join. The map locates the 80 joined climate records; geographic clustering can still confound climate and ancestry.</p>
+</section>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<figure class="week-result figure">
+<img src="figures/week-07.png" alt="Geographic locations of the 80 accessions in the population VCF (40 Spanish and 40 Swedish), matched to their climate records." class="figure-img">
+<figcaption>
+<strong>Figure 1.</strong> Geographic locations of the 80 accessions in the population VCF (40 Spanish and 40 Swedish), matched to their climate records.
+</figcaption>
+</figure>
+<details class="r-plot-exercise">
+<summary>
+Download the result table and try the standalone RStudio plot
+</summary>
+<p>The notebook writes <code>week07_join_audit.csv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_07.R week07_join_audit.csv week07_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><a class="button-secondary" href="r/plot_week_07.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_07.ipynb" download="">Open notebook to download its result table</a></p>
+<p><strong>Parameter exercise:</strong> Change the map point shape by population while retaining colour. Explain whether this improves group distinction without changing the join or sample count.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Map the 80 VCF accessions after the VCF-key-to-climate-table join.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_07.R week07_join_audit.csv week07_accession_map.png</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>args <span class="ot">&lt;-</span> <span class="fu">commandArgs</span>(<span class="at">trailingOnly =</span> <span class="cn">TRUE</span>) <span class="co"># Read joined metadata and output image paths.</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(args) <span class="sc">!=</span> <span class="dv">2</span>) <span class="fu">stop</span>(<span class="st">"Supply joined metadata CSV and output PNG paths."</span>) <span class="co"># Require exact source table.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">requireNamespace</span>(<span class="st">"ggplot2"</span>, <span class="at">quietly =</span> <span class="cn">TRUE</span>)) <span class="fu">stop</span>(<span class="st">"Install ggplot2 with install.packages('ggplot2')."</span>) <span class="co"># Check plotting dependency.</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">read.csv</span>(args[[<span class="dv">1</span>]], <span class="at">stringsAsFactors =</span> <span class="cn">FALSE</span>) <span class="co"># Import one row per joined VCF accession.</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(<span class="fu">c</span>(<span class="st">"sample"</span>, <span class="st">"pop"</span>, <span class="st">"lon"</span>, <span class="st">"lat"</span>) <span class="sc">%in%</span> <span class="fu">names</span>(d)), <span class="fu">nrow</span>(d)<span class="sc">==</span><span class="dv">80</span>) <span class="co"># Verify coordinates, labels and the expected 80 rows.</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(d, ggplot2<span class="sc">::</span><span class="fu">aes</span>(lon, lat, <span class="at">colour=</span>pop)) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">geom_point</span>(<span class="at">size=</span><span class="fl">2.2</span>, <span class="at">alpha=</span>.<span class="dv">85</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x=</span><span class="st">"Longitude (degrees)"</span>, <span class="at">y=</span><span class="st">"Latitude (degrees)"</span>, <span class="at">colour=</span><span class="st">"Population"</span>, <span class="at">title=</span><span class="st">"Locations of the 80 population-VCF accessions"</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">theme_classic</span>() <span class="co"># Plot joined coordinates and the population-key label.</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>ggplot2<span class="sc">::</span><span class="fu">ggsave</span>(args[[<span class="dv">2</span>]], p, <span class="at">width=</span><span class="dv">7</span>, <span class="at">height=</span><span class="dv">5</span>, <span class="at">dpi=</span><span class="dv">180</span>) <span class="co"># Save the location map.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<details class="week-result-notes">
+<summary>
+Biological interpretation and limits
+</summary>
+<p><strong>Interpretation:</strong> The VCF sample header matches the population key 80/80, and the key joins to the climate table 80/80 on sample and population. The map therefore describes the intended population dataset.</p>
+<p><strong>Alternative explanation or limitation:</strong> The separate Day 1 metadata table has a different 76-accession design and overlaps only 22 IDs. Do not treat it as the population VCF metadata or use it to imply that the VCF-to-climate join failed. The map remains descriptive and does not fit a genotype–climate association.</p>
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+</section>
+<section id="sample-design-teaching-references" class="level2">
+<h2 class="anchored" data-anchor-id="sample-design-teaching-references">Sample-design teaching references</h2>
+<p>These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.</p>
+<figure class="reference-teaching-figure figure">
+<img src="figures/reference/evidence-slide-03.png" alt="Sampling design and selection of biologically relevant defence genes before examining genomic differentiation." class="figure-img">
+<figcaption>
+<strong>Figure 2.</strong> Sampling design and selection of biologically relevant defence genes before examining genomic differentiation.
+</figcaption>
+</figure>
+</section>
+<section id="choose-and-check-sample-groups" class="level2">
+<h2 class="anchored" data-anchor-id="choose-and-check-sample-groups">Choose and check sample groups</h2>
+<p>Open the <a href="https://tahirali-biomics2.shinyapps.io/arabidopsis-1001-climate/">Arabidopsis 1001 Genomes Climate Explorer</a> for accession locations and the <a href="https://tahirali-biomics2.shinyapps.io/climate-explorer-app/">Climate Data Explorer</a> to compare climate variables at selected coordinates. The URLs are confirmed by the course website’s source QMD, but live reachability could not be checked here. Use the course accession-to-SRA mapping for real sample requests; the presentation’s IDs are illustrative.</p>
+</section>
+<section id="step-by-step-analysis-overview" class="level2">
+<h2 class="anchored" data-anchor-id="step-by-step-analysis-overview">Step-by-step analysis overview</h2>
+<ol type="1">
+<li>Confirm the input files, checksums, sample IDs, assembly and software versions.</li>
+<li>Count unmatched and duplicate IDs, then map matched coordinates.</li>
+<li>Inspect the result, including sample counts, missing data and coordinate conventions.</li>
+<li>Change one parameter, write a separate output and compare the effect.</li>
+<li>Save the expected learner submission and a short interpretation with a limitation.</li>
+</ol>
+</section>
+<section id="complete-notebook-code" class="level2">
+<h2 class="anchored" data-anchor-id="complete-notebook-code">Complete notebook code</h2>
+<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<details class="practical-code-index">
+<summary>
+Open the complete annotated analysis code
+</summary>
+<section id="notebook-code-cell-1" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-1">Notebook code cell 1</h3>
+<p><strong>Purpose:</strong> Run the notebook code cell 1 after input checks and installation preflight.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib, gzip, csv, subprocess, sys, os</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> datetime</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Change this directory if you uploaded the release elsewhere.</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Set DATA from the stated inputs and parameters.</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>DATA <span class="op">=</span> <span class="bu">next</span>((candidate <span class="cf">for</span> candidate <span class="kw">in</span> [Path(<span class="st">"data"</span>), Path(<span class="st">"../data"</span>), Path(<span class="st">"../../data"</span>), Path(<span class="st">"/content/data"</span>)] <span class="cf">if</span> candidate.exists()), Path(<span class="st">"data"</span>))  <span class="co"># Detect the checked-out data folder or the usual Colab location.</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Set OUT from the stated inputs and parameters.</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>OUT <span class="op">=</span> Path(<span class="st">"outputs"</span>)</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Call `OUT.mkdir` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>OUT.mkdir(exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Data directory:"</span>, DATA.resolve())</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Output directory:"</span>, OUT.resolve())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-2" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-2">Notebook code cell 2</h3>
+<p><strong>Purpose:</strong> Verify available files against the shared versioned manifest before analysis.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the shared versioned input/checkpoint manifest before any file is accepted.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> urllib.request  <span class="co"># Use HTTPS for the published manifest when no local copy accompanies the notebook.</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> csv  <span class="co"># Parse tab-separated release records into a filename-keyed lookup.</span></span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a>COLAB_MANIFEST_URL <span class="op">=</span> <span class="st">"https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"</span>  <span class="co"># Planned raw URL used only after publication.</span></span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a>manifest_filename <span class="op">=</span> <span class="st">"colab_release_manifest_v1.0.1.tsv"</span>  <span class="co"># Pin this lesson to the reviewed candidate inventory version.</span></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a>manifest_candidates <span class="op">=</span> [Path(<span class="st">"data"</span>) <span class="op">/</span> manifest_filename, DATA <span class="op">/</span> manifest_filename, DATA.parent <span class="op">/</span> manifest_filename, Path(<span class="st">"../data"</span>) <span class="op">/</span> manifest_filename, Path(<span class="st">"../../data"</span>) <span class="op">/</span> manifest_filename]  <span class="co"># Check project and Colab-friendly local layouts.</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>manifest_path <span class="op">=</span> <span class="bu">next</span>((path <span class="cf">for</span> path <span class="kw">in</span> manifest_candidates <span class="cf">if</span> path.is_file()), <span class="va">None</span>)  <span class="co"># Prefer a checked-in copy when present.</span></span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>manifest_rows <span class="op">=</span> {}  <span class="co"># Start empty and retain only records parsed from the pinned shared manifest.</span></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> manifest_path <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:  <span class="co"># Read the local versioned manifest before verifying any teaching input.</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> manifest_path.<span class="bu">open</span>(newline<span class="op">=</span><span class="st">""</span>) <span class="im">as</span> handle:  <span class="co"># Open text with CSV newline handling for portable TSV parsing.</span></span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>        manifest_rows <span class="op">=</span> {row[<span class="st">"filename"</span>]: row <span class="cf">for</span> row <span class="kw">in</span> csv.DictReader(handle, delimiter<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)}  <span class="co"># Index exact relative filenames for SHA and size checks.</span></span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Loaded local shared manifest:"</span>, manifest_path.resolve())  <span class="co"># Make the manifest source visible in the execution log.</span></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:  <span class="co"># A standalone hosted notebook may not contain the repository data folder.</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:  <span class="co"># Try the planned raw GitHub endpoint only; it is activated after publication.</span></span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> urllib.request.urlopen(COLAB_MANIFEST_URL, timeout<span class="op">=</span><span class="dv">30</span>) <span class="im">as</span> response:  <span class="co"># Fetch the small manifest over HTTPS with a bounded wait.</span></span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>            remote_manifest_text <span class="op">=</span> response.read().decode(<span class="st">"utf-8"</span>)  <span class="co"># Decode manifest text without changing its records.</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a>        manifest_rows <span class="op">=</span> {row[<span class="st">"filename"</span>]: row <span class="cf">for</span> row <span class="kw">in</span> csv.DictReader(remote_manifest_text.splitlines(), delimiter<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)}  <span class="co"># Keep the same filename/SHA/size schema for local and remote copies.</span></span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"Loaded shared manifest from:"</span>, COLAB_MANIFEST_URL)  <span class="co"># Record the exact manifest URL used.</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> exc:  <span class="co"># Do not silently accept unverified local or uploaded files.</span></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"Shared manifest unavailable; input/checkpoint checksum verification cannot pass:"</span>, <span class="bu">repr</span>(exc))  <span class="co"># Explain why a fresh hosted run remains blocked.</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> verify_manifest_file(file_path, manifest_name):  <span class="co"># Verify a local or uploaded file against one explicit manifest row.</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    record <span class="op">=</span> manifest_rows.get(manifest_name)  <span class="co"># Match exact relative names so similarly named inputs cannot be confused.</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> record:  <span class="co"># Fail closed when there is no checksum record.</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"No manifest record for </span><span class="sc">{</span>manifest_name<span class="sc">}</span><span class="ss">; cannot verify this input."</span>)</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> Path(file_path)  <span class="co"># Normalize string and Path inputs before reading file metadata.</span></span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a>    actual_size <span class="op">=</span> path.stat().st_size  <span class="co"># Read the stored file size in bytes.</span></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a>    actual_sha <span class="op">=</span> hashlib.sha256(path.read_bytes()).hexdigest()  <span class="co"># Compute SHA-256 over the exact stored bytes.</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> actual_size <span class="op">!=</span> <span class="bu">int</span>(record[<span class="st">"size_bytes"</span>]):  <span class="co"># Reject truncated or altered files before an analysis uses them.</span></span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"Size mismatch for </span><span class="sc">{</span>manifest_name<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>actual_size<span class="sc">}</span><span class="ss"> != </span><span class="sc">{</span>record[<span class="st">'size_bytes'</span>]<span class="sc">}</span><span class="ss">."</span>)</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> actual_sha <span class="op">!=</span> record[<span class="st">"sha256"</span>]:  <span class="co"># Reject a file that differs from the version recorded by the programme.</span></span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"SHA-256 mismatch for </span><span class="sc">{</span>manifest_name<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>actual_sha<span class="sc">}</span><span class="ss"> != </span><span class="sc">{</span>record[<span class="st">'sha256'</span>]<span class="sc">}</span><span class="ss">."</span>)</span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> record  <span class="co"># Return provenance fields for reproducibility reports.</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="co"># Set required_files from the stated inputs and parameters.</span></span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>required_files <span class="op">=</span> [<span class="st">'population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz'</span>, <span class="st">'population_vcf/pop1.txt'</span>, <span class="st">'climate/climate_data_summary.csv'</span>, <span class="st">'day1_metadata/Accesions.csv'</span>]</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Process each `relative_name` from the displayed collection.</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> relative_name <span class="kw">in</span> required_files:</span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Set local_path from the stated inputs and parameters.</span></span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>    local_path <span class="op">=</span> DATA <span class="op">/</span> relative_name</span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Set record from the stated inputs and parameters.</span></span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>    record <span class="op">=</span> manifest_rows.get(relative_name, {})</span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Download only after the release owner has inserted an HTTPS URL and verified status.</span></span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> local_path.is_file() <span class="kw">and</span> record.get(<span class="st">"release_status"</span>) <span class="op">==</span> <span class="st">"Verified"</span> <span class="kw">and</span> record.get(<span class="st">"download_url"</span>, <span class="st">""</span>).startswith(<span class="st">"https://"</span>):</span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>        local_path.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a>        urllib.request.urlretrieve(record[<span class="st">"download_url"</span>], local_path)  <span class="co"># Fetch the manifest-pinned input.</span></span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> local_path.is_file():</span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> record:</span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"No manifest record for </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">; load the versioned manifest before accepting this input."</span>)</span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set digest from the stated inputs and parameters.</span></span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>        digest <span class="op">=</span> hashlib.sha256(local_path.read_bytes()).hexdigest()</span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set expected from the stated inputs and parameters.</span></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>        expected <span class="op">=</span> record.get(<span class="st">"sha256"</span>, <span class="st">""</span>)</span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set expected_size from the stated inputs and parameters.</span></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>        expected_size <span class="op">=</span> record.get(<span class="st">"size_bytes"</span>, <span class="st">""</span>)</span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> expected_size <span class="kw">and</span> local_path.stat().st_size <span class="op">!=</span> <span class="bu">int</span>(expected_size):</span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"File size mismatch for </span><span class="sc">{</span>local_path<span class="sc">}</span><span class="ss">; remove the bad copy and download again."</span>)</span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> expected <span class="kw">and</span> digest <span class="op">!=</span> expected:</span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"SHA-256 mismatch for </span><span class="sc">{</span>local_path<span class="sc">}</span><span class="ss">; remove the bad copy and download again."</span>)</span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"VERIFIED local file: </span><span class="sc">{</span>local_path<span class="sc">}</span><span class="ss"> (</span><span class="sc">{</span>local_path<span class="sc">.</span>stat()<span class="sc">.</span>st_size<span class="sc">}</span><span class="ss"> bytes; sha256=</span><span class="sc">{</span>digest<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"IN PREPARATION / MISSING: </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">. Use the manual upload option below."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-3" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-3">Notebook code cell 3</h3>
+<p><strong>Purpose:</strong> Optional Google Colab fallback: choose only the files listed as missing above. Colab’s picker uploads selected files into the current runtime; this does not change originals.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Optional Google Colab fallback: choose only the files listed as missing above.</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Colab's picker uploads selected files into the current runtime; this does not change originals.</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Set this to True only when the automatic download cell reports missing files.</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>ENABLE_MANUAL_UPLOAD <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> ENABLE_MANUAL_UPLOAD:</span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Attempt the operation and handle the explicitly listed exception paths.</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> google.colab <span class="im">import</span> files</span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set uploaded from the stated inputs and parameters.</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a>        uploaded <span class="op">=</span> files.upload()</span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> uploaded_name, uploaded_bytes <span class="kw">in</span> uploaded.items():</span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set relative_name from the stated inputs and parameters.</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>            relative_name <span class="op">=</span> <span class="bu">next</span>((name <span class="cf">for</span> name <span class="kw">in</span> required_files <span class="cf">if</span> Path(name).name <span class="op">==</span> Path(uploaded_name).name), Path(uploaded_name).name)</span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set target from the stated inputs and parameters.</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>            target <span class="op">=</span> DATA <span class="op">/</span> relative_name</span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Call `target.parent.mkdir` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a>            target.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Call `target.write_bytes` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>            target.write_bytes(uploaded_bytes)</span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set upload_record from the stated inputs and parameters.</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>            upload_record <span class="op">=</span> manifest_rows.get(relative_name, {})</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set upload_sha256 from the stated inputs and parameters.</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>            upload_sha256 <span class="op">=</span> hashlib.sha256(uploaded_bytes).hexdigest()</span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set expected_sha256 from the stated inputs and parameters.</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>            expected_sha256 <span class="op">=</span> upload_record.get(<span class="st">"sha256"</span>, <span class="st">""</span>)</span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set expected_size from the stated inputs and parameters.</span></span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>            expected_size <span class="op">=</span> upload_record.get(<span class="st">"size_bytes"</span>, <span class="st">""</span>)</span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> expected_sha256 <span class="kw">and</span> upload_sha256 <span class="op">!=</span> expected_sha256:</span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Call `target.unlink` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a>                target.unlink(missing_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a>                <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"Uploaded file checksum mismatch for </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">; removed the session copy."</span>)</span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> expected_size <span class="kw">and</span> target.stat().st_size <span class="op">!=</span> <span class="bu">int</span>(expected_size):</span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Call `target.unlink` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>                target.unlink(missing_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>                <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"Uploaded file size mismatch for </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">; removed the session copy."</span>)</span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"Uploaded and checked for this session: </span><span class="sc">{</span>target<span class="sc">}</span><span class="ss"> (bytes=</span><span class="sc">{</span>target<span class="sc">.</span>stat()<span class="sc">.</span>st_size<span class="sc">}</span><span class="ss">; sha256=</span><span class="sc">{</span>upload_sha256<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ImportError</span>:</span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"Manual upload picker is available only in Google Colab; place files in DATA when running locally."</span>)</span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-4" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-4">Notebook code cell 4</h3>
+<p><strong>Purpose:</strong> Validate the VCF header against the population key, join that key to the climate table, and audit Day 1 metadata separately.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare the VCF header, population key and climate table; inspect Day 1 metadata separately.</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> subprocess</span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Read the VCF-specific 80-sample population key and drop a copied header row if present.</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a>pop_key <span class="op">=</span> pd.read_csv(DATA <span class="op">/</span> <span class="st">"population_vcf/pop1.txt"</span>, sep<span class="op">=</span><span class="vs">r"</span><span class="dv">\s</span><span class="op">+</span><span class="vs">"</span>, names<span class="op">=</span>[<span class="st">"sample"</span>, <span class="st">"pop"</span>], comment<span class="op">=</span><span class="st">"#"</span>)</span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a>pop_key <span class="op">=</span> pop_key[pop_key[<span class="st">"sample"</span>] <span class="op">!=</span> <span class="st">"sample"</span>].copy()</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Read the sample IDs stored in the exact population VCF header.</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>source_vcf <span class="op">=</span> DATA <span class="op">/</span> <span class="st">"population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"</span></span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>vcf_header_ids <span class="op">=</span> subprocess.check_output([<span class="st">"bcftools"</span>, <span class="st">"query"</span>, <span class="st">"-l"</span>, <span class="bu">str</span>(source_vcf)], text<span class="op">=</span><span class="va">True</span>).splitlines()</span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Preserve sample identifiers as strings and require one row per population-key accession.</span></span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>pop_key[<span class="st">"sample"</span>] <span class="op">=</span> pop_key[<span class="st">"sample"</span>].astype(<span class="bu">str</span>)</span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> pop_key[<span class="st">"sample"</span>].is_unique <span class="kw">and</span> <span class="bu">len</span>(vcf_header_ids) <span class="op">==</span> <span class="dv">80</span></span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">set</span>(vcf_header_ids) <span class="op">==</span> <span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]), <span class="st">"VCF header and population key must match exactly"</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the 80-row climate table and separate 76-row Day 1 teaching crosswalk.</span></span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>climate <span class="op">=</span> pd.read_csv(DATA <span class="op">/</span> <span class="st">"climate/climate_data_summary.csv"</span>, dtype<span class="op">=</span>{<span class="st">"sample"</span>: <span class="bu">str</span>})</span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>day1 <span class="op">=</span> pd.read_csv(DATA <span class="op">/</span> <span class="st">"day1_metadata/Accesions.csv"</span>, dtype<span class="op">=</span>{<span class="st">"sample"</span>: <span class="bu">str</span>})</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> climate[<span class="st">"sample"</span>].is_unique <span class="kw">and</span> <span class="bu">len</span>(climate) <span class="op">==</span> <span class="dv">80</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Join the population key to climate; this is the population dataset used for the map.</span></span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>joined <span class="op">=</span> pop_key.merge(climate, on<span class="op">=</span>[<span class="st">"sample"</span>, <span class="st">"pop"</span>], how<span class="op">=</span><span class="st">"outer"</span>, indicator<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"VCF header ↔ population key: 80/80 IDs match; groups:"</span>, pop_key[<span class="st">"pop"</span>].value_counts().to_dict())</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Population key ↔ climate:"</span>, joined[<span class="st">"_merge"</span>].value_counts().to_dict())</span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a><span class="co"># Audit Day 1 metadata separately; its different selection is not a failed VCF-climate join.</span></span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Separate Day 1 crosswalk:"</span>, {<span class="st">"rows"</span>: <span class="bu">len</span>(day1), <span class="st">"shared_IDs"</span>: <span class="bu">len</span>(<span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]) <span class="op">&amp;</span> <span class="bu">set</span>(day1[<span class="st">"sample"</span>])), <span class="st">"population_IDs_absent_from_Day1"</span>: <span class="bu">len</span>(<span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]) <span class="op">-</span> <span class="bu">set</span>(day1[<span class="st">"sample"</span>])), <span class="st">"Day1_IDs_absent_from_population"</span>: <span class="bu">len</span>(<span class="bu">set</span>(day1[<span class="st">"sample"</span>]) <span class="op">-</span> <span class="bu">set</span>(pop_key[<span class="st">"sample"</span>]))})</span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> (joined[<span class="st">"_merge"</span>] <span class="op">==</span> <span class="st">"both"</span>).<span class="bu">all</span>() <span class="kw">and</span> <span class="bu">len</span>(joined) <span class="op">==</span> <span class="dv">80</span></span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>joined.to_csv(OUT <span class="op">/</span> <span class="st">"week07_join_audit.csv"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the verified location coordinates; points can overlap because accessions share sites.</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a><span class="co"># Set fig, ax from the stated inputs and parameters.</span></span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">7</span>,<span class="dv">5</span>))</span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a><span class="co"># Process each `(label, group)` from the displayed collection.</span></span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> label, group <span class="kw">in</span> joined.groupby(<span class="st">"pop"</span>):</span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Call `ax.scatter` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>    ax.scatter(group[<span class="st">"lon"</span>], group[<span class="st">"lat"</span>], label<span class="op">=</span>label, alpha<span class="op">=</span><span class="fl">0.8</span>)</span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Call `ax.set` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Longitude (degrees east)"</span>, ylabel<span class="op">=</span><span class="st">"Latitude (degrees north)"</span>, title<span class="op">=</span><span class="st">"Locations of the 80 VCF accessions"</span>)</span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a><span class="co"># Call `ax.legend` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>ax.legend(title<span class="op">=</span><span class="st">"Population label"</span>)<span class="op">;</span> fig.tight_layout()<span class="op">;</span> fig.savefig(OUT<span class="op">/</span><span class="st">"week07_sample_locations.png"</span>, dpi<span class="op">=</span><span class="dv">160</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section></details>
+</section>
+
+<section id="week-data" class="level2">
+<h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
+<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<ul>
+<li>
+population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+<span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+<span>climate_data_summary.csv</span> <span class="status-pending">Official WorldClim reconstruction verified locally; hosted Colab check pending</span>
+</li>
+<li>
+<span>Accesions.csv</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+<a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)
+</li>
+</ul>
+</section>
+<section id="notebook-and-colab" class="level2">
+<h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
+<p><a class="button-secondary" href="notebooks/week_07.ipynb" download="">Download week 07 notebook</a></p>
+<p><span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span></p>
+<p>The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.</p>
+</section>
+<section id="independent-research-challenge" class="level2">
+<h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p><strong>Research question.</strong> Do the VCF header, population key and climate table describe the same 80 accessions?</p>
+<p><strong>Prediction before analysis.</strong> Predict whether each population VCF ID has a population and climate record, and separately predict the overlap with the smaller Day 1 crosswalk.</p>
+<p><strong>Inputs and checkpoints.</strong> VCF sample header, <code>population_vcf/pop1.txt</code>, <code>climate/climate_data_summary.csv</code>, and separate <code>day1_metadata/Accesions.csv</code>.</p>
+<p><strong>Parameters to change.</strong> join key (sample only vs sample+population) as audit, never silently change canonical IDs. Run the baseline and the stated alternative in separate <code>outputs/challenge_week07/</code> files; do not overwrite validated results.</p>
+<section id="steps" class="level3">
+<h3 class="anchored" data-anchor-id="steps">Steps</h3>
+<ol type="1">
+<li>Compare exact VCF-header IDs to population-key IDs.</li>
+<li>Join key to climate with sample and population.</li>
+<li>Report matched and unmatched counts.</li>
+<li>Audit Day 1 IDs separately; do not call this a failed population-climate join.</li>
+</ol>
+</section>
+<section id="annotated-starter-code" class="level3">
+<h3 class="anchored" data-anchor-id="annotated-starter-code">Annotated starter code</h3>
+<p>The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.</p>
+</section>
+<section id="output-and-validation" class="level3">
+<h3 class="anchored" data-anchor-id="output-and-validation">Output and validation</h3>
+<p>Expected outputs: <code>join_counts.tsv</code> and a join audit under <code>outputs/challenge_week07/</code>.</p>
+<p>Validation and troubleshooting: Require no duplicate IDs in key/climate and preserve string IDs. Investigate leading zeros/whitespace before changing identifiers.</p>
+</section>
+<section id="interpret-the-evidence" class="level3">
+<h3 class="anchored" data-anchor-id="interpret-the-evidence">Interpret the evidence</h3>
+<p>Which sampling units remain after each join? Could incomplete crosswalk overlap bias a later analysis?</p>
+</section>
+<section id="progressive-hints" class="level3">
+<h3 class="anchored" data-anchor-id="progressive-hints">Progressive hints</h3>
+<ol type="1">
+<li>Hint 1: there are three different comparisons.</li>
+<li>Hint 2: a different Day 1 sample design is not a VCF join failure.</li>
+</ol>
+</section>
+<section id="advanced-investigation" class="level3">
+<h3 class="anchored" data-anchor-id="advanced-investigation">Advanced investigation</h3>
+<p>Compare complete-case results with an explicit inclusion table; do not impute missing records.</p>
+</section>
+<section id="what-to-submit" class="level3">
+<h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
+<p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
+<p>Submit each key, count table, one verified map or table, interpretation and the distinct role of Day 1 metadata. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
+<div id="699e7fdf" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rebuild the two population-data joins and audit the separate Day 1 crosswalk.</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd, subprocess</span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>challenge_dir<span class="op">=</span>OUT<span class="op">/</span><span class="st">"challenge_week07"</span><span class="op">;</span> challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>,exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>key<span class="op">=</span>pd.read_csv(DATA<span class="op">/</span><span class="st">"population_vcf/pop1.txt"</span>,sep<span class="op">=</span><span class="vs">r"</span><span class="dv">\s</span><span class="op">+</span><span class="vs">"</span>,names<span class="op">=</span>[<span class="st">"sample"</span>,<span class="st">"pop"</span>],comment<span class="op">=</span><span class="st">"#"</span>,dtype<span class="op">=</span><span class="bu">str</span>)<span class="op">;</span> key<span class="op">=</span>key[key[<span class="st">"sample"</span>]<span class="op">!=</span><span class="st">"sample"</span>]</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a>climate<span class="op">=</span>pd.read_csv(DATA<span class="op">/</span><span class="st">"climate/climate_data_summary.csv"</span>,dtype<span class="op">=</span>{<span class="st">"sample"</span>:<span class="bu">str</span>})</span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a>day1<span class="op">=</span>pd.read_csv(DATA<span class="op">/</span><span class="st">"day1_metadata/Accesions.csv"</span>,dtype<span class="op">=</span>{<span class="st">"sample"</span>:<span class="bu">str</span>})</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>vcf<span class="op">=</span><span class="bu">next</span>((DATA<span class="op">/</span><span class="st">"population_vcf"</span>).glob(<span class="st">"*80SwEs.vcf.recode.vcf.gz"</span>))<span class="op">;</span> header<span class="op">=</span><span class="bu">set</span>(subprocess.check_output([<span class="st">"bcftools"</span>,<span class="st">"query"</span>,<span class="st">"-l"</span>,<span class="bu">str</span>(vcf)],text<span class="op">=</span><span class="va">True</span>).splitlines())</span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> header<span class="op">==</span><span class="bu">set</span>(key[<span class="st">"sample"</span>])</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>joined<span class="op">=</span>key.merge(climate,on<span class="op">=</span>[<span class="st">"sample"</span>,<span class="st">"pop"</span>],how<span class="op">=</span><span class="st">"outer"</span>,indicator<span class="op">=</span><span class="va">True</span>)<span class="op">;</span> audit<span class="op">=</span>joined[<span class="st">"_merge"</span>].value_counts().rename_axis(<span class="st">"status"</span>).reset_index(name<span class="op">=</span><span class="st">"n"</span>)</span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>sample_only<span class="op">=</span>key.merge(climate,on<span class="op">=</span><span class="st">"sample"</span>,how<span class="op">=</span><span class="st">"outer"</span>,indicator<span class="op">=</span><span class="va">True</span>,suffixes<span class="op">=</span>(<span class="st">"_key"</span>,<span class="st">"_climate"</span>))</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>pd.DataFrame([{<span class="st">"join"</span>:<span class="st">"sample_and_population"</span>,<span class="st">"matched"</span>:<span class="bu">int</span>((joined._merge<span class="op">==</span><span class="st">"both"</span>).<span class="bu">sum</span>()),<span class="st">"left_only"</span>:<span class="bu">int</span>((joined._merge<span class="op">==</span><span class="st">"left_only"</span>).<span class="bu">sum</span>()),<span class="st">"right_only"</span>:<span class="bu">int</span>((joined._merge<span class="op">==</span><span class="st">"right_only"</span>).<span class="bu">sum</span>())},{<span class="st">"join"</span>:<span class="st">"sample_only_audit"</span>,<span class="st">"matched"</span>:<span class="bu">int</span>((sample_only._merge<span class="op">==</span><span class="st">"both"</span>).<span class="bu">sum</span>()),<span class="st">"left_only"</span>:<span class="bu">int</span>((sample_only._merge<span class="op">==</span><span class="st">"left_only"</span>).<span class="bu">sum</span>()),<span class="st">"right_only"</span>:<span class="bu">int</span>((sample_only._merge<span class="op">==</span><span class="st">"right_only"</span>).<span class="bu">sum</span>())}]).to_csv(challenge_dir<span class="op">/</span><span class="st">"join_key_sensitivity.tsv"</span>,sep<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>,index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>audit.to_csv(challenge_dir<span class="op">/</span><span class="st">"join_counts.tsv"</span>,sep<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>,index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"VCF/key exact IDs:"</span>,<span class="bu">len</span>(header),<span class="st">"; key/climate:"</span>,audit.to_dict(<span class="st">"records"</span>),<span class="st">"; distinct Day1 IDs:"</span>,day1[<span class="st">"sample"</span>].nunique())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+
+
+</section>
+</section>
+
+<a onclick="window.scrollTo(0, 0); return false;" role="button" id="quarto-back-to-top"><i class="bi bi-arrow-up"></i> Back to top</a></main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/tahirali-biomics\.github\.io");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Dr.&nbsp;Tahir Ali</p>
+</div>   
+    <div class="nav-footer-center">
+<p>Computational biology · Scientific AI · Education</p>
+</div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org/">Quarto</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="../../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

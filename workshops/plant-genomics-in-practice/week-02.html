@@ -1,0 +1,1306 @@
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="en" xml:lang="en"><head>
+
+<meta charset="utf-8">
+<meta name="generator" content="quarto-1.8.24">
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+
+<meta name="description" content="Week 02: How can read quality affect evidence for a biological difference?">
+
+<title>Week 02 · Plant Genomics in Practice – Dr. Tahir Ali</title>
+<style>
+code{white-space: pre-wrap;}
+span.smallcaps{font-variant: small-caps;}
+div.columns{display: flex; gap: min(4vw, 1.5em);}
+div.column{flex: auto; overflow-x: auto;}
+div.hanging-indent{margin-left: 1.5em; text-indent: -1.5em;}
+ul.task-list{list-style: none;}
+ul.task-list li input[type="checkbox"] {
+  width: 0.8em;
+  margin: 0 0.8em 0.2em -1em; /* quarto-specific, see https://github.com/quarto-dev/quarto-cli/issues/4556 */ 
+  vertical-align: middle;
+}
+/* CSS for syntax highlighting */
+html { -webkit-text-size-adjust: 100%; }
+pre > code.sourceCode { white-space: pre; position: relative; }
+pre > code.sourceCode > span { display: inline-block; line-height: 1.25; }
+pre > code.sourceCode > span:empty { height: 1.2em; }
+.sourceCode { overflow: visible; }
+code.sourceCode > span { color: inherit; text-decoration: inherit; }
+div.sourceCode { margin: 1em 0; }
+pre.sourceCode { margin: 0; }
+@media screen {
+div.sourceCode { overflow: auto; }
+}
+@media print {
+pre > code.sourceCode { white-space: pre-wrap; }
+pre > code.sourceCode > span { text-indent: -5em; padding-left: 5em; }
+}
+pre.numberSource code
+  { counter-reset: source-line 0; }
+pre.numberSource code > span
+  { position: relative; left: -4em; counter-increment: source-line; }
+pre.numberSource code > span > a:first-child::before
+  { content: counter(source-line);
+    position: relative; left: -1em; text-align: right; vertical-align: baseline;
+    border: none; display: inline-block;
+    -webkit-touch-callout: none; -webkit-user-select: none;
+    -khtml-user-select: none; -moz-user-select: none;
+    -ms-user-select: none; user-select: none;
+    padding: 0 4px; width: 4em;
+  }
+pre.numberSource { margin-left: 3em;  padding-left: 4px; }
+div.sourceCode
+  {   }
+@media screen {
+pre > code.sourceCode > span > a:first-child::before { text-decoration: underline; }
+}
+</style>
+
+
+<script src="../../site_libs/quarto-nav/quarto-nav.js"></script>
+<script src="../../site_libs/quarto-nav/headroom.min.js"></script>
+<script src="../../site_libs/clipboard/clipboard.min.js"></script>
+<script src="../../site_libs/quarto-search/autocomplete.umd.js"></script>
+<script src="../../site_libs/quarto-search/fuse.min.js"></script>
+<script src="../../site_libs/quarto-search/quarto-search.js"></script>
+<meta name="quarto:offset" content="../../">
+<link href="../../profile.webp" rel="icon">
+<script src="../../site_libs/quarto-html/quarto.js" type="module"></script>
+<script src="../../site_libs/quarto-html/tabsets/tabsets.js" type="module"></script>
+<script src="../../site_libs/quarto-html/axe/axe-check.js" type="module"></script>
+<script src="../../site_libs/quarto-html/popper.min.js"></script>
+<script src="../../site_libs/quarto-html/tippy.umd.min.js"></script>
+<script src="../../site_libs/quarto-html/anchor.min.js"></script>
+<link href="../../site_libs/quarto-html/tippy.css" rel="stylesheet">
+<link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
+<script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
+<link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
+<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<script id="quarto-search-options" type="application/json">{
+  "location": "sidebar",
+  "copy-button": false,
+  "collapse-after": 3,
+  "panel-placement": "start",
+  "type": "textbox",
+  "limit": 50,
+  "keyboard-shortcut": [
+    "f",
+    "/",
+    "s"
+  ],
+  "show-item-context": false,
+  "language": {
+    "search-no-results-text": "No results",
+    "search-matching-documents-text": "matching documents",
+    "search-copy-link-title": "Copy link to search",
+    "search-hide-matches-text": "Hide additional matches",
+    "search-more-match-text": "more match in this document",
+    "search-more-matches-text": "more matches in this document",
+    "search-clear-button-title": "Clear",
+    "search-text-placeholder": "",
+    "search-detached-cancel-button-title": "Cancel",
+    "search-submit-button-title": "Submit",
+    "search-label": "Search"
+  }
+}</script>
+<script async="" src="https://www.googletagmanager.com/gtag/js?id=G-0LPGXESG7T"></script>
+
+<script type="text/javascript">
+
+window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());
+gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
+</script>
+<style>html{ scroll-behavior: smooth; }</style>
+
+
+<link rel="stylesheet" href="../../styles.css">
+<meta property="og:title" content="Week 02 · Plant Genomics in Practice">
+<meta property="og:description" content="Week 02: How can read quality affect evidence for a biological difference?">
+<meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-02-fastqc-quality.png">
+<meta property="og:site_name" content="Dr. Tahir Ali">
+<meta property="og:image:alt" content="Mean Phred quality across read positions for eight FASTQ files (four paired-end samples). Lines show differences among samples and mates; Q20 is a visual reference.">
+<meta property="og:image:height" content="1057">
+<meta property="og:image:width" content="1780">
+<meta name="twitter:title" content="Week 02 · Plant Genomics in Practice">
+<meta name="twitter:description" content="Week 02: How can read quality affect evidence for a biological difference?">
+<meta name="twitter:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-02-fastqc-quality.png">
+<meta name="twitter:image:alt" content="Mean Phred quality across read positions for eight FASTQ files (four paired-end samples). Lines show differences among samples and mates; Q20 is a visual reference.">
+<meta name="twitter:image-height" content="1057">
+<meta name="twitter:image-width" content="1780">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="assets/programme.css">
+</head>
+
+<body class="nav-sidebar docked programme-page quarto-light">
+
+<div id="quarto-search-results"></div>
+  <header id="quarto-header" class="headroom fixed-top">
+  <nav class="quarto-secondary-nav">
+    <div class="container-fluid d-flex">
+      <button type="button" class="quarto-btn-toggle btn" data-bs-toggle="collapse" role="button" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">
+        <i class="bi bi-layout-text-sidebar-reverse"></i>
+      </button>
+        <nav class="quarto-page-breadcrumbs" aria-label="breadcrumb"><ol class="breadcrumb"></ol></nav>
+        <a class="flex-grow-1" role="navigation" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item" aria-controls="quarto-sidebar" aria-expanded="false" aria-label="Toggle sidebar navigation" onclick="if (window.quartoToggleHeadroom) { window.quartoToggleHeadroom(); }">      
+        </a>
+    </div>
+  </nav>
+</header>
+<!-- content -->
+<div id="quarto-content" class="quarto-container page-columns page-rows-contents page-layout-full">
+<!-- sidebar -->
+  <nav id="quarto-sidebar" class="sidebar collapse collapse-horizontal quarto-sidebar-collapse-item sidebar-navigation docked overflow-auto">
+    <div class="pt-lg-2 mt-2 text-left sidebar-header">
+      <a href="../../index.html" class="sidebar-logo-link">
+      </a>
+      </div>
+    <div class="sidebar-menu-container"> 
+    <ul class="list-unstyled mt-1">
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../index.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Home</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../popgenlm.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">PopGenLM</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../genomes-to-ai.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Genomes to AI</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../projects.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Projects</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../publications.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Publications</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../cv.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Résumé</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../teaching/teaching.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Teaching</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="../../workshops/workshops.html" class="sidebar-item-text sidebar-link">
+ <span class="menu-text">Workshops</span></a>
+  </div>
+</li>
+        <li class="sidebar-item">
+  <div class="sidebar-item-container"> 
+  <a href="https://github.com/tahirali-biomics" class="sidebar-item-text sidebar-link" target="_blank">
+ <span class="menu-text">GitHub</span></a>
+  </div>
+</li>
+    </ul>
+    </div>
+</nav>
+<div id="quarto-sidebar-glass" class="quarto-sidebar-collapse-item" data-bs-toggle="collapse" data-bs-target=".quarto-sidebar-collapse-item"></div>
+<!-- margin-sidebar -->
+    
+<!-- main -->
+<main class="content column-page-right" id="quarto-document-content"><header id="title-block-header" class="quarto-title-block"></header>
+
+
+
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">
+January · Weeks 1–4 · Week 02
+</div>
+<h1 id="week-title">
+How can read quality affect evidence for a biological difference?
+</h1>
+<p class="lead">
+Inspect the four matched paired FASTQ samples with FastQC and MultiQC.
+</p>
+<div class="tag-row">
+<span class="tag">Read quality</span><span class="tag">Plant Genomics in Practice</span>
+</div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<p><a class="button-secondary" href="notebooks/week_02.ipynb" download="">Download week 02 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span></p>
+</div>
+<section id="scientific-background" class="level2">
+<h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
+<p>By the end of this week, learners will read FastQC per-base quality and adapter modules, compare paired mates and samples in MultiQC, and connect technical quality patterns to false variant evidence.</p>
+</section>
+<section id="biological-question" class="level2">
+<h2 class="anchored" data-anchor-id="biological-question">Biological question</h2>
+<p><strong>Question:</strong> How can read quality affect evidence for a biological difference?</p>
+<p><strong>Working hypothesis/prediction:</strong> Predict that per-base quality or FastQC module status may differ among the four samples and two mates, which could affect later mapping and genotype support.</p>
+<p><strong>Prediction:</strong> Per-base quality may differ between mates or samples. Compare the FastQC quality profiles and overrepresented-sequence modules before deciding whether any read-quality issue could bias later mapping.</p>
+</section>
+<section id="hypothesis-prediction-and-inference" class="level2">
+<h2 class="anchored" data-anchor-id="hypothesis-prediction-and-inference">Hypothesis, prediction and inference</h2>
+<p><strong>Rationale and prediction:</strong> Read quality, base composition and adapter contamination can change mapping, callable sites and variant calls; prediction: poor tails or contamination would reduce usable evidence.</p>
+<p><strong>Analysis and observed evidence:</strong> FastQC 0.12.1 ran on all eight raw FASTQs; MultiQC 1.27.1 aggregated eight reports. Per-base quality passed in 2/8 files (both SRR1945488 mates) and failed in 6/8; FastQC adapter-content failed in 4/8 (both SRR1945792 and SRR1946119 mates).</p>
+<p><strong>Interpretation and scientific inference:</strong> Quality differs among these reads and may affect mapping and read support. FastQC adapter matches are screening evidence, not proof of library chemistry. This four-pair regional exercise does not test the population FST hypothesis.</p>
+</section>
+<section id="hands-on-analysis" class="level2">
+<h2 class="anchored" data-anchor-id="hands-on-analysis">Hands-on analysis</h2>
+<section id="notebook-code-cell-10" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-10">Notebook code cell 10</h3>
+<p><strong>Purpose and inputs:</strong> Run FastQC on every mate, then combine the per-file reports with MultiQC. The remaining comments identify the input paths, parameters and checks used in this step.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Run FastQC on all eight paired-end input files, then summarize their reports with MultiQC.</span></span>
+<span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="co"># --threads controls FastQC workers; --outdir keeps HTML and ZIP reports together.</span></span>
+<span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil, subprocess</span>
+<span id="cb1-4"><a href="#cb1-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb1-5"><a href="#cb1-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-6"><a href="#cb1-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the tool executables after the installer cell adds its isolated prefix to PATH.</span></span>
+<span id="cb1-7"><a href="#cb1-7" aria-hidden="true" tabindex="-1"></a>fastqc <span class="op">=</span> shutil.which(<span class="st">"fastqc"</span>)</span>
+<span id="cb1-8"><a href="#cb1-8" aria-hidden="true" tabindex="-1"></a>multiqc <span class="op">=</span> shutil.which(<span class="st">"multiqc"</span>)</span>
+<span id="cb1-9"><a href="#cb1-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Name the output directory so a later week can find these raw-read reports.</span></span>
+<span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a>qc_dir <span class="op">=</span> OUT <span class="op">/</span> <span class="st">"week02_fastqc"</span></span>
+<span id="cb1-12"><a href="#cb1-12" aria-hidden="true" tabindex="-1"></a>qc_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-13"><a href="#cb1-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-14"><a href="#cb1-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Enumerate the four verified sample pairs and both mate numbers (eight files total).</span></span>
+<span id="cb1-15"><a href="#cb1-15" aria-hidden="true" tabindex="-1"></a>samples <span class="op">=</span> [<span class="st">"SRR1945488"</span>, <span class="st">"SRR1945492"</span>, <span class="st">"SRR1945792"</span>, <span class="st">"SRR1946119"</span>]</span>
+<span id="cb1-16"><a href="#cb1-16" aria-hidden="true" tabindex="-1"></a>fastq_files <span class="op">=</span> [DATA <span class="op">/</span> <span class="ss">f"fastq/</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss">.Chr4_repair_</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">.fastq.gz"</span></span>
+<span id="cb1-17"><a href="#cb1-17" aria-hidden="true" tabindex="-1"></a>               <span class="cf">for</span> sample <span class="kw">in</span> samples <span class="cf">for</span> mate <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>)]</span>
+<span id="cb1-18"><a href="#cb1-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-19"><a href="#cb1-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Stop with a clear error if input validation or installation has not succeeded.</span></span>
+<span id="cb1-20"><a href="#cb1-20" aria-hidden="true" tabindex="-1"></a>missing <span class="op">=</span> [<span class="bu">str</span>(path) <span class="cf">for</span> path <span class="kw">in</span> fastq_files <span class="cf">if</span> <span class="kw">not</span> path.is_file()]</span>
+<span id="cb1-21"><a href="#cb1-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> missing:</span>
+<span id="cb1-22"><a href="#cb1-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">FileNotFoundError</span>(<span class="st">"Missing verified FASTQ inputs: "</span> <span class="op">+</span> <span class="st">", "</span>.join(missing))</span>
+<span id="cb1-23"><a href="#cb1-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="kw">not</span> fastqc <span class="kw">or</span> <span class="kw">not</span> multiqc:</span>
+<span id="cb1-24"><a href="#cb1-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">"FastQC/MultiQC are unavailable. Run the isolated installer cell, then rerun this cell."</span>)</span>
+<span id="cb1-25"><a href="#cb1-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-26"><a href="#cb1-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Run one FastQC analysis per input FASTQ; no adapter identity is assumed by this step.</span></span>
+<span id="cb1-27"><a href="#cb1-27" aria-hidden="true" tabindex="-1"></a>subprocess.run([fastqc, <span class="st">"--threads"</span>, <span class="st">"2"</span>, <span class="st">"--outdir"</span>, <span class="bu">str</span>(qc_dir), <span class="op">*</span><span class="bu">map</span>(<span class="bu">str</span>, fastq_files)], check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-28"><a href="#cb1-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-29"><a href="#cb1-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Combine only this run's FastQC reports; --force permits a deliberate clean rerun.</span></span>
+<span id="cb1-30"><a href="#cb1-30" aria-hidden="true" tabindex="-1"></a>subprocess.run([multiqc, <span class="bu">str</span>(qc_dir), <span class="st">"--outdir"</span>, <span class="bu">str</span>(qc_dir), <span class="st">"--force"</span>], check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb1-31"><a href="#cb1-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-32"><a href="#cb1-32" aria-hidden="true" tabindex="-1"></a><span class="co"># Require eight per-file reports and a readable MultiQC HTML report before claiming success.</span></span>
+<span id="cb1-33"><a href="#cb1-33" aria-hidden="true" tabindex="-1"></a>reports <span class="op">=</span> <span class="bu">list</span>(qc_dir.glob(<span class="st">"*_fastqc.html"</span>))</span>
+<span id="cb1-34"><a href="#cb1-34" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> qc_dir <span class="op">/</span> <span class="st">"multiqc_report.html"</span></span>
+<span id="cb1-35"><a href="#cb1-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(reports) <span class="op">==</span> <span class="dv">8</span> <span class="kw">and</span> report.is_file(), (<span class="bu">len</span>(reports), report.exists())</span>
+<span id="cb1-36"><a href="#cb1-36" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"FastQC reports:"</span>, <span class="bu">len</span>(reports), <span class="st">"| MultiQC:"</span>, report)</span>
+<span id="cb1-37"><a href="#cb1-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-38"><a href="#cb1-38" aria-hidden="true" tabindex="-1"></a><span class="co"># Read each FastQC archive's module summary rather than infer status from the plot.</span></span>
+<span id="cb1-39"><a href="#cb1-39" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> zipfile</span>
+<span id="cb1-40"><a href="#cb1-40" aria-hidden="true" tabindex="-1"></a>module_rows <span class="op">=</span> []</span>
+<span id="cb1-41"><a href="#cb1-41" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> archive <span class="kw">in</span> <span class="bu">sorted</span>(qc_dir.glob(<span class="st">"*_fastqc.zip"</span>)):</span>
+<span id="cb1-42"><a href="#cb1-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> zipfile.ZipFile(archive) <span class="im">as</span> report_zip:</span>
+<span id="cb1-43"><a href="#cb1-43" aria-hidden="true" tabindex="-1"></a>        summary_text <span class="op">=</span> report_zip.read(<span class="ss">f"</span><span class="sc">{</span>archive<span class="sc">.</span>stem<span class="sc">}</span><span class="ss">/summary.txt"</span>).decode(<span class="st">"utf-8"</span>)</span>
+<span id="cb1-44"><a href="#cb1-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> line <span class="kw">in</span> summary_text.splitlines():</span>
+<span id="cb1-45"><a href="#cb1-45" aria-hidden="true" tabindex="-1"></a>        status, module, _html_anchor <span class="op">=</span> line.split(<span class="st">"</span><span class="ch">\t</span><span class="st">"</span>, <span class="dv">2</span>)</span>
+<span id="cb1-46"><a href="#cb1-46" aria-hidden="true" tabindex="-1"></a>        module_rows.append({<span class="st">"fastq_report"</span>: archive.stem, <span class="st">"module"</span>: module, <span class="st">"status"</span>: status})</span>
+<span id="cb1-47"><a href="#cb1-47" aria-hidden="true" tabindex="-1"></a>module_table <span class="op">=</span> pd.DataFrame(module_rows)</span>
+<span id="cb1-48"><a href="#cb1-48" aria-hidden="true" tabindex="-1"></a>module_table.to_csv(OUT <span class="op">/</span> <span class="st">"week02_fastqc_modules.tsv"</span>, sep<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb1-49"><a href="#cb1-49" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(module_table.groupby([<span class="st">"module"</span>, <span class="st">"status"</span>]).size().unstack(fill_value<span class="op">=</span><span class="dv">0</span>).to_string())</span>
+<span id="cb1-50"><a href="#cb1-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-51"><a href="#cb1-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb1-52"><a href="#cb1-52" aria-hidden="true" tabindex="-1"></a><span class="co"># Parse FastQC's saved per-base quality module for a figure generated from this exact run.</span></span>
+<span id="cb1-53"><a href="#cb1-53" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> zipfile <span class="im">import</span> ZipFile</span>
+<span id="cb1-54"><a href="#cb1-54" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
+<span id="cb1-55"><a href="#cb1-55" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb1-56"><a href="#cb1-56" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb1-57"><a href="#cb1-57" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> IPython.display <span class="im">import</span> display, Image</span>
+<span id="cb1-58"><a href="#cb1-58" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ImportError</span>:</span>
+<span id="cb1-59"><a href="#cb1-59" aria-hidden="true" tabindex="-1"></a>    display <span class="op">=</span> <span class="va">None</span>  <span class="co"># The image remains saved when this cell runs outside Jupyter.</span></span>
+<span id="cb1-60"><a href="#cb1-60" aria-hidden="true" tabindex="-1"></a><span class="co"># Create a figure and axis; position is cycle number and y is mean Phred Q score.</span></span>
+<span id="cb1-61"><a href="#cb1-61" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb1-62"><a href="#cb1-62" aria-hidden="true" tabindex="-1"></a><span class="co"># Give each sample one colour and distinguish R1/R2 with line style.</span></span>
+<span id="cb1-63"><a href="#cb1-63" aria-hidden="true" tabindex="-1"></a>colours <span class="op">=</span> <span class="bu">dict</span>(<span class="bu">zip</span>(samples, plt.get_cmap(<span class="st">"tab10"</span>).colors[:<span class="dv">4</span>]))</span>
+<span id="cb1-64"><a href="#cb1-64" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sample <span class="kw">in</span> samples:</span>
+<span id="cb1-65"><a href="#cb1-65" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> mate, line_style <span class="kw">in</span> ((<span class="dv">1</span>, <span class="st">"-"</span>), (<span class="dv">2</span>, <span class="st">"--"</span>)):</span>
+<span id="cb1-66"><a href="#cb1-66" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Open the FastQC ZIP generated above and read its per-base module.</span></span>
+<span id="cb1-67"><a href="#cb1-67" aria-hidden="true" tabindex="-1"></a>        archive <span class="op">=</span> qc_dir <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss">.Chr4_repair_</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">_fastqc.zip"</span></span>
+<span id="cb1-68"><a href="#cb1-68" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> ZipFile(archive) <span class="im">as</span> zipped:</span>
+<span id="cb1-69"><a href="#cb1-69" aria-hidden="true" tabindex="-1"></a>            report_name <span class="op">=</span> <span class="bu">next</span>(name <span class="cf">for</span> name <span class="kw">in</span> zipped.namelist() <span class="cf">if</span> name.endswith(<span class="st">"fastqc_data.txt"</span>))</span>
+<span id="cb1-70"><a href="#cb1-70" aria-hidden="true" tabindex="-1"></a>            lines <span class="op">=</span> zipped.read(report_name).decode().splitlines()</span>
+<span id="cb1-71"><a href="#cb1-71" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Locate rows between the module header and FastQC's end marker.</span></span>
+<span id="cb1-72"><a href="#cb1-72" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> <span class="bu">next</span>(i <span class="cf">for</span> i, line <span class="kw">in</span> <span class="bu">enumerate</span>(lines) <span class="cf">if</span> line.startswith(<span class="st">"&gt;&gt;Per base sequence quality</span><span class="ch">\t</span><span class="st">"</span>))</span>
+<span id="cb1-73"><a href="#cb1-73" aria-hidden="true" tabindex="-1"></a>        stop <span class="op">=</span> lines.index(<span class="st">"&gt;&gt;END_MODULE"</span>, start)</span>
+<span id="cb1-74"><a href="#cb1-74" aria-hidden="true" tabindex="-1"></a>        positions, means <span class="op">=</span> [], []</span>
+<span id="cb1-75"><a href="#cb1-75" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> row <span class="kw">in</span> lines[start <span class="op">+</span> <span class="dv">2</span>:stop]:</span>
+<span id="cb1-76"><a href="#cb1-76" aria-hidden="true" tabindex="-1"></a>            fields <span class="op">=</span> row.split(<span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)</span>
+<span id="cb1-77"><a href="#cb1-77" aria-hidden="true" tabindex="-1"></a>            span <span class="op">=</span> re.match(<span class="vs">r"</span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span>(?:<span class="vs">-</span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span>)<span class="op">?</span><span class="vs">"</span>, fields[<span class="dv">0</span>])</span>
+<span id="cb1-78"><a href="#cb1-78" aria-hidden="true" tabindex="-1"></a>            positions.append((<span class="bu">int</span>(span.group(<span class="dv">1</span>)) <span class="op">+</span> <span class="bu">int</span>(span.group(<span class="dv">2</span>) <span class="kw">or</span> span.group(<span class="dv">1</span>))) <span class="op">/</span> <span class="dv">2</span>)</span>
+<span id="cb1-79"><a href="#cb1-79" aria-hidden="true" tabindex="-1"></a>            means.append(<span class="bu">float</span>(fields[<span class="dv">1</span>]))</span>
+<span id="cb1-80"><a href="#cb1-80" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Plot the mean score by base; this is descriptive and not an adapter-identity test.</span></span>
+<span id="cb1-81"><a href="#cb1-81" aria-hidden="true" tabindex="-1"></a>        ax.plot(positions, means, color<span class="op">=</span>colours[sample], linestyle<span class="op">=</span>line_style, label<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss"> R</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb1-82"><a href="#cb1-82" aria-hidden="true" tabindex="-1"></a><span class="co"># Mark Q20 as a readable reference threshold, not a universal biological cutoff.</span></span>
+<span id="cb1-83"><a href="#cb1-83" aria-hidden="true" tabindex="-1"></a>ax.axhline(<span class="dv">20</span>, color<span class="op">=</span><span class="st">"black"</span>, linestyle<span class="op">=</span><span class="st">":"</span>, linewidth<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"Q20 reference"</span>)</span>
+<span id="cb1-84"><a href="#cb1-84" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Read position (base)"</span>, ylabel<span class="op">=</span><span class="st">"Mean Phred quality score (Q)"</span>, title<span class="op">=</span><span class="st">"FastQC raw-read quality profiles"</span>)</span>
+<span id="cb1-85"><a href="#cb1-85" aria-hidden="true" tabindex="-1"></a>ax.legend(ncol<span class="op">=</span><span class="dv">2</span>, fontsize<span class="op">=</span><span class="dv">8</span>, frameon<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb1-86"><a href="#cb1-86" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()</span>
+<span id="cb1-87"><a href="#cb1-87" aria-hidden="true" tabindex="-1"></a><span class="co"># Save the verified result beside the reports for later lessons.</span></span>
+<span id="cb1-88"><a href="#cb1-88" aria-hidden="true" tabindex="-1"></a>fig.savefig(OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.png"</span>, dpi<span class="op">=</span><span class="dv">180</span>, bbox_inches<span class="op">=</span><span class="st">"tight"</span>)</span>
+<span id="cb1-89"><a href="#cb1-89" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> display <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb1-90"><a href="#cb1-90" aria-hidden="true" tabindex="-1"></a>    display(Image(filename<span class="op">=</span><span class="bu">str</span>(OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.png"</span>)))</span>
+<span id="cb1-91"><a href="#cb1-91" aria-hidden="true" tabindex="-1"></a>plt.close(fig)</span>
+<span id="cb1-92"><a href="#cb1-92" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Saved quality-profile figure:"</span>, OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.png"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<p><strong>What the code and output support:</strong> The cell checks all eight inputs, runs one FastQC report per file and aggregates them with MultiQC. The quality profile below is the actual FastQC output; no adapter identity is inferred.</p>
+</section>
+</section>
+<section id="verified-fastqc-result" class="level2">
+<h2 class="anchored" data-anchor-id="verified-fastqc-result">Verified FastQC result</h2>
+<figure class="week-result figure">
+<img src="figures/week-02-fastqc-quality.png" alt="Mean Phred quality across read positions for eight FASTQ files (four paired-end samples). Lines show differences among samples and mates; Q20 is a visual reference." class="figure-img">
+<figcaption>
+<strong>Figure 1.</strong> Mean Phred quality across read positions for eight FASTQ files (four paired-end samples). Lines show differences among samples and mates; Q20 is a visual reference.
+</figcaption>
+</figure>
+<details class="r-plot-exercise">
+<summary>
+Download the result table and try the standalone RStudio plot
+</summary>
+<p>The notebook writes <code>week02_fastqc_quality.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_02.R week02_fastqc_quality.tsv week02_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><a class="button-secondary" href="r/plot_week_02.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_02.ipynb" download="">Open notebook to download its result table</a></p>
+<p><strong>Parameter exercise:</strong> Move the Q20 reference line to Q25 and compare which sample tails appear below it. State that the line is a visual prompt, not a universal read-quality pass threshold.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Replot the FastQC per-base mean Phred scores from this week's verified report output.</span></span>
+<span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_02.R week02_fastqc_quality.tsv week02_fastqc_quality.png</span></span>
+<span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>args <span class="ot">&lt;-</span> <span class="fu">commandArgs</span>(<span class="at">trailingOnly =</span> <span class="cn">TRUE</span>) <span class="co"># Read explicit input and output filenames.</span></span>
+<span id="cb2-4"><a href="#cb2-4" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="fu">length</span>(args) <span class="sc">!=</span> <span class="dv">2</span>) <span class="fu">stop</span>(<span class="st">"Supply quality TSV and output PNG paths."</span>) <span class="co"># Stop early if a file was not named.</span></span>
+<span id="cb2-5"><a href="#cb2-5" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> (<span class="sc">!</span><span class="fu">requireNamespace</span>(<span class="st">"ggplot2"</span>, <span class="at">quietly =</span> <span class="cn">TRUE</span>)) <span class="fu">stop</span>(<span class="st">"Install ggplot2 with install.packages('ggplot2')."</span>) <span class="co"># Check the plotting package.</span></span>
+<span id="cb2-6"><a href="#cb2-6" aria-hidden="true" tabindex="-1"></a>d <span class="ot">&lt;-</span> <span class="fu">read.delim</span>(args[[<span class="dv">1</span>]], <span class="at">check.names =</span> <span class="cn">FALSE</span>) <span class="co"># Import the long table exported from each FastQC archive.</span></span>
+<span id="cb2-7"><a href="#cb2-7" aria-hidden="true" tabindex="-1"></a><span class="fu">stopifnot</span>(<span class="fu">all</span>(<span class="fu">c</span>(<span class="st">"fastq_report"</span>, <span class="st">"mate"</span>, <span class="st">"position"</span>, <span class="st">"mean_phred"</span>) <span class="sc">%in%</span> <span class="fu">names</span>(d))) <span class="co"># Require report, mate, base and score fields.</span></span>
+<span id="cb2-8"><a href="#cb2-8" aria-hidden="true" tabindex="-1"></a>p <span class="ot">&lt;-</span> ggplot2<span class="sc">::</span><span class="fu">ggplot</span>(d, ggplot2<span class="sc">::</span><span class="fu">aes</span>(position, mean_phred, <span class="at">colour =</span> fastq_report, <span class="at">linetype =</span> mate, <span class="at">group =</span> <span class="fu">interaction</span>(fastq_report, mate))) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">geom_line</span>() <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">geom_hline</span>(<span class="at">yintercept =</span> <span class="dv">20</span>, <span class="at">linetype =</span> <span class="st">"dotted"</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">labs</span>(<span class="at">x =</span> <span class="st">"Read position (base)"</span>, <span class="at">y =</span> <span class="st">"Mean Phred quality score (Q)"</span>, <span class="at">colour =</span> <span class="st">"FASTQ"</span>, <span class="at">linetype =</span> <span class="st">"Mate"</span>, <span class="at">title =</span> <span class="st">"FastQC raw-read quality profiles"</span>) <span class="sc">+</span> ggplot2<span class="sc">::</span><span class="fu">theme_classic</span>() <span class="co"># Show sample-specific quality and distinguish R1/R2.</span></span>
+<span id="cb2-9"><a href="#cb2-9" aria-hidden="true" tabindex="-1"></a>ggplot2<span class="sc">::</span><span class="fu">ggsave</span>(args[[<span class="dv">2</span>]], p, <span class="at">width =</span> <span class="dv">10</span>, <span class="at">height =</span> <span class="dv">6</span>, <span class="at">dpi =</span> <span class="dv">180</span>) <span class="co"># Save the plot without changing quality values.</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</details>
+<p><strong>Report interpretation:</strong> SRR1945488 passes the FastQC per-base module for both mates; SRR1945492, SRR1945792 and SRR1946119 fail for both mates. FastQC adapter-content flags fail for the latter two pairs. These flags use FastQC’s built-in sequence collection and cannot establish which adapter chemistry was used or whether the flagged sequence is an adapter.</p>
+</section>
+<section id="results" class="level2">
+<h2 class="anchored" data-anchor-id="results">Results</h2>
+<figure class="week-result figure">
+<img src="figures/week-02.png" alt="Read counts for the four paired-end samples. Matching mate counts confirm balance, while quality must be assessed separately." class="figure-img">
+<figcaption>
+<strong>Figure 2.</strong> Read counts for the four paired-end samples. Matching mate counts confirm balance, while quality must be assessed separately.
+</figcaption>
+</figure>
+<details class="week-result-notes">
+<summary>
+Biological interpretation and limits
+</summary>
+<p><strong>Interpretation:</strong> The raw pairs are balanced in record count, while the actual FastQC profiles and module summaries show technical variation among samples. Read counts alone do not measure quality.</p>
+<p><strong>Alternative explanation or limitation:</strong> Read counts cannot detect low-quality bases, adapters, duplication, or sequence-content bias. The four-sample read subset and unknown preprocessing provenance limit generalisation to the 80-accession population VCF.</p>
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+</section>
+<section id="step-by-step-analysis-overview" class="level2">
+<h2 class="anchored" data-anchor-id="step-by-step-analysis-overview">Step-by-step analysis overview</h2>
+<ol type="1">
+<li>Confirm the input files, checksums, sample IDs, assembly and software versions.</li>
+<li>Compare mates and samples; inspect base quality, read length and adapter signals.</li>
+<li>Inspect the result, including sample counts, missing data and coordinate conventions.</li>
+<li>Change one parameter, write a separate output and compare the effect.</li>
+<li>Save the expected learner submission and a short interpretation with a limitation.</li>
+</ol>
+<p>FastQC 0.12.1 and MultiQC 1.27.1 ran locally from <code>programme/environment/qc-tools</code>. The same pinned versions are specified for Colab; hosted Colab has not been tested.</p>
+</section>
+<section id="complete-notebook-code" class="level2">
+<h2 class="anchored" data-anchor-id="complete-notebook-code">Complete notebook code</h2>
+<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<details class="practical-code-index">
+<summary>
+Open the complete annotated analysis code
+</summary>
+<section id="notebook-code-cell-1" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-1">Notebook code cell 1</h3>
+<p><strong>Purpose:</strong> Run the notebook code cell 1 after input checks and installation preflight.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb3-3"><a href="#cb3-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb3-4"><a href="#cb3-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> hashlib, gzip, csv, subprocess, sys, os</span>
+<span id="cb3-5"><a href="#cb3-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb3-6"><a href="#cb3-6" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> datetime <span class="im">import</span> datetime</span>
+<span id="cb3-7"><a href="#cb3-7" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb3-8"><a href="#cb3-8" aria-hidden="true" tabindex="-1"></a><span class="co"># Change this directory if you uploaded the release elsewhere.</span></span>
+<span id="cb3-9"><a href="#cb3-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Set DATA from the stated inputs and parameters.</span></span>
+<span id="cb3-10"><a href="#cb3-10" aria-hidden="true" tabindex="-1"></a>DATA <span class="op">=</span> <span class="bu">next</span>((candidate <span class="cf">for</span> candidate <span class="kw">in</span> [Path(<span class="st">"data"</span>), Path(<span class="st">"../data"</span>), Path(<span class="st">"../../data"</span>), Path(<span class="st">"/content/data"</span>)] <span class="cf">if</span> candidate.exists()), Path(<span class="st">"data"</span>))  <span class="co"># Detect the checked-out data folder or the usual Colab location.</span></span>
+<span id="cb3-11"><a href="#cb3-11" aria-hidden="true" tabindex="-1"></a><span class="co"># Set OUT from the stated inputs and parameters.</span></span>
+<span id="cb3-12"><a href="#cb3-12" aria-hidden="true" tabindex="-1"></a>OUT <span class="op">=</span> Path(os.environ.get(<span class="st">"PGIP_OUTPUT_DIR"</span>, <span class="st">"outputs"</span>))</span>
+<span id="cb3-13"><a href="#cb3-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Call `OUT.mkdir` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb3-14"><a href="#cb3-14" aria-hidden="true" tabindex="-1"></a>OUT.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb3-15"><a href="#cb3-15" aria-hidden="true" tabindex="-1"></a><span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb3-16"><a href="#cb3-16" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Data directory:"</span>, DATA.resolve())</span>
+<span id="cb3-17"><a href="#cb3-17" aria-hidden="true" tabindex="-1"></a><span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb3-18"><a href="#cb3-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Output directory:"</span>, OUT.resolve())</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-2" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-2">Notebook code cell 2</h3>
+<p><strong>Purpose:</strong> Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Install only the pinned command-line tools this lesson uses in an isolated prefix.</span></span>
+<span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Google Colab uses /content; local Linux uses programme/environment/.local-envs/qc.</span></span>
+<span id="cb4-3"><a href="#cb4-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> os, shutil, subprocess</span>
+<span id="cb4-4"><a href="#cb4-4" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> pathlib <span class="im">import</span> Path</span>
+<span id="cb4-5"><a href="#cb4-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-6"><a href="#cb4-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Pin the actually verified versions; Week 3 also installs Trimmomatic.</span></span>
+<span id="cb4-7"><a href="#cb4-7" aria-hidden="true" tabindex="-1"></a>QC_PACKAGES <span class="op">=</span> [<span class="st">"fastqc=0.12.1"</span>, <span class="st">"multiqc=1.27.1"</span>]</span>
+<span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-9"><a href="#cb4-9" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the project root without assuming the notebook's current working directory.</span></span>
+<span id="cb4-10"><a href="#cb4-10" aria-hidden="true" tabindex="-1"></a>PROJECT_ROOT <span class="op">=</span> <span class="bu">next</span>((p <span class="cf">for</span> p <span class="kw">in</span> (Path.cwd(), <span class="op">*</span>Path.cwd().parents)</span>
+<span id="cb4-11"><a href="#cb4-11" aria-hidden="true" tabindex="-1"></a>                     <span class="cf">if</span> (p <span class="op">/</span> <span class="st">"programme/environment/environment.yml"</span>).is_file()), <span class="va">None</span>)</span>
+<span id="cb4-12"><a href="#cb4-12" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-13"><a href="#cb4-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Detect Google Colab so the local Conda installation is never modified.</span></span>
+<span id="cb4-14"><a href="#cb4-14" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb4-15"><a href="#cb4-15" aria-hidden="true" tabindex="-1"></a>    <span class="im">import</span> google.colab</span>
+<span id="cb4-16"><a href="#cb4-16" aria-hidden="true" tabindex="-1"></a>    IN_COLAB <span class="op">=</span> <span class="va">True</span></span>
+<span id="cb4-17"><a href="#cb4-17" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ImportError</span>:</span>
+<span id="cb4-18"><a href="#cb4-18" aria-hidden="true" tabindex="-1"></a>    IN_COLAB <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb4-19"><a href="#cb4-19" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-20"><a href="#cb4-20" aria-hidden="true" tabindex="-1"></a><span class="co"># On this project checkout, prefer the existing tested environment without modifying it.</span></span>
+<span id="cb4-21"><a href="#cb4-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="kw">not</span> IN_COLAB <span class="kw">and</span> PROJECT_ROOT <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb4-22"><a href="#cb4-22" aria-hidden="true" tabindex="-1"></a>    <span class="co"># The user-verified environment path is programme/environment/qc-tools.</span></span>
+<span id="cb4-23"><a href="#cb4-23" aria-hidden="true" tabindex="-1"></a>    verified <span class="op">=</span> PROJECT_ROOT <span class="op">/</span> <span class="st">"programme/environment/qc-tools"</span></span>
+<span id="cb4-24"><a href="#cb4-24" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Add its executables only when the environment contains the requested QC tools.</span></span>
+<span id="cb4-25"><a href="#cb4-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="bu">all</span>((verified <span class="op">/</span> <span class="st">"bin"</span> <span class="op">/</span> exe).is_file() <span class="cf">for</span> exe <span class="kw">in</span> (<span class="st">"fastqc"</span>, <span class="st">"multiqc"</span>)):</span>
+<span id="cb4-26"><a href="#cb4-26" aria-hidden="true" tabindex="-1"></a>        os.environ[<span class="st">"PATH"</span>] <span class="op">=</span> <span class="bu">str</span>(verified <span class="op">/</span> <span class="st">"bin"</span>) <span class="op">+</span> os.pathsep <span class="op">+</span> os.environ.get(<span class="st">"PATH"</span>, <span class="st">""</span>)</span>
+<span id="cb4-27"><a href="#cb4-27" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-28"><a href="#cb4-28" aria-hidden="true" tabindex="-1"></a><span class="co"># Return True only when the executable students will run is already on PATH.</span></span>
+<span id="cb4-29"><a href="#cb4-29" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tool_present(package):</span>
+<span id="cb4-30"><a href="#cb4-30" aria-hidden="true" tabindex="-1"></a>    executable <span class="op">=</span> {<span class="st">"trimmomatic"</span>: (<span class="st">"trimmomatic"</span>, <span class="st">"TrimmomaticPE"</span>)}.get(package, (package,))</span>
+<span id="cb4-31"><a href="#cb4-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> <span class="bu">any</span>(shutil.which(name) <span class="cf">for</span> name <span class="kw">in</span> executable)</span>
+<span id="cb4-32"><a href="#cb4-32" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-33"><a href="#cb4-33" aria-hidden="true" tabindex="-1"></a><span class="co"># Resolve missing tools into a dedicated prefix, not the current/base environment.</span></span>
+<span id="cb4-34"><a href="#cb4-34" aria-hidden="true" tabindex="-1"></a>missing <span class="op">=</span> [spec <span class="cf">for</span> spec <span class="kw">in</span> QC_PACKAGES <span class="cf">if</span> <span class="kw">not</span> tool_present(spec.split(<span class="st">"="</span>, <span class="dv">1</span>)[<span class="dv">0</span>])]</span>
+<span id="cb4-35"><a href="#cb4-35" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> missing:</span>
+<span id="cb4-36"><a href="#cb4-36" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> IN_COLAB:</span>
+<span id="cb4-37"><a href="#cb4-37" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Store the Colab-only tool environment under ephemeral /content storage.</span></span>
+<span id="cb4-38"><a href="#cb4-38" aria-hidden="true" tabindex="-1"></a>        prefix <span class="op">=</span> Path(<span class="st">"/content/plant-genomics-qc"</span>)</span>
+<span id="cb4-39"><a href="#cb4-39" aria-hidden="true" tabindex="-1"></a>        micromamba <span class="op">=</span> Path(<span class="st">"/content/bin/micromamba"</span>)</span>
+<span id="cb4-40"><a href="#cb4-40" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> micromamba.is_file():</span>
+<span id="cb4-41"><a href="#cb4-41" aria-hidden="true" tabindex="-1"></a>            micromamba.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb4-42"><a href="#cb4-42" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Bootstrap micromamba only in a hosted Colab runtime.</span></span>
+<span id="cb4-43"><a href="#cb4-43" aria-hidden="true" tabindex="-1"></a>            subprocess.run([<span class="st">"bash"</span>, <span class="st">"-lc"</span>, <span class="st">"curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"</span>], check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb4-44"><a href="#cb4-44" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Use the same conda-forge/Bioconda channel order as the local project specification.</span></span>
+<span id="cb4-45"><a href="#cb4-45" aria-hidden="true" tabindex="-1"></a>        action <span class="op">=</span> <span class="st">"install"</span> <span class="cf">if</span> prefix.exists() <span class="cf">else</span> <span class="st">"create"</span></span>
+<span id="cb4-46"><a href="#cb4-46" aria-hidden="true" tabindex="-1"></a>        subprocess.run([<span class="bu">str</span>(micromamba), action, <span class="st">"--yes"</span>, <span class="st">"--prefix"</span>, <span class="bu">str</span>(prefix),</span>
+<span id="cb4-47"><a href="#cb4-47" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"--channel"</span>, <span class="st">"conda-forge"</span>, <span class="st">"--channel"</span>, <span class="st">"bioconda"</span>,</span>
+<span id="cb4-48"><a href="#cb4-48" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"--strict-channel-priority"</span>, <span class="op">*</span>missing], check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb4-49"><a href="#cb4-49" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb4-50"><a href="#cb4-50" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Require the local project checkout so files/caches stay in its environment folder.</span></span>
+<span id="cb4-51"><a href="#cb4-51" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> PROJECT_ROOT <span class="kw">is</span> <span class="va">None</span>:</span>
+<span id="cb4-52"><a href="#cb4-52" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">"Local install needs the project checkout. Run programme/environment/install_qc_tools.sh from the repository root."</span>)</span>
+<span id="cb4-53"><a href="#cb4-53" aria-hidden="true" tabindex="-1"></a>        conda <span class="op">=</span> os.environ.get(<span class="st">"CONDA_EXE"</span>) <span class="kw">or</span> shutil.which(<span class="st">"conda"</span>)</span>
+<span id="cb4-54"><a href="#cb4-54" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> conda:</span>
+<span id="cb4-55"><a href="#cb4-55" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">"Conda is not on PATH. Install Miniconda/Mambaforge, then run programme/environment/install_qc_tools.sh."</span>)</span>
+<span id="cb4-56"><a href="#cb4-56" aria-hidden="true" tabindex="-1"></a>        verified_prefix <span class="op">=</span> PROJECT_ROOT <span class="op">/</span> <span class="st">"programme/environment/qc-tools"</span></span>
+<span id="cb4-57"><a href="#cb4-57" aria-hidden="true" tabindex="-1"></a>        prefix <span class="op">=</span> verified_prefix <span class="cf">if</span> verified_prefix.is_dir() <span class="cf">else</span> PROJECT_ROOT <span class="op">/</span> <span class="st">"programme/environment/.local-envs/qc"</span></span>
+<span id="cb4-58"><a href="#cb4-58" aria-hidden="true" tabindex="-1"></a>        package_cache <span class="op">=</span> PROJECT_ROOT <span class="op">/</span> <span class="st">"programme/environment/.conda-pkgs"</span></span>
+<span id="cb4-59"><a href="#cb4-59" aria-hidden="true" tabindex="-1"></a>        package_cache.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb4-60"><a href="#cb4-60" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Keep Conda's package cache project-specific and avoid writing to a protected global cache.</span></span>
+<span id="cb4-61"><a href="#cb4-61" aria-hidden="true" tabindex="-1"></a>        env <span class="op">=</span> os.environ.copy()</span>
+<span id="cb4-62"><a href="#cb4-62" aria-hidden="true" tabindex="-1"></a>        env[<span class="st">"CONDA_PKGS_DIRS"</span>] <span class="op">=</span> <span class="bu">str</span>(package_cache)</span>
+<span id="cb4-63"><a href="#cb4-63" aria-hidden="true" tabindex="-1"></a>        action <span class="op">=</span> <span class="st">"install"</span> <span class="cf">if</span> prefix.exists() <span class="cf">else</span> <span class="st">"create"</span></span>
+<span id="cb4-64"><a href="#cb4-64" aria-hidden="true" tabindex="-1"></a>        subprocess.run([conda, action, <span class="st">"--yes"</span>, <span class="st">"--prefix"</span>, <span class="bu">str</span>(prefix),</span>
+<span id="cb4-65"><a href="#cb4-65" aria-hidden="true" tabindex="-1"></a>                        <span class="st">"--override-channels"</span>, <span class="st">"--channel"</span>, <span class="st">"conda-forge"</span>, <span class="st">"--channel"</span>, <span class="st">"bioconda"</span>,</span>
+<span id="cb4-66"><a href="#cb4-66" aria-hidden="true" tabindex="-1"></a>                        <span class="op">*</span>missing], check<span class="op">=</span><span class="va">True</span>, env<span class="op">=</span>env)</span>
+<span id="cb4-67"><a href="#cb4-67" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Add the isolated executable directory to this kernel's PATH for following cells.</span></span>
+<span id="cb4-68"><a href="#cb4-68" aria-hidden="true" tabindex="-1"></a>    os.environ[<span class="st">"PATH"</span>] <span class="op">=</span> <span class="bu">str</span>(prefix <span class="op">/</span> <span class="st">"bin"</span>) <span class="op">+</span> os.pathsep <span class="op">+</span> os.environ.get(<span class="st">"PATH"</span>, <span class="st">""</span>)</span>
+<span id="cb4-69"><a href="#cb4-69" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb4-70"><a href="#cb4-70" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Keep using versions already installed in the active runtime.</span></span>
+<span id="cb4-71"><a href="#cb4-71" aria-hidden="true" tabindex="-1"></a>    prefix <span class="op">=</span> Path(shutil.which(<span class="st">"fastqc"</span>)).resolve().parent.parent <span class="cf">if</span> shutil.which(<span class="st">"fastqc"</span>) <span class="cf">else</span> Path(<span class="st">"."</span>)</span>
+<span id="cb4-72"><a href="#cb4-72" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb4-73"><a href="#cb4-73" aria-hidden="true" tabindex="-1"></a><span class="co"># Print actual versions so an installation attempt is not mistaken for execution evidence.</span></span>
+<span id="cb4-74"><a href="#cb4-74" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> executable, arguments <span class="kw">in</span> ((<span class="st">"fastqc"</span>, [<span class="st">"--version"</span>]), (<span class="st">"multiqc"</span>, [<span class="st">"--version"</span>]),</span>
+<span id="cb4-75"><a href="#cb4-75" aria-hidden="true" tabindex="-1"></a>                              (<span class="st">"trimmomatic"</span>, [<span class="st">"-version"</span>])):</span>
+<span id="cb4-76"><a href="#cb4-76" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> shutil.which(executable):</span>
+<span id="cb4-77"><a href="#cb4-77" aria-hidden="true" tabindex="-1"></a>        subprocess.run([executable, <span class="op">*</span>arguments], check<span class="op">=</span><span class="va">False</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-3" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-3">Notebook code cell 3</h3>
+<p><strong>Purpose:</strong> Verify available files against the shared versioned manifest before analysis.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Load the shared versioned input/checkpoint manifest before any file is accepted.</span></span>
+<span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> urllib.request  <span class="co"># Use HTTPS for the published manifest when no local copy accompanies the notebook.</span></span>
+<span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> csv  <span class="co"># Parse tab-separated release records into a filename-keyed lookup.</span></span>
+<span id="cb5-4"><a href="#cb5-4" aria-hidden="true" tabindex="-1"></a>COLAB_MANIFEST_URL <span class="op">=</span> <span class="st">"https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"</span>  <span class="co"># Planned raw URL used only after publication.</span></span>
+<span id="cb5-5"><a href="#cb5-5" aria-hidden="true" tabindex="-1"></a>manifest_filename <span class="op">=</span> <span class="st">"colab_release_manifest_v1.0.1.tsv"</span>  <span class="co"># Pin this lesson to the reviewed candidate inventory version.</span></span>
+<span id="cb5-6"><a href="#cb5-6" aria-hidden="true" tabindex="-1"></a>manifest_candidates <span class="op">=</span> [Path(<span class="st">"data"</span>) <span class="op">/</span> manifest_filename, DATA <span class="op">/</span> manifest_filename, DATA.parent <span class="op">/</span> manifest_filename, Path(<span class="st">"../data"</span>) <span class="op">/</span> manifest_filename, Path(<span class="st">"../../data"</span>) <span class="op">/</span> manifest_filename]  <span class="co"># Check project and Colab-friendly local layouts.</span></span>
+<span id="cb5-7"><a href="#cb5-7" aria-hidden="true" tabindex="-1"></a>manifest_path <span class="op">=</span> <span class="bu">next</span>((path <span class="cf">for</span> path <span class="kw">in</span> manifest_candidates <span class="cf">if</span> path.is_file()), <span class="va">None</span>)  <span class="co"># Prefer a checked-in copy when present.</span></span>
+<span id="cb5-8"><a href="#cb5-8" aria-hidden="true" tabindex="-1"></a>manifest_rows <span class="op">=</span> {}  <span class="co"># Start empty and retain only records parsed from the pinned shared manifest.</span></span>
+<span id="cb5-9"><a href="#cb5-9" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> manifest_path <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:  <span class="co"># Read the local versioned manifest before verifying any teaching input.</span></span>
+<span id="cb5-10"><a href="#cb5-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> manifest_path.<span class="bu">open</span>(newline<span class="op">=</span><span class="st">""</span>) <span class="im">as</span> handle:  <span class="co"># Open text with CSV newline handling for portable TSV parsing.</span></span>
+<span id="cb5-11"><a href="#cb5-11" aria-hidden="true" tabindex="-1"></a>        manifest_rows <span class="op">=</span> {row[<span class="st">"filename"</span>]: row <span class="cf">for</span> row <span class="kw">in</span> csv.DictReader(handle, delimiter<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)}  <span class="co"># Index exact relative filenames for SHA and size checks.</span></span>
+<span id="cb5-12"><a href="#cb5-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Loaded local shared manifest:"</span>, manifest_path.resolve())  <span class="co"># Make the manifest source visible in the execution log.</span></span>
+<span id="cb5-13"><a href="#cb5-13" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:  <span class="co"># A standalone hosted notebook may not contain the repository data folder.</span></span>
+<span id="cb5-14"><a href="#cb5-14" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:  <span class="co"># Try the planned raw GitHub endpoint only; it is activated after publication.</span></span>
+<span id="cb5-15"><a href="#cb5-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> urllib.request.urlopen(COLAB_MANIFEST_URL, timeout<span class="op">=</span><span class="dv">30</span>) <span class="im">as</span> response:  <span class="co"># Fetch the small manifest over HTTPS with a bounded wait.</span></span>
+<span id="cb5-16"><a href="#cb5-16" aria-hidden="true" tabindex="-1"></a>            remote_manifest_text <span class="op">=</span> response.read().decode(<span class="st">"utf-8"</span>)  <span class="co"># Decode manifest text without changing its records.</span></span>
+<span id="cb5-17"><a href="#cb5-17" aria-hidden="true" tabindex="-1"></a>        manifest_rows <span class="op">=</span> {row[<span class="st">"filename"</span>]: row <span class="cf">for</span> row <span class="kw">in</span> csv.DictReader(remote_manifest_text.splitlines(), delimiter<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)}  <span class="co"># Keep the same filename/SHA/size schema for local and remote copies.</span></span>
+<span id="cb5-18"><a href="#cb5-18" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"Loaded shared manifest from:"</span>, COLAB_MANIFEST_URL)  <span class="co"># Record the exact manifest URL used.</span></span>
+<span id="cb5-19"><a href="#cb5-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">Exception</span> <span class="im">as</span> exc:  <span class="co"># Do not silently accept unverified local or uploaded files.</span></span>
+<span id="cb5-20"><a href="#cb5-20" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"Shared manifest unavailable; input/checkpoint checksum verification cannot pass:"</span>, <span class="bu">repr</span>(exc))  <span class="co"># Explain why a fresh hosted run remains blocked.</span></span>
+<span id="cb5-21"><a href="#cb5-21" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-22"><a href="#cb5-22" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> verify_manifest_file(file_path, manifest_name):  <span class="co"># Verify a local or uploaded file against one explicit manifest row.</span></span>
+<span id="cb5-23"><a href="#cb5-23" aria-hidden="true" tabindex="-1"></a>    record <span class="op">=</span> manifest_rows.get(manifest_name)  <span class="co"># Match exact relative names so similarly named inputs cannot be confused.</span></span>
+<span id="cb5-24"><a href="#cb5-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> record:  <span class="co"># Fail closed when there is no checksum record.</span></span>
+<span id="cb5-25"><a href="#cb5-25" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"No manifest record for </span><span class="sc">{</span>manifest_name<span class="sc">}</span><span class="ss">; cannot verify this input."</span>)</span>
+<span id="cb5-26"><a href="#cb5-26" aria-hidden="true" tabindex="-1"></a>    path <span class="op">=</span> Path(file_path)  <span class="co"># Normalize string and Path inputs before reading file metadata.</span></span>
+<span id="cb5-27"><a href="#cb5-27" aria-hidden="true" tabindex="-1"></a>    actual_size <span class="op">=</span> path.stat().st_size  <span class="co"># Read the stored file size in bytes.</span></span>
+<span id="cb5-28"><a href="#cb5-28" aria-hidden="true" tabindex="-1"></a>    actual_sha <span class="op">=</span> hashlib.sha256(path.read_bytes()).hexdigest()  <span class="co"># Compute SHA-256 over the exact stored bytes.</span></span>
+<span id="cb5-29"><a href="#cb5-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> actual_size <span class="op">!=</span> <span class="bu">int</span>(record[<span class="st">"size_bytes"</span>]):  <span class="co"># Reject truncated or altered files before an analysis uses them.</span></span>
+<span id="cb5-30"><a href="#cb5-30" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"Size mismatch for </span><span class="sc">{</span>manifest_name<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>actual_size<span class="sc">}</span><span class="ss"> != </span><span class="sc">{</span>record[<span class="st">'size_bytes'</span>]<span class="sc">}</span><span class="ss">."</span>)</span>
+<span id="cb5-31"><a href="#cb5-31" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> actual_sha <span class="op">!=</span> record[<span class="st">"sha256"</span>]:  <span class="co"># Reject a file that differs from the version recorded by the programme.</span></span>
+<span id="cb5-32"><a href="#cb5-32" aria-hidden="true" tabindex="-1"></a>        <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"SHA-256 mismatch for </span><span class="sc">{</span>manifest_name<span class="sc">}</span><span class="ss">: </span><span class="sc">{</span>actual_sha<span class="sc">}</span><span class="ss"> != </span><span class="sc">{</span>record[<span class="st">'sha256'</span>]<span class="sc">}</span><span class="ss">."</span>)</span>
+<span id="cb5-33"><a href="#cb5-33" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> record  <span class="co"># Return provenance fields for reproducibility reports.</span></span>
+<span id="cb5-34"><a href="#cb5-34" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb5-35"><a href="#cb5-35" aria-hidden="true" tabindex="-1"></a><span class="co"># Set required_files from the stated inputs and parameters.</span></span>
+<span id="cb5-36"><a href="#cb5-36" aria-hidden="true" tabindex="-1"></a>required_files <span class="op">=</span> [<span class="st">'fastq/SRR1945488.Chr4_repair_1.fastq.gz'</span>, <span class="st">'fastq/SRR1945488.Chr4_repair_2.fastq.gz'</span>, <span class="st">'fastq/SRR1945492.Chr4_repair_1.fastq.gz'</span>, <span class="st">'fastq/SRR1945492.Chr4_repair_2.fastq.gz'</span>, <span class="st">'fastq/SRR1945792.Chr4_repair_1.fastq.gz'</span>, <span class="st">'fastq/SRR1945792.Chr4_repair_2.fastq.gz'</span>, <span class="st">'fastq/SRR1946119.Chr4_repair_1.fastq.gz'</span>, <span class="st">'fastq/SRR1946119.Chr4_repair_2.fastq.gz'</span>]</span>
+<span id="cb5-37"><a href="#cb5-37" aria-hidden="true" tabindex="-1"></a><span class="co"># Process each `relative_name` from the displayed collection.</span></span>
+<span id="cb5-38"><a href="#cb5-38" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> relative_name <span class="kw">in</span> required_files:</span>
+<span id="cb5-39"><a href="#cb5-39" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Set local_path from the stated inputs and parameters.</span></span>
+<span id="cb5-40"><a href="#cb5-40" aria-hidden="true" tabindex="-1"></a>    local_path <span class="op">=</span> DATA <span class="op">/</span> relative_name</span>
+<span id="cb5-41"><a href="#cb5-41" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Set record from the stated inputs and parameters.</span></span>
+<span id="cb5-42"><a href="#cb5-42" aria-hidden="true" tabindex="-1"></a>    record <span class="op">=</span> manifest_rows.get(relative_name, {})</span>
+<span id="cb5-43"><a href="#cb5-43" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Download only after the release owner has inserted an HTTPS URL and verified status.</span></span>
+<span id="cb5-44"><a href="#cb5-44" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-45"><a href="#cb5-45" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> <span class="kw">not</span> local_path.is_file() <span class="kw">and</span> record.get(<span class="st">"release_status"</span>) <span class="op">==</span> <span class="st">"Verified"</span> <span class="kw">and</span> record.get(<span class="st">"download_url"</span>, <span class="st">""</span>).startswith(<span class="st">"https://"</span>):</span>
+<span id="cb5-46"><a href="#cb5-46" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb5-47"><a href="#cb5-47" aria-hidden="true" tabindex="-1"></a>        local_path.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb5-48"><a href="#cb5-48" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb5-49"><a href="#cb5-49" aria-hidden="true" tabindex="-1"></a>        urllib.request.urlretrieve(record[<span class="st">"download_url"</span>], local_path)  <span class="co"># Fetch the manifest-pinned input.</span></span>
+<span id="cb5-50"><a href="#cb5-50" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-51"><a href="#cb5-51" aria-hidden="true" tabindex="-1"></a>    <span class="cf">if</span> local_path.is_file():</span>
+<span id="cb5-52"><a href="#cb5-52" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> <span class="kw">not</span> record:</span>
+<span id="cb5-53"><a href="#cb5-53" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"No manifest record for </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">; load the versioned manifest before accepting this input."</span>)</span>
+<span id="cb5-54"><a href="#cb5-54" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set digest from the stated inputs and parameters.</span></span>
+<span id="cb5-55"><a href="#cb5-55" aria-hidden="true" tabindex="-1"></a>        digest <span class="op">=</span> hashlib.sha256(local_path.read_bytes()).hexdigest()</span>
+<span id="cb5-56"><a href="#cb5-56" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set expected from the stated inputs and parameters.</span></span>
+<span id="cb5-57"><a href="#cb5-57" aria-hidden="true" tabindex="-1"></a>        expected <span class="op">=</span> record.get(<span class="st">"sha256"</span>, <span class="st">""</span>)</span>
+<span id="cb5-58"><a href="#cb5-58" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set expected_size from the stated inputs and parameters.</span></span>
+<span id="cb5-59"><a href="#cb5-59" aria-hidden="true" tabindex="-1"></a>        expected_size <span class="op">=</span> record.get(<span class="st">"size_bytes"</span>, <span class="st">""</span>)</span>
+<span id="cb5-60"><a href="#cb5-60" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-61"><a href="#cb5-61" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> expected_size <span class="kw">and</span> local_path.stat().st_size <span class="op">!=</span> <span class="bu">int</span>(expected_size):</span>
+<span id="cb5-62"><a href="#cb5-62" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb5-63"><a href="#cb5-63" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"File size mismatch for </span><span class="sc">{</span>local_path<span class="sc">}</span><span class="ss">; remove the bad copy and download again."</span>)</span>
+<span id="cb5-64"><a href="#cb5-64" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb5-65"><a href="#cb5-65" aria-hidden="true" tabindex="-1"></a>        <span class="cf">if</span> expected <span class="kw">and</span> digest <span class="op">!=</span> expected:</span>
+<span id="cb5-66"><a href="#cb5-66" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb5-67"><a href="#cb5-67" aria-hidden="true" tabindex="-1"></a>            <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"SHA-256 mismatch for </span><span class="sc">{</span>local_path<span class="sc">}</span><span class="ss">; remove the bad copy and download again."</span>)</span>
+<span id="cb5-68"><a href="#cb5-68" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb5-69"><a href="#cb5-69" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"VERIFIED local file: </span><span class="sc">{</span>local_path<span class="sc">}</span><span class="ss"> (</span><span class="sc">{</span>local_path<span class="sc">.</span>stat()<span class="sc">.</span>st_size<span class="sc">}</span><span class="ss"> bytes; sha256=</span><span class="sc">{</span>digest<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb5-70"><a href="#cb5-70" aria-hidden="true" tabindex="-1"></a>    <span class="cf">else</span>:</span>
+<span id="cb5-71"><a href="#cb5-71" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb5-72"><a href="#cb5-72" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="ss">f"IN PREPARATION / MISSING: </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">. Use the manual upload option below."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-4" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-4">Notebook code cell 4</h3>
+<p><strong>Purpose:</strong> Optional Google Colab fallback: choose only the files listed as missing above. Colab’s picker uploads selected files into the current runtime; this does not change originals.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Optional Google Colab fallback: choose only the files listed as missing above.</span></span>
+<span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Colab's picker uploads selected files into the current runtime; this does not change originals.</span></span>
+<span id="cb6-3"><a href="#cb6-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Set this to True only when the automatic download cell reports missing files.</span></span>
+<span id="cb6-4"><a href="#cb6-4" aria-hidden="true" tabindex="-1"></a><span class="co"># Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.</span></span>
+<span id="cb6-5"><a href="#cb6-5" aria-hidden="true" tabindex="-1"></a>ENABLE_MANUAL_UPLOAD <span class="op">=</span> <span class="va">False</span></span>
+<span id="cb6-6"><a href="#cb6-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb6-7"><a href="#cb6-7" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> ENABLE_MANUAL_UPLOAD:</span>
+<span id="cb6-8"><a href="#cb6-8" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Attempt the operation and handle the explicitly listed exception paths.</span></span>
+<span id="cb6-9"><a href="#cb6-9" aria-hidden="true" tabindex="-1"></a>    <span class="cf">try</span>:</span>
+<span id="cb6-10"><a href="#cb6-10" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Load the software modules required by this chunk.</span></span>
+<span id="cb6-11"><a href="#cb6-11" aria-hidden="true" tabindex="-1"></a>        <span class="im">from</span> google.colab <span class="im">import</span> files</span>
+<span id="cb6-12"><a href="#cb6-12" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Set uploaded from the stated inputs and parameters.</span></span>
+<span id="cb6-13"><a href="#cb6-13" aria-hidden="true" tabindex="-1"></a>        uploaded <span class="op">=</span> files.upload()</span>
+<span id="cb6-14"><a href="#cb6-14" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.</span></span>
+<span id="cb6-15"><a href="#cb6-15" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> uploaded_name, uploaded_bytes <span class="kw">in</span> uploaded.items():</span>
+<span id="cb6-16"><a href="#cb6-16" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set relative_name from the stated inputs and parameters.</span></span>
+<span id="cb6-17"><a href="#cb6-17" aria-hidden="true" tabindex="-1"></a>            relative_name <span class="op">=</span> <span class="bu">next</span>((name <span class="cf">for</span> name <span class="kw">in</span> required_files <span class="cf">if</span> Path(name).name <span class="op">==</span> Path(uploaded_name).name), Path(uploaded_name).name)</span>
+<span id="cb6-18"><a href="#cb6-18" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set target from the stated inputs and parameters.</span></span>
+<span id="cb6-19"><a href="#cb6-19" aria-hidden="true" tabindex="-1"></a>            target <span class="op">=</span> DATA <span class="op">/</span> relative_name</span>
+<span id="cb6-20"><a href="#cb6-20" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Call `target.parent.mkdir` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-21"><a href="#cb6-21" aria-hidden="true" tabindex="-1"></a>            target.parent.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-22"><a href="#cb6-22" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Call `target.write_bytes` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-23"><a href="#cb6-23" aria-hidden="true" tabindex="-1"></a>            target.write_bytes(uploaded_bytes)</span>
+<span id="cb6-24"><a href="#cb6-24" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set upload_record from the stated inputs and parameters.</span></span>
+<span id="cb6-25"><a href="#cb6-25" aria-hidden="true" tabindex="-1"></a>            upload_record <span class="op">=</span> manifest_rows.get(relative_name, {})</span>
+<span id="cb6-26"><a href="#cb6-26" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set upload_sha256 from the stated inputs and parameters.</span></span>
+<span id="cb6-27"><a href="#cb6-27" aria-hidden="true" tabindex="-1"></a>            upload_sha256 <span class="op">=</span> hashlib.sha256(uploaded_bytes).hexdigest()</span>
+<span id="cb6-28"><a href="#cb6-28" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set expected_sha256 from the stated inputs and parameters.</span></span>
+<span id="cb6-29"><a href="#cb6-29" aria-hidden="true" tabindex="-1"></a>            expected_sha256 <span class="op">=</span> upload_record.get(<span class="st">"sha256"</span>, <span class="st">""</span>)</span>
+<span id="cb6-30"><a href="#cb6-30" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Set expected_size from the stated inputs and parameters.</span></span>
+<span id="cb6-31"><a href="#cb6-31" aria-hidden="true" tabindex="-1"></a>            expected_size <span class="op">=</span> upload_record.get(<span class="st">"size_bytes"</span>, <span class="st">""</span>)</span>
+<span id="cb6-32"><a href="#cb6-32" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb6-33"><a href="#cb6-33" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> expected_sha256 <span class="kw">and</span> upload_sha256 <span class="op">!=</span> expected_sha256:</span>
+<span id="cb6-34"><a href="#cb6-34" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Call `target.unlink` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-35"><a href="#cb6-35" aria-hidden="true" tabindex="-1"></a>                target.unlink(missing_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-36"><a href="#cb6-36" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb6-37"><a href="#cb6-37" aria-hidden="true" tabindex="-1"></a>                <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"Uploaded file checksum mismatch for </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">; removed the session copy."</span>)</span>
+<span id="cb6-38"><a href="#cb6-38" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Choose the appropriate branch using the stated condition.</span></span>
+<span id="cb6-39"><a href="#cb6-39" aria-hidden="true" tabindex="-1"></a>            <span class="cf">if</span> expected_size <span class="kw">and</span> target.stat().st_size <span class="op">!=</span> <span class="bu">int</span>(expected_size):</span>
+<span id="cb6-40"><a href="#cb6-40" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Call `target.unlink` with the arguments shown to complete this analysis step.</span></span>
+<span id="cb6-41"><a href="#cb6-41" aria-hidden="true" tabindex="-1"></a>                target.unlink(missing_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb6-42"><a href="#cb6-42" aria-hidden="true" tabindex="-1"></a>                <span class="co"># Stop with an explicit error because a required assumption failed.</span></span>
+<span id="cb6-43"><a href="#cb6-43" aria-hidden="true" tabindex="-1"></a>                <span class="cf">raise</span> <span class="pp">ValueError</span>(<span class="ss">f"Uploaded file size mismatch for </span><span class="sc">{</span>relative_name<span class="sc">}</span><span class="ss">; removed the session copy."</span>)</span>
+<span id="cb6-44"><a href="#cb6-44" aria-hidden="true" tabindex="-1"></a>            <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb6-45"><a href="#cb6-45" aria-hidden="true" tabindex="-1"></a>            <span class="bu">print</span>(<span class="ss">f"Uploaded and checked for this session: </span><span class="sc">{</span>target<span class="sc">}</span><span class="ss"> (bytes=</span><span class="sc">{</span>target<span class="sc">.</span>stat()<span class="sc">.</span>st_size<span class="sc">}</span><span class="ss">; sha256=</span><span class="sc">{</span>upload_sha256<span class="sc">}</span><span class="ss">)"</span>)</span>
+<span id="cb6-46"><a href="#cb6-46" aria-hidden="true" tabindex="-1"></a>    <span class="cf">except</span> <span class="pp">ImportError</span>:</span>
+<span id="cb6-47"><a href="#cb6-47" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb6-48"><a href="#cb6-48" aria-hidden="true" tabindex="-1"></a>        <span class="bu">print</span>(<span class="st">"Manual upload picker is available only in Google Colab; place files in DATA when running locally."</span>)</span>
+<span id="cb6-49"><a href="#cb6-49" aria-hidden="true" tabindex="-1"></a><span class="cf">else</span>:</span>
+<span id="cb6-50"><a href="#cb6-50" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb6-51"><a href="#cb6-51" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(<span class="st">"Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-5" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-5">Notebook code cell 5</h3>
+<p><strong>Purpose:</strong> Confirm that all four selected sample pairs are present and nonempty. The four records checked here are a structural preflight, not a complete FastQC result.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Confirm that all four selected sample pairs are present and nonempty.</span></span>
+<span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co"># The four records checked here are a structural preflight, not a complete FastQC result.</span></span>
+<span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a><span class="co"># Set samples from the stated inputs and parameters.</span></span>
+<span id="cb7-4"><a href="#cb7-4" aria-hidden="true" tabindex="-1"></a>samples <span class="op">=</span> [<span class="st">"SRR1945488"</span>, <span class="st">"SRR1945492"</span>, <span class="st">"SRR1945792"</span>, <span class="st">"SRR1946119"</span>]</span>
+<span id="cb7-5"><a href="#cb7-5" aria-hidden="true" tabindex="-1"></a><span class="co"># Process each `sample` from the displayed collection.</span></span>
+<span id="cb7-6"><a href="#cb7-6" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sample <span class="kw">in</span> samples:</span>
+<span id="cb7-7"><a href="#cb7-7" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Set mate_paths from the stated inputs and parameters.</span></span>
+<span id="cb7-8"><a href="#cb7-8" aria-hidden="true" tabindex="-1"></a>    mate_paths <span class="op">=</span> [DATA <span class="op">/</span> <span class="ss">f"fastq/</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss">.Chr4_repair_</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">.fastq.gz"</span> <span class="cf">for</span> mate <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>)]</span>
+<span id="cb7-9"><a href="#cb7-9" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Validate this input or result condition before proceeding.</span></span>
+<span id="cb7-10"><a href="#cb7-10" aria-hidden="true" tabindex="-1"></a>    <span class="cf">assert</span> <span class="bu">all</span>(path.is_file() <span class="kw">and</span> path.stat().st_size <span class="op">&gt;</span> <span class="dv">0</span> <span class="cf">for</span> path <span class="kw">in</span> mate_paths), mate_paths</span>
+<span id="cb7-11"><a href="#cb7-11" aria-hidden="true" tabindex="-1"></a>    <span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb7-12"><a href="#cb7-12" aria-hidden="true" tabindex="-1"></a>    <span class="bu">print</span>(sample, [(p.name, p.stat().st_size) <span class="cf">for</span> p <span class="kw">in</span> mate_paths])</span>
+<span id="cb7-13"><a href="#cb7-13" aria-hidden="true" tabindex="-1"></a><span class="co"># Report the validated value or result for the learner to inspect.</span></span>
+<span id="cb7-14"><a href="#cb7-14" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"The FastQC and MultiQC command cell above runs only when both executables are available; a structural preflight is not a quality report."</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section>
+<section id="notebook-code-cell-6" class="level3">
+<h3 class="anchored" data-anchor-id="notebook-code-cell-6">Notebook code cell 6</h3>
+<p><strong>Purpose:</strong> Run FastQC on every mate, then combine the per-file reports with MultiQC. –threads limits CPU use; –outdir keeps HTML/ZIP reports together.</p>
+<div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Run FastQC on all eight paired-end input files, then summarize their reports with MultiQC.</span></span>
+<span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co"># --threads controls FastQC workers; --outdir keeps HTML and ZIP reports together.</span></span>
+<span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> shutil, subprocess</span>
+<span id="cb8-4"><a href="#cb8-4" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb8-5"><a href="#cb8-5" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-6"><a href="#cb8-6" aria-hidden="true" tabindex="-1"></a><span class="co"># Find the tool executables after the installer cell adds its isolated prefix to PATH.</span></span>
+<span id="cb8-7"><a href="#cb8-7" aria-hidden="true" tabindex="-1"></a>fastqc <span class="op">=</span> shutil.which(<span class="st">"fastqc"</span>)</span>
+<span id="cb8-8"><a href="#cb8-8" aria-hidden="true" tabindex="-1"></a>multiqc <span class="op">=</span> shutil.which(<span class="st">"multiqc"</span>)</span>
+<span id="cb8-9"><a href="#cb8-9" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-10"><a href="#cb8-10" aria-hidden="true" tabindex="-1"></a><span class="co"># Name the output directory so a later week can find these raw-read reports.</span></span>
+<span id="cb8-11"><a href="#cb8-11" aria-hidden="true" tabindex="-1"></a>qc_dir <span class="op">=</span> OUT <span class="op">/</span> <span class="st">"week02_fastqc"</span></span>
+<span id="cb8-12"><a href="#cb8-12" aria-hidden="true" tabindex="-1"></a>qc_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-13"><a href="#cb8-13" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-14"><a href="#cb8-14" aria-hidden="true" tabindex="-1"></a><span class="co"># Enumerate the four verified sample pairs and both mate numbers (eight files total).</span></span>
+<span id="cb8-15"><a href="#cb8-15" aria-hidden="true" tabindex="-1"></a>samples <span class="op">=</span> [<span class="st">"SRR1945488"</span>, <span class="st">"SRR1945492"</span>, <span class="st">"SRR1945792"</span>, <span class="st">"SRR1946119"</span>]</span>
+<span id="cb8-16"><a href="#cb8-16" aria-hidden="true" tabindex="-1"></a>fastq_files <span class="op">=</span> [DATA <span class="op">/</span> <span class="ss">f"fastq/</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss">.Chr4_repair_</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">.fastq.gz"</span></span>
+<span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>               <span class="cf">for</span> sample <span class="kw">in</span> samples <span class="cf">for</span> mate <span class="kw">in</span> (<span class="dv">1</span>, <span class="dv">2</span>)]</span>
+<span id="cb8-18"><a href="#cb8-18" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-19"><a href="#cb8-19" aria-hidden="true" tabindex="-1"></a><span class="co"># Stop with a clear error if input validation or installation has not succeeded.</span></span>
+<span id="cb8-20"><a href="#cb8-20" aria-hidden="true" tabindex="-1"></a>missing <span class="op">=</span> [<span class="bu">str</span>(path) <span class="cf">for</span> path <span class="kw">in</span> fastq_files <span class="cf">if</span> <span class="kw">not</span> path.is_file()]</span>
+<span id="cb8-21"><a href="#cb8-21" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> missing:</span>
+<span id="cb8-22"><a href="#cb8-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">FileNotFoundError</span>(<span class="st">"Missing verified FASTQ inputs: "</span> <span class="op">+</span> <span class="st">", "</span>.join(missing))</span>
+<span id="cb8-23"><a href="#cb8-23" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="kw">not</span> fastqc <span class="kw">or</span> <span class="kw">not</span> multiqc:</span>
+<span id="cb8-24"><a href="#cb8-24" aria-hidden="true" tabindex="-1"></a>    <span class="cf">raise</span> <span class="pp">RuntimeError</span>(<span class="st">"FastQC/MultiQC are unavailable. Run the isolated installer cell, then rerun this cell."</span>)</span>
+<span id="cb8-25"><a href="#cb8-25" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-26"><a href="#cb8-26" aria-hidden="true" tabindex="-1"></a><span class="co"># Run one FastQC analysis per input FASTQ; no adapter identity is assumed by this step.</span></span>
+<span id="cb8-27"><a href="#cb8-27" aria-hidden="true" tabindex="-1"></a>subprocess.run([fastqc, <span class="st">"--threads"</span>, <span class="st">"2"</span>, <span class="st">"--outdir"</span>, <span class="bu">str</span>(qc_dir), <span class="op">*</span><span class="bu">map</span>(<span class="bu">str</span>, fastq_files)], check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-28"><a href="#cb8-28" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-29"><a href="#cb8-29" aria-hidden="true" tabindex="-1"></a><span class="co"># Combine only this run's FastQC reports; --force permits a deliberate clean rerun.</span></span>
+<span id="cb8-30"><a href="#cb8-30" aria-hidden="true" tabindex="-1"></a>subprocess.run([multiqc, <span class="bu">str</span>(qc_dir), <span class="st">"--outdir"</span>, <span class="bu">str</span>(qc_dir), <span class="st">"--force"</span>], check<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb8-31"><a href="#cb8-31" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-32"><a href="#cb8-32" aria-hidden="true" tabindex="-1"></a><span class="co"># Require eight per-file reports and a readable MultiQC HTML report before claiming success.</span></span>
+<span id="cb8-33"><a href="#cb8-33" aria-hidden="true" tabindex="-1"></a>reports <span class="op">=</span> <span class="bu">list</span>(qc_dir.glob(<span class="st">"*_fastqc.html"</span>))</span>
+<span id="cb8-34"><a href="#cb8-34" aria-hidden="true" tabindex="-1"></a>report <span class="op">=</span> qc_dir <span class="op">/</span> <span class="st">"multiqc_report.html"</span></span>
+<span id="cb8-35"><a href="#cb8-35" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> <span class="bu">len</span>(reports) <span class="op">==</span> <span class="dv">8</span> <span class="kw">and</span> report.is_file(), (<span class="bu">len</span>(reports), report.exists())</span>
+<span id="cb8-36"><a href="#cb8-36" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"FastQC reports:"</span>, <span class="bu">len</span>(reports), <span class="st">"| MultiQC:"</span>, report)</span>
+<span id="cb8-37"><a href="#cb8-37" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-38"><a href="#cb8-38" aria-hidden="true" tabindex="-1"></a><span class="co"># Read each FastQC archive's module summary rather than infer status from the plot.</span></span>
+<span id="cb8-39"><a href="#cb8-39" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> zipfile</span>
+<span id="cb8-40"><a href="#cb8-40" aria-hidden="true" tabindex="-1"></a>module_rows <span class="op">=</span> []</span>
+<span id="cb8-41"><a href="#cb8-41" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> archive <span class="kw">in</span> <span class="bu">sorted</span>(qc_dir.glob(<span class="st">"*_fastqc.zip"</span>)):</span>
+<span id="cb8-42"><a href="#cb8-42" aria-hidden="true" tabindex="-1"></a>    <span class="cf">with</span> zipfile.ZipFile(archive) <span class="im">as</span> report_zip:</span>
+<span id="cb8-43"><a href="#cb8-43" aria-hidden="true" tabindex="-1"></a>        summary_text <span class="op">=</span> report_zip.read(<span class="ss">f"</span><span class="sc">{</span>archive<span class="sc">.</span>stem<span class="sc">}</span><span class="ss">/summary.txt"</span>).decode(<span class="st">"utf-8"</span>)</span>
+<span id="cb8-44"><a href="#cb8-44" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> line <span class="kw">in</span> summary_text.splitlines():</span>
+<span id="cb8-45"><a href="#cb8-45" aria-hidden="true" tabindex="-1"></a>        status, module, _html_anchor <span class="op">=</span> line.split(<span class="st">"</span><span class="ch">\t</span><span class="st">"</span>, <span class="dv">2</span>)</span>
+<span id="cb8-46"><a href="#cb8-46" aria-hidden="true" tabindex="-1"></a>        module_rows.append({<span class="st">"fastq_report"</span>: archive.stem, <span class="st">"module"</span>: module, <span class="st">"status"</span>: status})</span>
+<span id="cb8-47"><a href="#cb8-47" aria-hidden="true" tabindex="-1"></a>module_table <span class="op">=</span> pd.DataFrame(module_rows)</span>
+<span id="cb8-48"><a href="#cb8-48" aria-hidden="true" tabindex="-1"></a>module_table.to_csv(OUT <span class="op">/</span> <span class="st">"week02_fastqc_modules.tsv"</span>, sep<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-49"><a href="#cb8-49" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(module_table.groupby([<span class="st">"module"</span>, <span class="st">"status"</span>]).size().unstack(fill_value<span class="op">=</span><span class="dv">0</span>).to_string())</span>
+<span id="cb8-50"><a href="#cb8-50" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-51"><a href="#cb8-51" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb8-52"><a href="#cb8-52" aria-hidden="true" tabindex="-1"></a><span class="co"># Parse FastQC's saved per-base quality module for a figure generated from this exact run.</span></span>
+<span id="cb8-53"><a href="#cb8-53" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> zipfile <span class="im">import</span> ZipFile</span>
+<span id="cb8-54"><a href="#cb8-54" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> re</span>
+<span id="cb8-55"><a href="#cb8-55" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb8-56"><a href="#cb8-56" aria-hidden="true" tabindex="-1"></a><span class="cf">try</span>:</span>
+<span id="cb8-57"><a href="#cb8-57" aria-hidden="true" tabindex="-1"></a>    <span class="im">from</span> IPython.display <span class="im">import</span> display, Image</span>
+<span id="cb8-58"><a href="#cb8-58" aria-hidden="true" tabindex="-1"></a><span class="cf">except</span> <span class="pp">ImportError</span>:</span>
+<span id="cb8-59"><a href="#cb8-59" aria-hidden="true" tabindex="-1"></a>    display <span class="op">=</span> <span class="va">None</span>  <span class="co"># The image remains saved when this cell runs outside Jupyter.</span></span>
+<span id="cb8-60"><a href="#cb8-60" aria-hidden="true" tabindex="-1"></a><span class="co"># Create a figure and axis; position is cycle number and y is mean Phred Q score.</span></span>
+<span id="cb8-61"><a href="#cb8-61" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="dv">6</span>))</span>
+<span id="cb8-62"><a href="#cb8-62" aria-hidden="true" tabindex="-1"></a><span class="co"># Give each sample one colour and distinguish R1/R2 with line style.</span></span>
+<span id="cb8-63"><a href="#cb8-63" aria-hidden="true" tabindex="-1"></a>colours <span class="op">=</span> <span class="bu">dict</span>(<span class="bu">zip</span>(samples, plt.get_cmap(<span class="st">"tab10"</span>).colors[:<span class="dv">4</span>]))</span>
+<span id="cb8-64"><a href="#cb8-64" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> sample <span class="kw">in</span> samples:</span>
+<span id="cb8-65"><a href="#cb8-65" aria-hidden="true" tabindex="-1"></a>    <span class="cf">for</span> mate, line_style <span class="kw">in</span> ((<span class="dv">1</span>, <span class="st">"-"</span>), (<span class="dv">2</span>, <span class="st">"--"</span>)):</span>
+<span id="cb8-66"><a href="#cb8-66" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Open the FastQC ZIP generated above and read its per-base module.</span></span>
+<span id="cb8-67"><a href="#cb8-67" aria-hidden="true" tabindex="-1"></a>        archive <span class="op">=</span> qc_dir <span class="op">/</span> <span class="ss">f"</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss">.Chr4_repair_</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">_fastqc.zip"</span></span>
+<span id="cb8-68"><a href="#cb8-68" aria-hidden="true" tabindex="-1"></a>        <span class="cf">with</span> ZipFile(archive) <span class="im">as</span> zipped:</span>
+<span id="cb8-69"><a href="#cb8-69" aria-hidden="true" tabindex="-1"></a>            report_name <span class="op">=</span> <span class="bu">next</span>(name <span class="cf">for</span> name <span class="kw">in</span> zipped.namelist() <span class="cf">if</span> name.endswith(<span class="st">"fastqc_data.txt"</span>))</span>
+<span id="cb8-70"><a href="#cb8-70" aria-hidden="true" tabindex="-1"></a>            lines <span class="op">=</span> zipped.read(report_name).decode().splitlines()</span>
+<span id="cb8-71"><a href="#cb8-71" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Locate rows between the module header and FastQC's end marker.</span></span>
+<span id="cb8-72"><a href="#cb8-72" aria-hidden="true" tabindex="-1"></a>        start <span class="op">=</span> <span class="bu">next</span>(i <span class="cf">for</span> i, line <span class="kw">in</span> <span class="bu">enumerate</span>(lines) <span class="cf">if</span> line.startswith(<span class="st">"&gt;&gt;Per base sequence quality</span><span class="ch">\t</span><span class="st">"</span>))</span>
+<span id="cb8-73"><a href="#cb8-73" aria-hidden="true" tabindex="-1"></a>        stop <span class="op">=</span> lines.index(<span class="st">"&gt;&gt;END_MODULE"</span>, start)</span>
+<span id="cb8-74"><a href="#cb8-74" aria-hidden="true" tabindex="-1"></a>        positions, means <span class="op">=</span> [], []</span>
+<span id="cb8-75"><a href="#cb8-75" aria-hidden="true" tabindex="-1"></a>        <span class="cf">for</span> row <span class="kw">in</span> lines[start <span class="op">+</span> <span class="dv">2</span>:stop]:</span>
+<span id="cb8-76"><a href="#cb8-76" aria-hidden="true" tabindex="-1"></a>            fields <span class="op">=</span> row.split(<span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)</span>
+<span id="cb8-77"><a href="#cb8-77" aria-hidden="true" tabindex="-1"></a>            span <span class="op">=</span> re.match(<span class="vs">r"</span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span>(?:<span class="vs">-</span><span class="kw">(</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span>)<span class="op">?</span><span class="vs">"</span>, fields[<span class="dv">0</span>])</span>
+<span id="cb8-78"><a href="#cb8-78" aria-hidden="true" tabindex="-1"></a>            positions.append((<span class="bu">int</span>(span.group(<span class="dv">1</span>)) <span class="op">+</span> <span class="bu">int</span>(span.group(<span class="dv">2</span>) <span class="kw">or</span> span.group(<span class="dv">1</span>))) <span class="op">/</span> <span class="dv">2</span>)</span>
+<span id="cb8-79"><a href="#cb8-79" aria-hidden="true" tabindex="-1"></a>            means.append(<span class="bu">float</span>(fields[<span class="dv">1</span>]))</span>
+<span id="cb8-80"><a href="#cb8-80" aria-hidden="true" tabindex="-1"></a>        <span class="co"># Plot the mean score by base; this is descriptive and not an adapter-identity test.</span></span>
+<span id="cb8-81"><a href="#cb8-81" aria-hidden="true" tabindex="-1"></a>        ax.plot(positions, means, color<span class="op">=</span>colours[sample], linestyle<span class="op">=</span>line_style, label<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>sample<span class="sc">}</span><span class="ss"> R</span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb8-82"><a href="#cb8-82" aria-hidden="true" tabindex="-1"></a><span class="co"># Mark Q20 as a readable reference threshold, not a universal biological cutoff.</span></span>
+<span id="cb8-83"><a href="#cb8-83" aria-hidden="true" tabindex="-1"></a>ax.axhline(<span class="dv">20</span>, color<span class="op">=</span><span class="st">"black"</span>, linestyle<span class="op">=</span><span class="st">":"</span>, linewidth<span class="op">=</span><span class="dv">1</span>, label<span class="op">=</span><span class="st">"Q20 reference"</span>)</span>
+<span id="cb8-84"><a href="#cb8-84" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Read position (base)"</span>, ylabel<span class="op">=</span><span class="st">"Mean Phred quality score (Q)"</span>, title<span class="op">=</span><span class="st">"FastQC raw-read quality profiles"</span>)</span>
+<span id="cb8-85"><a href="#cb8-85" aria-hidden="true" tabindex="-1"></a>ax.legend(ncol<span class="op">=</span><span class="dv">2</span>, fontsize<span class="op">=</span><span class="dv">8</span>, frameon<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb8-86"><a href="#cb8-86" aria-hidden="true" tabindex="-1"></a>fig.tight_layout()</span>
+<span id="cb8-87"><a href="#cb8-87" aria-hidden="true" tabindex="-1"></a><span class="co"># Save the verified result beside the reports for later lessons.</span></span>
+<span id="cb8-88"><a href="#cb8-88" aria-hidden="true" tabindex="-1"></a>fig.savefig(OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.png"</span>, dpi<span class="op">=</span><span class="dv">180</span>, bbox_inches<span class="op">=</span><span class="st">"tight"</span>)</span>
+<span id="cb8-89"><a href="#cb8-89" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> display <span class="kw">is</span> <span class="kw">not</span> <span class="va">None</span>:</span>
+<span id="cb8-90"><a href="#cb8-90" aria-hidden="true" tabindex="-1"></a>    display(Image(filename<span class="op">=</span><span class="bu">str</span>(OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.png"</span>)))</span>
+<span id="cb8-91"><a href="#cb8-91" aria-hidden="true" tabindex="-1"></a>plt.close(fig)</span>
+<span id="cb8-92"><a href="#cb8-92" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Saved quality-profile figure:"</span>, OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.png"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</section></details>
+</section>
+
+<section id="week-data" class="level2">
+<h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
+<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<ul>
+<li>
+fastq/SRR1945488.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1945488.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1945492.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1945492.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1945792.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1945792.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1946119.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+</li>
+<li>
+<a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)
+</li>
+</ul>
+</section>
+<section id="notebook-and-colab" class="level2">
+<h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
+<p><a class="button-secondary" href="notebooks/week_02.ipynb" download="">Download week 02 notebook</a></p>
+<p><span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span></p>
+<p>The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.</p>
+</section>
+<section id="independent-research-challenge" class="level2">
+<h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p><strong>Research question.</strong> Does read quality differ by accession or paired-end mate?</p>
+<p><strong>Prediction before analysis.</strong> Predict whether R1 and R2 have similar per-base quality and identify which accession may have the lowest read-end quality before summarizing.</p>
+<p><strong>Inputs and checkpoints.</strong> Eight verified FASTQs and the actual <code>week02_fastqc_quality.tsv</code> emitted by Week 2.</p>
+<p><strong>Parameters to change.</strong> accession and mate; compare all positions vs last 20 bases. Run the baseline and the stated alternative in separate <code>outputs/challenge_week02/</code> files; do not overwrite validated results.</p>
+<section id="steps" class="level3">
+<h3 class="anchored" data-anchor-id="steps">Steps</h3>
+<ol type="1">
+<li>Confirm four accession IDs and R1/R2.</li>
+<li>Summarize mean Phred across positions by accession and mate.</li>
+<li>Compare the first and last read positions.</li>
+<li>Use the same FastQC reports; do not treat warning counts as a quality score.</li>
+</ol>
+</section>
+<section id="annotated-starter-code" class="level3">
+<h3 class="anchored" data-anchor-id="annotated-starter-code">Annotated starter code</h3>
+<p>The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.</p>
+</section>
+<section id="output-and-validation" class="level3">
+<h3 class="anchored" data-anchor-id="output-and-validation">Output and validation</h3>
+<p>Expected outputs: <code>quality_by_accession_mate.tsv</code> and <code>quality_by_accession_mate.png</code> under <code>outputs/challenge_week02/</code>.</p>
+<p>Validation and troubleshooting: Require four accessions and two mates per accession. If the table is absent, rerun the Week 2 FastQC export cell; do not synthesize quality values.</p>
+</section>
+<section id="interpret-the-evidence" class="level3">
+<h3 class="anchored" data-anchor-id="interpret-the-evidence">Interpret the evidence</h3>
+<p>Are mate differences consistent across accessions? Which base-position pattern could affect alignment or variant evidence?</p>
+</section>
+<section id="progressive-hints" class="level3">
+<h3 class="anchored" data-anchor-id="progressive-hints">Progressive hints</h3>
+<ol type="1">
+<li>Hint 1: group by <code>accession</code> and <code>mate</code>.</li>
+<li>Hint 2: report position range so means are not mistaken for read counts.</li>
+</ol>
+</section>
+<section id="advanced-investigation" class="level3">
+<h3 class="anchored" data-anchor-id="advanced-investigation">Advanced investigation</h3>
+<p>Compare mean and median quality by mate and explain sensitivity to poor tails.</p>
+</section>
+<section id="what-to-submit" class="level3">
+<h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
+<p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
+<p>Submit a prediction, table/figure, one technical interpretation, one downstream consequence and data limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
+<div id="628cebee" class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare mean per-base Phred quality across accessions and mate ends using the actual FastQC export.</span></span>
+<span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
+<span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
+<span id="cb9-4"><a href="#cb9-4" aria-hidden="true" tabindex="-1"></a>challenge_dir <span class="op">=</span> OUT <span class="op">/</span> <span class="st">"challenge_week02"</span>  <span class="co"># Preserve the baseline FastQC tables.</span></span>
+<span id="cb9-5"><a href="#cb9-5" aria-hidden="true" tabindex="-1"></a>challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>, exist_ok<span class="op">=</span><span class="va">True</span>)</span>
+<span id="cb9-6"><a href="#cb9-6" aria-hidden="true" tabindex="-1"></a>quality <span class="op">=</span> pd.read_csv(OUT <span class="op">/</span> <span class="st">"week02_fastqc_quality.tsv"</span>, sep<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>)</span>
+<span id="cb9-7"><a href="#cb9-7" aria-hidden="true" tabindex="-1"></a>quality[<span class="st">"accession"</span>] <span class="op">=</span> quality[<span class="st">"fastq_report"</span>].<span class="bu">str</span>.extract(<span class="vs">r"</span><span class="kw">(</span><span class="vs">SRR</span><span class="dv">\d</span><span class="op">+</span><span class="kw">)</span><span class="vs">"</span>)</span>
+<span id="cb9-8"><a href="#cb9-8" aria-hidden="true" tabindex="-1"></a>quality[<span class="st">"read_segment"</span>] <span class="op">=</span> quality[<span class="st">"position"</span>].<span class="bu">map</span>(<span class="kw">lambda</span> x: <span class="st">"first_20"</span> <span class="cf">if</span> x <span class="op">&lt;=</span> <span class="dv">20</span> <span class="cf">else</span> (<span class="st">"last_20"</span> <span class="cf">if</span> x <span class="op">&gt;</span> quality[<span class="st">"position"</span>].<span class="bu">max</span>()<span class="op">-</span><span class="dv">20</span> <span class="cf">else</span> <span class="st">"middle"</span>))</span>
+<span id="cb9-9"><a href="#cb9-9" aria-hidden="true" tabindex="-1"></a>summary <span class="op">=</span> quality.groupby([<span class="st">"accession"</span>, <span class="st">"mate"</span>, <span class="st">"read_segment"</span>], as_index<span class="op">=</span><span class="va">False</span>).agg(mean_phred<span class="op">=</span>(<span class="st">"mean_phred"</span>, <span class="st">"mean"</span>), positions<span class="op">=</span>(<span class="st">"position"</span>, <span class="st">"nunique"</span>))</span>
+<span id="cb9-10"><a href="#cb9-10" aria-hidden="true" tabindex="-1"></a><span class="cf">assert</span> summary[<span class="st">"accession"</span>].nunique() <span class="op">==</span> <span class="dv">4</span> <span class="kw">and</span> <span class="bu">set</span>(summary[<span class="st">"mate"</span>]) <span class="op">==</span> {<span class="st">"R1"</span>, <span class="st">"R2"</span>}</span>
+<span id="cb9-11"><a href="#cb9-11" aria-hidden="true" tabindex="-1"></a>summary.to_csv(challenge_dir <span class="op">/</span> <span class="st">"quality_by_accession_mate.tsv"</span>, sep<span class="op">=</span><span class="st">"</span><span class="ch">\t</span><span class="st">"</span>, index<span class="op">=</span><span class="va">False</span>)</span>
+<span id="cb9-12"><a href="#cb9-12" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>, <span class="dv">4</span>))</span>
+<span id="cb9-13"><a href="#cb9-13" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (accession, mate), group <span class="kw">in</span> summary.groupby([<span class="st">"accession"</span>, <span class="st">"mate"</span>]):</span>
+<span id="cb9-14"><a href="#cb9-14" aria-hidden="true" tabindex="-1"></a>    ordered<span class="op">=</span>group.set_index(<span class="st">"read_segment"</span>).reindex([<span class="st">"first_20"</span>,<span class="st">"middle"</span>,<span class="st">"last_20"</span>])</span>
+<span id="cb9-15"><a href="#cb9-15" aria-hidden="true" tabindex="-1"></a>    ax.plot([<span class="st">"first 20"</span>,<span class="st">"middle"</span>,<span class="st">"last 20"</span>],ordered[<span class="st">"mean_phred"</span>],marker<span class="op">=</span><span class="st">"o"</span>,label<span class="op">=</span><span class="ss">f"</span><span class="sc">{</span>accession<span class="sc">}</span><span class="ss"> </span><span class="sc">{</span>mate<span class="sc">}</span><span class="ss">"</span>)</span>
+<span id="cb9-16"><a href="#cb9-16" aria-hidden="true" tabindex="-1"></a>ax.<span class="bu">set</span>(xlabel<span class="op">=</span><span class="st">"Read segment"</span>,ylabel<span class="op">=</span><span class="st">"Mean Phred score"</span>,title<span class="op">=</span><span class="st">"FastQC quality by accession and mate"</span>)</span>
+<span id="cb9-17"><a href="#cb9-17" aria-hidden="true" tabindex="-1"></a>ax.legend(fontsize<span class="op">=</span><span class="dv">7</span>,ncol<span class="op">=</span><span class="dv">2</span>)<span class="op">;</span> fig.tight_layout()<span class="op">;</span> fig.savefig(challenge_dir<span class="op">/</span><span class="st">"quality_by_accession_mate.png"</span>,dpi<span class="op">=</span><span class="dv">160</span>)<span class="op">;</span> plt.close(fig)</span>
+<span id="cb9-18"><a href="#cb9-18" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(summary.to_string(index<span class="op">=</span><span class="va">False</span>))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+</div>
+
+
+</section>
+</section>
+
+<a onclick="window.scrollTo(0, 0); return false;" role="button" id="quarto-back-to-top"><i class="bi bi-arrow-up"></i> Back to top</a></main> <!-- /main -->
+<script id="quarto-html-after-body" type="application/javascript">
+  window.document.addEventListener("DOMContentLoaded", function (event) {
+    const icon = "";
+    const anchorJS = new window.AnchorJS();
+    anchorJS.options = {
+      placement: 'right',
+      icon: icon
+    };
+    anchorJS.add('.anchored');
+    const isCodeAnnotation = (el) => {
+      for (const clz of el.classList) {
+        if (clz.startsWith('code-annotation-')) {                     
+          return true;
+        }
+      }
+      return false;
+    }
+    const onCopySuccess = function(e) {
+      // button target
+      const button = e.trigger;
+      // don't keep focus
+      button.blur();
+      // flash "checked"
+      button.classList.add('code-copy-button-checked');
+      var currentTitle = button.getAttribute("title");
+      button.setAttribute("title", "Copied!");
+      let tooltip;
+      if (window.bootstrap) {
+        button.setAttribute("data-bs-toggle", "tooltip");
+        button.setAttribute("data-bs-placement", "left");
+        button.setAttribute("data-bs-title", "Copied!");
+        tooltip = new bootstrap.Tooltip(button, 
+          { trigger: "manual", 
+            customClass: "code-copy-button-tooltip",
+            offset: [0, -8]});
+        tooltip.show();    
+      }
+      setTimeout(function() {
+        if (tooltip) {
+          tooltip.hide();
+          button.removeAttribute("data-bs-title");
+          button.removeAttribute("data-bs-toggle");
+          button.removeAttribute("data-bs-placement");
+        }
+        button.setAttribute("title", currentTitle);
+        button.classList.remove('code-copy-button-checked');
+      }, 1000);
+      // clear code selection
+      e.clearSelection();
+    }
+    const getTextToCopy = function(trigger) {
+      const outerScaffold = trigger.parentElement.cloneNode(true);
+      const codeEl = outerScaffold.querySelector('code');
+      for (const childEl of codeEl.children) {
+        if (isCodeAnnotation(childEl)) {
+          childEl.remove();
+        }
+      }
+      return codeEl.innerText;
+    }
+    const clipboard = new window.ClipboardJS('.code-copy-button:not([data-in-quarto-modal])', {
+      text: getTextToCopy
+    });
+    clipboard.on('success', onCopySuccess);
+    if (window.document.getElementById('quarto-embedded-source-code-modal')) {
+      const clipboardModal = new window.ClipboardJS('.code-copy-button[data-in-quarto-modal]', {
+        text: getTextToCopy,
+        container: window.document.getElementById('quarto-embedded-source-code-modal')
+      });
+      clipboardModal.on('success', onCopySuccess);
+    }
+      var localhostRegex = new RegExp(/^(?:http|https):\/\/localhost\:?[0-9]*\//);
+      var mailtoRegex = new RegExp(/^mailto:/);
+        var filterRegex = new RegExp("https:\/\/tahirali-biomics\.github\.io");
+      var isInternal = (href) => {
+          return filterRegex.test(href) || localhostRegex.test(href) || mailtoRegex.test(href);
+      }
+      // Inspect non-navigation links and adorn them if external
+     var links = window.document.querySelectorAll('a[href]:not(.nav-link):not(.navbar-brand):not(.toc-action):not(.sidebar-link):not(.sidebar-item-toggle):not(.pagination-link):not(.no-external):not([aria-hidden]):not(.dropdown-item):not(.quarto-navigation-tool):not(.about-link)');
+      for (var i=0; i<links.length; i++) {
+        const link = links[i];
+        if (!isInternal(link.href)) {
+          // undo the damage that might have been done by quarto-nav.js in the case of
+          // links that we want to consider external
+          if (link.dataset.originalHref !== undefined) {
+            link.href = link.dataset.originalHref;
+          }
+            // target, if specified
+            link.setAttribute("target", "_blank");
+            if (link.getAttribute("rel") === null) {
+              link.setAttribute("rel", "noopener");
+            }
+        }
+      }
+    function tippyHover(el, contentFn, onTriggerFn, onUntriggerFn) {
+      const config = {
+        allowHTML: true,
+        maxWidth: 500,
+        delay: 100,
+        arrow: false,
+        appendTo: function(el) {
+            return el.parentElement;
+        },
+        interactive: true,
+        interactiveBorder: 10,
+        theme: 'quarto',
+        placement: 'bottom-start',
+      };
+      if (contentFn) {
+        config.content = contentFn;
+      }
+      if (onTriggerFn) {
+        config.onTrigger = onTriggerFn;
+      }
+      if (onUntriggerFn) {
+        config.onUntrigger = onUntriggerFn;
+      }
+      window.tippy(el, config); 
+    }
+    const noterefs = window.document.querySelectorAll('a[role="doc-noteref"]');
+    for (var i=0; i<noterefs.length; i++) {
+      const ref = noterefs[i];
+      tippyHover(ref, function() {
+        // use id or data attribute instead here
+        let href = ref.getAttribute('data-footnote-href') || ref.getAttribute('href');
+        try { href = new URL(href).hash; } catch {}
+        const id = href.replace(/^#\/?/, "");
+        const note = window.document.getElementById(id);
+        if (note) {
+          return note.innerHTML;
+        } else {
+          return "";
+        }
+      });
+    }
+    const xrefs = window.document.querySelectorAll('a.quarto-xref');
+    const processXRef = (id, note) => {
+      // Strip column container classes
+      const stripColumnClz = (el) => {
+        el.classList.remove("page-full", "page-columns");
+        if (el.children) {
+          for (const child of el.children) {
+            stripColumnClz(child);
+          }
+        }
+      }
+      stripColumnClz(note)
+      if (id === null || id.startsWith('sec-')) {
+        // Special case sections, only their first couple elements
+        const container = document.createElement("div");
+        if (note.children && note.children.length > 2) {
+          container.appendChild(note.children[0].cloneNode(true));
+          for (let i = 1; i < note.children.length; i++) {
+            const child = note.children[i];
+            if (child.tagName === "P" && child.innerText === "") {
+              continue;
+            } else {
+              container.appendChild(child.cloneNode(true));
+              break;
+            }
+          }
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(container);
+          }
+          return container.innerHTML
+        } else {
+          if (window.Quarto?.typesetMath) {
+            window.Quarto.typesetMath(note);
+          }
+          return note.innerHTML;
+        }
+      } else {
+        // Remove any anchor links if they are present
+        const anchorLink = note.querySelector('a.anchorjs-link');
+        if (anchorLink) {
+          anchorLink.remove();
+        }
+        if (window.Quarto?.typesetMath) {
+          window.Quarto.typesetMath(note);
+        }
+        if (note.classList.contains("callout")) {
+          return note.outerHTML;
+        } else {
+          return note.innerHTML;
+        }
+      }
+    }
+    for (var i=0; i<xrefs.length; i++) {
+      const xref = xrefs[i];
+      tippyHover(xref, undefined, function(instance) {
+        instance.disable();
+        let url = xref.getAttribute('href');
+        let hash = undefined; 
+        if (url.startsWith('#')) {
+          hash = url;
+        } else {
+          try { hash = new URL(url).hash; } catch {}
+        }
+        if (hash) {
+          const id = hash.replace(/^#\/?/, "");
+          const note = window.document.getElementById(id);
+          if (note !== null) {
+            try {
+              const html = processXRef(id, note.cloneNode(true));
+              instance.setContent(html);
+            } finally {
+              instance.enable();
+              instance.show();
+            }
+          } else {
+            // See if we can fetch this
+            fetch(url.split('#')[0])
+            .then(res => res.text())
+            .then(html => {
+              const parser = new DOMParser();
+              const htmlDoc = parser.parseFromString(html, "text/html");
+              const note = htmlDoc.getElementById(id);
+              if (note !== null) {
+                const html = processXRef(id, note);
+                instance.setContent(html);
+              } 
+            }).finally(() => {
+              instance.enable();
+              instance.show();
+            });
+          }
+        } else {
+          // See if we can fetch a full url (with no hash to target)
+          // This is a special case and we should probably do some content thinning / targeting
+          fetch(url)
+          .then(res => res.text())
+          .then(html => {
+            const parser = new DOMParser();
+            const htmlDoc = parser.parseFromString(html, "text/html");
+            const note = htmlDoc.querySelector('main.content');
+            if (note !== null) {
+              // This should only happen for chapter cross references
+              // (since there is no id in the URL)
+              // remove the first header
+              if (note.children.length > 0 && note.children[0].tagName === "HEADER") {
+                note.children[0].remove();
+              }
+              const html = processXRef(null, note);
+              instance.setContent(html);
+            } 
+          }).finally(() => {
+            instance.enable();
+            instance.show();
+          });
+        }
+      }, function(instance) {
+      });
+    }
+        let selectedAnnoteEl;
+        const selectorForAnnotation = ( cell, annotation) => {
+          let cellAttr = 'data-code-cell="' + cell + '"';
+          let lineAttr = 'data-code-annotation="' +  annotation + '"';
+          const selector = 'span[' + cellAttr + '][' + lineAttr + ']';
+          return selector;
+        }
+        const selectCodeLines = (annoteEl) => {
+          const doc = window.document;
+          const targetCell = annoteEl.getAttribute("data-target-cell");
+          const targetAnnotation = annoteEl.getAttribute("data-target-annotation");
+          const annoteSpan = window.document.querySelector(selectorForAnnotation(targetCell, targetAnnotation));
+          const lines = annoteSpan.getAttribute("data-code-lines").split(",");
+          const lineIds = lines.map((line) => {
+            return targetCell + "-" + line;
+          })
+          let top = null;
+          let height = null;
+          let parent = null;
+          if (lineIds.length > 0) {
+              //compute the position of the single el (top and bottom and make a div)
+              const el = window.document.getElementById(lineIds[0]);
+              top = el.offsetTop;
+              height = el.offsetHeight;
+              parent = el.parentElement.parentElement;
+            if (lineIds.length > 1) {
+              const lastEl = window.document.getElementById(lineIds[lineIds.length - 1]);
+              const bottom = lastEl.offsetTop + lastEl.offsetHeight;
+              height = bottom - top;
+            }
+            if (top !== null && height !== null && parent !== null) {
+              // cook up a div (if necessary) and position it 
+              let div = window.document.getElementById("code-annotation-line-highlight");
+              if (div === null) {
+                div = window.document.createElement("div");
+                div.setAttribute("id", "code-annotation-line-highlight");
+                div.style.position = 'absolute';
+                parent.appendChild(div);
+              }
+              div.style.top = top - 2 + "px";
+              div.style.height = height + 4 + "px";
+              div.style.left = 0;
+              let gutterDiv = window.document.getElementById("code-annotation-line-highlight-gutter");
+              if (gutterDiv === null) {
+                gutterDiv = window.document.createElement("div");
+                gutterDiv.setAttribute("id", "code-annotation-line-highlight-gutter");
+                gutterDiv.style.position = 'absolute';
+                const codeCell = window.document.getElementById(targetCell);
+                const gutter = codeCell.querySelector('.code-annotation-gutter');
+                gutter.appendChild(gutterDiv);
+              }
+              gutterDiv.style.top = top - 2 + "px";
+              gutterDiv.style.height = height + 4 + "px";
+            }
+            selectedAnnoteEl = annoteEl;
+          }
+        };
+        const unselectCodeLines = () => {
+          const elementsIds = ["code-annotation-line-highlight", "code-annotation-line-highlight-gutter"];
+          elementsIds.forEach((elId) => {
+            const div = window.document.getElementById(elId);
+            if (div) {
+              div.remove();
+            }
+          });
+          selectedAnnoteEl = undefined;
+        };
+          // Handle positioning of the toggle
+      window.addEventListener(
+        "resize",
+        throttle(() => {
+          elRect = undefined;
+          if (selectedAnnoteEl) {
+            selectCodeLines(selectedAnnoteEl);
+          }
+        }, 10)
+      );
+      function throttle(fn, ms) {
+      let throttle = false;
+      let timer;
+        return (...args) => {
+          if(!throttle) { // first call gets through
+              fn.apply(this, args);
+              throttle = true;
+          } else { // all the others get throttled
+              if(timer) clearTimeout(timer); // cancel #2
+              timer = setTimeout(() => {
+                fn.apply(this, args);
+                timer = throttle = false;
+              }, ms);
+          }
+        };
+      }
+        // Attach click handler to the DT
+        const annoteDls = window.document.querySelectorAll('dt[data-target-cell]');
+        for (const annoteDlNode of annoteDls) {
+          annoteDlNode.addEventListener('click', (event) => {
+            const clickedEl = event.target;
+            if (clickedEl !== selectedAnnoteEl) {
+              unselectCodeLines();
+              const activeEl = window.document.querySelector('dt[data-target-cell].code-annotation-active');
+              if (activeEl) {
+                activeEl.classList.remove('code-annotation-active');
+              }
+              selectCodeLines(clickedEl);
+              clickedEl.classList.add('code-annotation-active');
+            } else {
+              // Unselect the line
+              unselectCodeLines();
+              clickedEl.classList.remove('code-annotation-active');
+            }
+          });
+        }
+    const findCites = (el) => {
+      const parentEl = el.parentElement;
+      if (parentEl) {
+        const cites = parentEl.dataset.cites;
+        if (cites) {
+          return {
+            el,
+            cites: cites.split(' ')
+          };
+        } else {
+          return findCites(el.parentElement)
+        }
+      } else {
+        return undefined;
+      }
+    };
+    var bibliorefs = window.document.querySelectorAll('a[role="doc-biblioref"]');
+    for (var i=0; i<bibliorefs.length; i++) {
+      const ref = bibliorefs[i];
+      const citeInfo = findCites(ref);
+      if (citeInfo) {
+        tippyHover(citeInfo.el, function() {
+          var popup = window.document.createElement('div');
+          citeInfo.cites.forEach(function(cite) {
+            var citeDiv = window.document.createElement('div');
+            citeDiv.classList.add('hanging-indent');
+            citeDiv.classList.add('csl-entry');
+            var biblioDiv = window.document.getElementById('ref-' + cite);
+            if (biblioDiv) {
+              citeDiv.innerHTML = biblioDiv.innerHTML;
+            }
+            popup.appendChild(citeDiv);
+          });
+          return popup.innerHTML;
+        });
+      }
+    }
+  });
+  </script>
+</div> <!-- /content -->
+<footer class="footer">
+  <div class="nav-footer">
+    <div class="nav-footer-left">
+<p>© 2026 Dr.&nbsp;Tahir Ali</p>
+</div>   
+    <div class="nav-footer-center">
+<p>Computational biology · Scientific AI · Education</p>
+</div>
+    <div class="nav-footer-right">
+<p>Built with <a href="https://quarto.org/">Quarto</a></p>
+</div>
+  </div>
+</footer>
+
+
+
+
+<script src="../../site_libs/quarto-html/zenscroll-min.js"></script>
+</body></html>

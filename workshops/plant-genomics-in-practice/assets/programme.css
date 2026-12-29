@@ -1,0 +1,25 @@
+/* Plant Genomics in Practice pages */
+.programme-week-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:1rem; margin:1.2rem 0 2.4rem; }
+.programme-week-card { min-height:250px; }
+.programme-week-card h3 a { color:inherit; text-decoration:none; }
+.programme-week-card h3 a:hover { color:var(--ta-blue-700); text-decoration:underline; }
+.week-navigation { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:center; gap:.75rem; border-top:1px solid var(--ta-slate-200); margin-top:2rem; padding-top:1.25rem; }
+.status-pending { color:var(--ta-slate-600); font-size:.9em; font-weight:600; }
+.button-disabled { display:inline-flex; align-items:center; padding:.7rem 1rem; border:1px solid var(--ta-slate-200); border-radius:999px; color:var(--ta-slate-600); background:var(--ta-surface); font-weight:600; cursor:not-allowed; }
+@media (max-width:720px) { .programme-week-grid { grid-template-columns:1fr; } .week-navigation { align-items:stretch; flex-direction:column; } }
+
+
+/* Keep the programme back-to-top control in the document flow so it never covers figure captions or code. */
+.programme-page #quarto-back-to-top {
+  position: static !important;
+  display: block;
+  width: fit-content;
+  margin: 1.25rem auto 2rem;
+  opacity: 1;
+}
+
+@media (max-width: 700px) {
+  .programme-page #quarto-back-to-top {
+    margin: 1rem auto 1.5rem;
+  }
+}
