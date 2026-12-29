@@ -27,7 +27,7 @@ By the end, learners can: formulate a biological prediction and null before insp
 
 ## Recommended preparation
 
-Basic command-line use and either introductory R or Python are helpful. No university HPC account is required. Each week includes a checkpoint so learners can resume later. The versioned public data release is available and its 46 asset downloads passed SHA-256 checks. The five official-source inputs reproduce the original files in local tests. Use the downloadable notebooks locally while fresh hosted Colab CPU runs are pending.
+Basic command-line use and either introductory R or Python are helpful. No university HPC account is required. Each week includes a checkpoint so learners can resume later. The versioned public data release is available and its 46 asset downloads passed SHA-256 checks. The five official-source inputs reproduce the original files in local tests. The public notebooks open in Google Colab and remain downloadable. Fresh hosted Colab CPU execution is pending.
 
 ## Data sources and software
 
