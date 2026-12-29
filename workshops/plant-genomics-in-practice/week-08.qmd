@@ -1,0 +1,715 @@
+---
+pagetitle: "Week 08 · Plant Genomics in Practice"
+description: "Week 08: Are sample differences consistent with broad population structure?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">February · Weeks 5–8 · Week 08</div>
+<h1 id="week-title">Are sample differences consistent with broad population structure?</h1>
+<p class="lead">Explore PCA from the filtered 80-accession genotype matrix.</p>
+<div class="tag-row"><span class="tag">Population structure</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_08.ipynb" download>Download week 08 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will explain the LD-pruned PLINK PCA axes, audit group labels and sample counts, and separate population structure from the primary candidate-window hypothesis.
+
+## Biological question
+
+**Question:** Are sample differences consistent with broad population structure?
+
+**Working hypothesis/prediction:** If the ESP and SWE labels track broad ancestry differences, PCA on LD-pruned SNPs should show some separation by those labels, while within-group and outlying accessions may remain.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** If population history contributes to differentiation, ESP and SWE may separate in PCA; within-group spread is also expected.
+
+**Analysis and observed evidence:** PLINK 1.9 LD-pruned PCA uses the population VCF and the validated 40/40 key. This is supporting population-structure evidence, not the primary defence-window test.
+
+**Interpretation and scientific inference:** Separation can reflect history, drift or sampling and is not evidence that defence genes are selected.
+
+
+## Hands-on analysis
+
+**Analysis:** PLINK 1.90b7.4 computed 79 components from the LD-pruned 80-accession genotype matrix. PC1 and PC2 percentages use the sum of all 79 reported eigenvalues as the denominator, not only the first ten.
+
+
+### Notebook code cell 12
+
+**Purpose and inputs:** R analysis: visualize the PLINK eigenvectors and verify labels with the VCF-specific population key. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# R analysis: visualize the PLINK eigenvectors and verify labels with the VCF-specific population key.
+# Every R line is included below; args are eigenvec, eigenval, popmap, and PNG output paths.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""# Biological question: do the 40 ESP and 40 SWE accessions form distinct genotype clusters?
+# Read the PLINK 1.9 LD-pruned eigenvectors, the exact VCF population map, and eigenvalues.
+# Write a labelled PCA figure and a small audit table; this is supporting structure evidence, not the primary FST test.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible PCA scatterplot.
+args <- commandArgs(trailingOnly = TRUE) # Read input/output paths supplied by the notebook.
+stopifnot(length(args) == 4L) # Require eigenvector, eigenvalue, population key, and output figure paths.
+eigenvec <- read.table(args[[1L]], header = FALSE, stringsAsFactors = FALSE) # Read FID, IID, and the 79 PC scores from PLINK.
+names(eigenvec) <- c("FID", "IID", paste0("PC", 1:79)) # Give PLINK columns explicit names.
+eigenval <- scan(args[[2L]], quiet = TRUE) # Read all 79 eigenvalues emitted with --pca 79.
+popmap <- read.delim(args[[3L]], header = TRUE, stringsAsFactors = FALSE, check.names = FALSE) # Read the verified VCF-specific 40/40 key.
+popmap <- popmap[popmap$sample != "sample", c("sample", "pop")] # Remove the header if present in a copied two-column map.
+names(popmap) <- c("IID", "population") # Rename the sample key to match PLINK's IID field.
+eigenvec$IID <- as.character(eigenvec$IID) # Preserve numeric-looking sample IDs as strings.
+popmap$IID <- as.character(popmap$IID) # Preserve population-key IDs as strings.
+pca <- merge(eigenvec, popmap, by = "IID", all = FALSE, sort = FALSE) # Keep only exact sample-ID matches.
+stopifnot(nrow(pca) == 80L, sum(pca$population == "ESP") == 40L, sum(pca$population == "SWE") == 40L) # Verify all 80 accessions and both group sizes.
+percent <- eigenval / sum(eigenval) * 100 # Express PC percentages as fractions of all 79 eigenvalues returned by this run.
+summary <- data.frame(metric = c("matched_accessions", "ESP_n", "SWE_n", "PC1_percent_of_total_eigenvalues", "PC2_percent_of_total_eigenvalues"), value = c(nrow(pca), sum(pca$population == "ESP"), sum(pca$population == "SWE"), percent[1], percent[2])) # Record sample counts and the stated variance denominator.
+write.table(summary, sub(".png", "_summary.tsv", args[[4L]], fixed = TRUE), sep = "\t", row.names = FALSE, quote = FALSE) # Save the PCA audit summary next to the figure.
+points <- data.frame(sample = pca$IID, PC1 = pca$PC1, PC2 = pca$PC2, population = pca$population) # Give each plotted accession a clear sample ID column.
+write.table(points, sub(".png", "_points.tsv", args[[4L]], fixed = TRUE), sep = "\t", row.names = FALSE, quote = FALSE) # Export the exact coordinates consumed by the standalone RStudio plot.
+p <- ggplot(pca, aes(x = PC1, y = PC2, colour = population)) + geom_point(size = 2.4, alpha = 0.85) + scale_colour_manual(values = c(ESP = "#2676B8", SWE = "#D7191C")) + labs(title = "PCA of 80 ESP/SWE accessions", subtitle = sprintf("40 per group; PC1 %.2f%% and PC2 %.2f%% of all 79 reported eigenvalues", percent[1], percent[2]), x = "PC1 score", y = "PC2 score", colour = "VCF population key", caption = "PLINK 1.9 PCA of LD-pruned SNPs; PCA supports population-structure interpretation and does not test the defence-window hypothesis.") + theme_minimal(base_size = 11) + theme(plot.background = element_rect(fill = "white", colour = NA)) # Plot sample scores and explain the PCA role.
+ggsave(args[[4L]], p, width = 7, height = 5, dpi = 180, bg = "white") # Save an opaque, publication-readable PNG.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the same audit information in the notebook.
+"""  # Keep the R source inside the downloadable notebook.
+# Set r_path from the stated inputs and parameters.
+r_path = OUT / "week08_pca_plot.R"  # Store a temporary runnable copy in this session's output folder.
+# Call `r_path.write_text` with the arguments shown to complete this analysis step.
+r_path.write_text(R_SCRIPT)  # Materialize the visible R source for Rscript.
+# Set figure_path from the stated inputs and parameters.
+figure_path = OUT / "week08_pca.png"  # Use a stable figure path referenced by the following summary.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_path), str(plink_prefix)+"_pca.eigenvec", str(plink_prefix)+"_pca.eigenval", str(DATA/"population_vcf/pop1.txt"), str(figure_path)], check=True)  # Run the R visualization and sample-key checks.
+# Report the validated value or result for the learner to inspect.
+print("R/ggplot2 PCA figure:", figure_path)  # Identify the saved output for later interpretation.
+```
+
+
+**What the code and output support:** The Python wrapper passes PLINK eigenvectors and the exact population map to embedded R. PCA supports structure interpretation; it does not test the primary candidate-window FST prediction.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-08.png" alt="LD-pruned PCA of 80 accessions, coloured by population. PC1 and PC2 explain 4.59% and 3.06% of total variance, respectively.">
+<figcaption><strong>Figure 1.</strong> LD-pruned PCA of 80 accessions, coloured by population. PC1 and PC2 explain 4.59% and 3.06% of total variance, respectively.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week08_pca_points.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_08.R week08_pca_points.tsv week08_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_08.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_08.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change point transparency and compare PC1 versus PC2 with a different pair of principal components. Keep the variance denominator stated for each axis.
+
+```r
+# Plot the PLINK LD-pruned PCA points and their checked population assignments.
+# Usage: Rscript plot_week_08.R week08_pca_points.tsv week08_pca.png
+args <- commandArgs(trailingOnly = TRUE) # Read the PCA point table and output path.
+if (length(args) != 2) stop("Supply PCA-points TSV and output PNG paths.") # Require explicit table and output.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import PLINK eigenvectors joined to the 40/40 population key.
+stopifnot(all(c("sample", "PC1", "PC2", "population") %in% names(d))) # Confirm axes and sample groups.
+p <- ggplot2::ggplot(d, ggplot2::aes(PC1, PC2, colour=population)) + ggplot2::geom_point(size=2.4, alpha=.85) + ggplot2::labs(x="PC1", y="PC2", colour="Population", title="LD-pruned population-genotype PCA") + ggplot2::theme_classic() # Display structure without interpreting it as selection.
+ggplot2::ggsave(args[[2]], p, width=7, height=5, dpi=180) # Save the PCA figure.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The saved plot shows a broad label-associated arrangement, with visible within-group spread and several ESP points away from the main ESP cluster. This is compatible with structure, not a causal environmental effect.
+
+**Alternative explanation or limitation:** PCA depends on SNP ascertainment, missingness, LD pruning, and population labels; two components omit variation on later PCs. A group pattern can confound climate and differentiation comparisons.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-07.png" alt="Worked example: PCA shows population-associated structure and variation within the Spanish and Swedish groups.">
+<figcaption><strong>Figure 2.</strong> Worked example: PCA shows population-associated structure and variation within the Spanish and Swedish groups.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Genome-wide PCA of accessions
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/01_genome_PCA_PC1_PC2.png" alt="Worked example: genome-wide PCA of Spanish and Swedish accessions, with the variance explained by each axis.">
+<figcaption><strong>Figure 3.</strong> Worked example: genome-wide PCA of Spanish and Swedish accessions, with the variance explained by each axis.</figcaption>
+</figure>
+
+**Observed pattern and inference:** This teaching result describes structure among the selected populations. Separation is not evidence that defence genes caused adaptation; ancestry and demographic history can produce the same pattern.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### PCA of candidate-region SNPs
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/02_candidate_PCA_PC1_PC2.png" alt="Worked example: PCA based on SNPs in selected candidate regions, for comparison with genome-wide population structure.">
+<figcaption><strong>Figure 4.</strong> Worked example: PCA based on SNPs in selected candidate regions, for comparison with genome-wide population structure.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Compare only the structure in this candidate SNP subset; its axes and distances are not directly comparable to genome-wide PCA. Candidate restriction and SNP ascertainment can alter the pattern.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Evaluate missingness and LD; compare one pruning/missingness setting.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['plink=1.90', 'bcftools=1.23.1', 'r-base=4.3', 'r-ggplot2']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz', 'population_vcf/pop1.txt']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** PLINK 1.9 converts genotypes, prunes LD-correlated markers, and computes PCA.
+
+```python
+# PLINK 1.9 converts genotypes, prunes LD-correlated markers, and computes PCA.
+# Load the software modules required by this chunk.
+import shutil, subprocess
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+# Set plink from the stated inputs and parameters.
+plink = shutil.which("plink") or shutil.which("plink1.9")
+# Choose the appropriate branch using the stated condition.
+if not plink:
+    # Stop with an explicit error because a required assumption failed.
+    raise FileNotFoundError("Install and pin PLINK 1.9 before this PCA step; no substitute is silently selected.")
+# Set plink_prefix from the stated inputs and parameters.
+plink_prefix = OUT / "week08_population"
+# @:# supplies a unique chromosome:position ID for VCF records with missing IDs.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run([plink, "--vcf", str(source_vcf), "--make-bed", "--set-missing-var-ids", "@:#", "--out", str(plink_prefix)], check=True)
+# Window=50 variants, step=5 variants, r-squared cutoff=0.2; these are variant counts.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run([plink, "--bfile", str(plink_prefix), "--indep-pairwise", "50", "5", "0.2", "--out", str(plink_prefix)+"_ld"], check=True)
+# PCA uses only the LD-pruned marker list; 79 components are requested so the denominator can include the full non-zero PCA spectrum for 80 accessions.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run([plink, "--bfile", str(plink_prefix), "--extract", str(plink_prefix)+"_ld.prune.in", "--pca", "79", "--out", str(plink_prefix)+"_pca"], check=True)
+# Report the validated value or result for the learner to inspect.
+print("PCA eigenvectors:", str(plink_prefix)+"_pca.eigenvec")
+# Report the validated value or result for the learner to inspect.
+print("PCA eigenvalues:", str(plink_prefix)+"_pca.eigenval")
+```
+
+
+### Notebook code cell 7
+
+**Purpose:** R analysis: visualize the PLINK eigenvectors and verify labels with the VCF-specific population key. Every R line is included below; args are eigenvec, eigenval, popmap, and PNG output paths.
+
+```python
+# R analysis: visualize the PLINK eigenvectors and verify labels with the VCF-specific population key.
+# Every R line is included below; args are eigenvec, eigenval, popmap, and PNG output paths.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""# Biological question: do the 40 ESP and 40 SWE accessions form distinct genotype clusters?
+# Read the PLINK 1.9 LD-pruned eigenvectors, the exact VCF population map, and eigenvalues.
+# Write a labelled PCA figure and a small audit table; this is supporting structure evidence, not the primary FST test.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible PCA scatterplot.
+args <- commandArgs(trailingOnly = TRUE) # Read input/output paths supplied by the notebook.
+stopifnot(length(args) == 4L) # Require eigenvector, eigenvalue, population key, and output figure paths.
+eigenvec <- read.table(args[[1L]], header = FALSE, stringsAsFactors = FALSE) # Read FID, IID, and the 79 PC scores from PLINK.
+names(eigenvec) <- c("FID", "IID", paste0("PC", 1:79)) # Give PLINK columns explicit names.
+eigenval <- scan(args[[2L]], quiet = TRUE) # Read all 79 eigenvalues emitted with --pca 79.
+popmap <- read.delim(args[[3L]], header = TRUE, stringsAsFactors = FALSE, check.names = FALSE) # Read the verified VCF-specific 40/40 key.
+popmap <- popmap[popmap$sample != "sample", c("sample", "pop")] # Remove the header if present in a copied two-column map.
+names(popmap) <- c("IID", "population") # Rename the sample key to match PLINK's IID field.
+eigenvec$IID <- as.character(eigenvec$IID) # Preserve numeric-looking sample IDs as strings.
+popmap$IID <- as.character(popmap$IID) # Preserve population-key IDs as strings.
+pca <- merge(eigenvec, popmap, by = "IID", all = FALSE, sort = FALSE) # Keep only exact sample-ID matches.
+stopifnot(nrow(pca) == 80L, sum(pca$population == "ESP") == 40L, sum(pca$population == "SWE") == 40L) # Verify all 80 accessions and both group sizes.
+percent <- eigenval / sum(eigenval) * 100 # Express PC percentages as fractions of all 79 eigenvalues returned by this run.
+summary <- data.frame(metric = c("matched_accessions", "ESP_n", "SWE_n", "PC1_percent_of_total_eigenvalues", "PC2_percent_of_total_eigenvalues"), value = c(nrow(pca), sum(pca$population == "ESP"), sum(pca$population == "SWE"), percent[1], percent[2])) # Record sample counts and the stated variance denominator.
+write.table(summary, sub(".png", "_summary.tsv", args[[4L]], fixed = TRUE), sep = "\t", row.names = FALSE, quote = FALSE) # Save the PCA audit summary next to the figure.
+points <- data.frame(sample = pca$IID, PC1 = pca$PC1, PC2 = pca$PC2, population = pca$population) # Give each plotted accession a clear sample ID column.
+write.table(points, sub(".png", "_points.tsv", args[[4L]], fixed = TRUE), sep = "\t", row.names = FALSE, quote = FALSE) # Export the exact coordinates consumed by the standalone RStudio plot.
+p <- ggplot(pca, aes(x = PC1, y = PC2, colour = population)) + geom_point(size = 2.4, alpha = 0.85) + scale_colour_manual(values = c(ESP = "#2676B8", SWE = "#D7191C")) + labs(title = "PCA of 80 ESP/SWE accessions", subtitle = sprintf("40 per group; PC1 %.2f%% and PC2 %.2f%% of all 79 reported eigenvalues", percent[1], percent[2]), x = "PC1 score", y = "PC2 score", colour = "VCF population key", caption = "PLINK 1.9 PCA of LD-pruned SNPs; PCA supports population-structure interpretation and does not test the defence-window hypothesis.") + theme_minimal(base_size = 11) + theme(plot.background = element_rect(fill = "white", colour = NA)) # Plot sample scores and explain the PCA role.
+ggsave(args[[4L]], p, width = 7, height = 5, dpi = 180, bg = "white") # Save an opaque, publication-readable PNG.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the same audit information in the notebook.
+"""  # Keep the R source inside the downloadable notebook.
+# Set r_path from the stated inputs and parameters.
+r_path = OUT / "week08_pca_plot.R"  # Store a temporary runnable copy in this session's output folder.
+# Call `r_path.write_text` with the arguments shown to complete this analysis step.
+r_path.write_text(R_SCRIPT)  # Materialize the visible R source for Rscript.
+# Set figure_path from the stated inputs and parameters.
+figure_path = OUT / "week08_pca.png"  # Use a stable figure path referenced by the following summary.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_path), str(plink_prefix)+"_pca.eigenvec", str(plink_prefix)+"_pca.eigenval", str(DATA/"population_vcf/pop1.txt"), str(figure_path)], check=True)  # Run the R visualization and sample-key checks.
+# Report the validated value or result for the learner to inspect.
+print("R/ggplot2 PCA figure:", figure_path)  # Identify the saved output for later interpretation.
+```
+
+
+#### Embedded R source from this notebook cell
+
+```r
+# Biological question: do the 40 ESP and 40 SWE accessions form distinct genotype clusters?
+# Read the PLINK 1.9 LD-pruned eigenvectors, the exact VCF population map, and eigenvalues.
+# Write a labelled PCA figure and a small audit table; this is supporting structure evidence, not the primary FST test.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible PCA scatterplot.
+args <- commandArgs(trailingOnly = TRUE) # Read input/output paths supplied by the notebook.
+stopifnot(length(args) == 4L) # Require eigenvector, eigenvalue, population key, and output figure paths.
+eigenvec <- read.table(args[[1L]], header = FALSE, stringsAsFactors = FALSE) # Read FID, IID, and the 79 PC scores from PLINK.
+names(eigenvec) <- c("FID", "IID", paste0("PC", 1:79)) # Give PLINK columns explicit names.
+eigenval <- scan(args[[2L]], quiet = TRUE) # Read the all 79 eigenvalues emitted with --pca 79.
+popmap <- read.delim(args[[3L]], header = TRUE, stringsAsFactors = FALSE, check.names = FALSE) # Read the verified VCF-specific 40/40 key.
+popmap <- popmap[popmap$sample != "sample", c("sample", "pop")] # Remove the header if present in a copied two-column map.
+names(popmap) <- c("IID", "population") # Rename the sample key to match PLINK's IID field.
+eigenvec$IID <- as.character(eigenvec$IID) # Preserve numeric-looking sample IDs as strings.
+popmap$IID <- as.character(popmap$IID) # Preserve population-key IDs as strings.
+pca <- merge(eigenvec, popmap, by = "IID", all = FALSE, sort = FALSE) # Keep only exact sample-ID matches.
+stopifnot(nrow(pca) == 80L, sum(pca$population == "ESP") == 40L, sum(pca$population == "SWE") == 40L) # Verify all 80 accessions and both group sizes.
+percent <- eigenval / sum(eigenval) * 100 # Express PC percentages as fractions of all 79 eigenvalues returned by this run.
+summary <- data.frame(metric = c("matched_accessions", "ESP_n", "SWE_n", "PC1_percent_of_total_eigenvalues", "PC2_percent_of_total_eigenvalues"), value = c(nrow(pca), sum(pca$population == "ESP"), sum(pca$population == "SWE"), percent[1], percent[2])) # Record sample counts and the stated variance denominator.
+write.table(summary, sub(".png", "_summary.tsv", args[[4L]], fixed = TRUE), sep = "\t", row.names = FALSE, quote = FALSE) # Save the PCA audit summary next to the figure.
+points <- data.frame(sample = pca$IID, PC1 = pca$PC1, PC2 = pca$PC2, population = pca$population) # Give each plotted accession a clear sample ID column.
+write.table(points, sub(".png", "_points.tsv", args[[4L]], fixed = TRUE), sep = "\t", row.names = FALSE, quote = FALSE) # Export the exact coordinates consumed by the standalone RStudio plot.
+p <- ggplot(pca, aes(x = PC1, y = PC2, colour = population)) + geom_point(size = 2.4, alpha = 0.85) + scale_colour_manual(values = c(ESP = "#2676B8", SWE = "#D7191C")) + labs(title = "PCA of 80 ESP/SWE accessions", subtitle = sprintf("40 per group; PC1 %.2f%% and PC2 %.2f%% of all 79 reported eigenvalues", percent[1], percent[2]), x = "PC1 score", y = "PC2 score", colour = "VCF population key", caption = "PLINK 1.9 PCA of LD-pruned SNPs; PCA supports population-structure interpretation and does not test the defence-window hypothesis.") + theme_minimal(base_size = 11) + theme(plot.background = element_rect(fill = "white", colour = NA)) # Plot sample scores and explain the PCA role.
+ggsave(args[[4L]], p, width = 7, height = 5, dpi = 180, bg = "white") # Save an opaque, publication-readable PNG.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the same audit information in the notebook.
+```
+
+**R chunk summary and inference role:** This is the R source embedded in the Python cell above, not an external script. It reads the named analysis outputs, writes the figure/table reported on this page, and contributes only the supporting or primary evidence described in the biological interpretation above. Check the denominator and stated limitations before drawing an inference.
+
+### Notebook code cell 8
+
+**Purpose:** Plot PC1 and PC2 from PLINK's tab-separated eigenvector file.
+
+```python
+# Plot PC1 and PC2 from PLINK's tab-separated eigenvector file.
+# Load the software modules required by this chunk.
+import pandas as pd
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set columns from the stated inputs and parameters.
+columns = ["FID", "IID"] + [f"PC{i}" for i in range(1, 80)]
+# Set pca from the stated inputs and parameters.
+pca = pd.read_csv(str(plink_prefix)+"_pca.eigenvec", sep=r"\s+", names=columns)
+# Set population_key from the stated inputs and parameters.
+eigenvalues = pd.read_csv(str(plink_prefix)+"_pca.eigenval", header=None)[0].to_numpy()
+pc1_pct = 100 * eigenvalues[0] / eigenvalues.sum()
+pc2_pct = 100 * eigenvalues[1] / eigenvalues.sum()
+population_key = pd.read_csv(DATA/"population_vcf/pop1.txt", sep=r"\s+", names=["IID", "population"])
+# Set population_key from the stated inputs and parameters.
+population_key = population_key[population_key["IID"] != "sample"].copy()
+# Set the requested value from the stated inputs and parameters.
+pca["IID"] = pca["IID"].astype(str); population_key["IID"] = population_key["IID"].astype(str)
+# Set pca from the stated inputs and parameters.
+pca = pca.merge(population_key, on="IID", validate="one_to_one")
+# Set fig, ax from the stated inputs and parameters.
+fig, ax = plt.subplots(figsize=(7, 5))
+# Process each `(label, group)` from the displayed collection.
+for label, group in pca.groupby("population"):
+    # Call `ax.scatter` with the arguments shown to complete this analysis step.
+    ax.scatter(group.PC1, group.PC2, label=label, alpha=0.8)
+# Call `ax.set` with the arguments shown to complete this analysis step.
+ax.set(xlabel="PC1 score", ylabel="PC2 score", title=f"PCA of 80 ESP/SWE accessions (LD-pruned SNPs)\nPC1 {pc1_pct:.2f}%, PC2 {pc2_pct:.2f}% of total variance")
+# Call `ax.legend` with the arguments shown to complete this analysis step.
+ax.legend(title="VCF population key")
+# Call `fig.tight_layout` with the arguments shown to complete this analysis step.
+fig.tight_layout(); fig.savefig(OUT/"week08_pca.png", dpi=180)
+# Report the validated value or result for the learner to inspect.
+print("PCA plot saved; colour labels are the VCF-specific population key.")
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_08.ipynb" download>Download week 08 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** Are population PCA positions stable under different LD-pruning stringency?
+
+**Prediction before analysis.** Predict whether tighter pruning will reduce retained markers and whether the broad ESP/SWE separation will remain visible.
+
+**Inputs and checkpoints.** Independent 80-accession population VCF; PLINK 1.9 baseline BED files or VCF; population key.
+
+**Parameters to change.** LD r² cutoff 0.10/0.20/0.30; window 50, step 5. Run the baseline and the stated alternative in separate `outputs/challenge_week08/` files; do not overwrite validated results.
+
+### Steps
+
+1. Hold window 50 variants and step 5 variants fixed.
+2. Run `--indep-pairwise 50 5` with r² 0.10, 0.20 and 0.30.
+3. Recompute PCA using each `.prune.in`.
+4. Compare marker counts and explained-variance denominators.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: Three eigenvalue/eigenvector sets, `ld_pruning_pca_sensitivity.tsv` and `ld_pruning_pca_comparison.png` in `outputs/challenge_week08/`.
+
+Validation and troubleshooting: Check each PCA has 80 IDs and 79 eigenvalues; calculate PC share from the sum of all 79 eigenvalues. If PLINK fails, retain its log and inspect the input BED trio.
+
+### Interpret the evidence
+
+Which group pattern is stable? What population-history confounding remains if candidates later cluster by geography?
+
+### Progressive hints
+
+1. Hint 1: LD pruning parameters count variants.
+2. Hint 2: compare axes on the same scale before describing stability.
+
+### Advanced investigation
+
+Compare one different window size while holding r² and step fixed.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit prediction, pruning commands/counts, PCA comparison, interpretation and one limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Recompute PCA after changing only PLINK's LD r-squared cutoff; keep window and step fixed.
+import shutil, subprocess, pandas as pd
+challenge_dir=OUT/"challenge_week08"; challenge_dir.mkdir(parents=True,exist_ok=True)
+plink=shutil.which("plink") or shutil.which("plink1.9")
+if not plink: raise FileNotFoundError("PLINK 1.9 is required; install the pinned tool before running this cell.")
+base=OUT/"week08_population"
+if not Path(str(base)+".bed").is_file(): raise FileNotFoundError("Run the Week 8 VCF-to-BED conversion first.")
+rows=[]
+for r2 in (0.10,0.20,0.30):
+    prefix=challenge_dir/f"ld_r2_{r2:.2f}"
+    subprocess.run([plink,"--bfile",str(base),"--indep-pairwise","50","5",str(r2),"--out",str(prefix)],check=True,capture_output=True,text=True)
+    subprocess.run([plink,"--bfile",str(base),"--extract",str(prefix)+".prune.in","--pca","79","--out",str(prefix)],check=True,capture_output=True,text=True)
+    vals=pd.read_csv(str(prefix)+".eigenval",header=None)[0]; rows.append({"r2_max":r2,"retained_markers":len(pd.read_csv(str(prefix)+".prune.in",header=None)),"PC1_percent_total":100*vals.iloc[0]/vals.sum(),"PC2_percent_total":100*vals.iloc[1]/vals.sum()})
+pd.DataFrame(rows).to_csv(challenge_dir/"ld_pruning_pca_sensitivity.tsv",sep="\t",index=False)
+popmap=pd.read_csv(DATA/"population_vcf/pop1.txt",sep=r"\s+",dtype=str)
+import matplotlib.pyplot as plt
+fig,axes=plt.subplots(1,3,figsize=(13,4),sharex=True,sharey=True)
+for ax,r2 in zip(axes,(0.10,0.20,0.30)):
+    prefix=challenge_dir/f"ld_r2_{r2:.2f}"
+    points=pd.read_csv(str(prefix)+".eigenvec",sep=r"\s+",header=None)
+    points=points.iloc[:,:4]; points.columns=["FID","IID","PC1","PC2"]
+    points["IID"]=points["IID"].astype(str)  # Match PLINK numeric-looking IDs to the string population key without losing leading zeros.
+    points=points.merge(popmap,left_on="IID",right_on="sample",validate="one_to_one")
+    for pop,g in points.groupby("pop"): ax.scatter(g.PC1,g.PC2,label=pop,s=18,alpha=.8)
+    ax.set(title=f"LD r² ≤ {r2:.2f}",xlabel="PC1 score",ylabel="PC2 score")
+axes[-1].legend(title="Population"); fig.tight_layout(); fig.savefig(challenge_dir/"ld_pruning_pca_comparison.png",dpi=160); plt.close(fig)
+print(pd.DataFrame(rows))
+```

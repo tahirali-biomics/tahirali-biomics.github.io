@@ -1,0 +1,1590 @@
+---
+pagetitle: "Week 13 · Plant Genomics in Practice"
+description: "Week 13: How surprising is the candidate contrast under a suitable null?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">April · Weeks 13–16 · Week 13</div>
+<h1 id="week-title">How surprising is the candidate contrast under a suitable null?</h1>
+<p class="lead">Use chromosome-aware or matched permutations.</p>
+<div class="tag-row"><span class="tag">Matched null</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_13.ipynb" download>Download week 13 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will explain the chromosome-wise circular-shift null, reproduce its synthetic calibration checks, and keep those method checks separate from the Arabidopsis descriptive effect.
+
+## Biological question
+
+**Question:** How surprising is the candidate contrast under a suitable null?
+
+**Working hypothesis/prediction:** Under the same directional hypothesis as Week 12, a valid matched/block null would place candidate mean FST above controls more often than expected by chance; the existing inputs do not permit that test.
+
+**Prediction:** If a valid spatial null were available, candidate windows would have a higher mean FST than comparable background windows. Current callability and LD information do not justify that real-data test; only the synthetic calibration exercise is inferentially checked here.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** A valid null must preserve chromosome structure and justify exchangeability; unrestricted window shuffling is invalid.
+
+**Analysis and observed evidence:** A seeded circular-shift simulation (seed 13015, 200 null replicates, 999 shifts) checked calibration in synthetic AR(1) data only; the real contrast remains descriptive.
+
+**Interpretation and scientific inference:** Simulation results do not supply a p-value for Arabidopsis. Better callability, coverage and LD/block covariates are needed to define a defensible null.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 10
+
+**Purpose and inputs:** Real-data effect is descriptive; no p-value is produced without a defensible exchangeability design. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Real-data effect is descriptive; no p-value is produced without a defensible exchangeability design.
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import csv, numpy as np
+# Set contrast_candidates from the stated inputs and parameters.
+contrast_candidates=[Path("outputs/week12_candidate_background_contrast.tsv"), Path("checkpoints/week12/week12_candidate_background_contrast.tsv")]
+contrast_path=next((x for x in contrast_candidates if x.is_file()),None)
+if contrast_path is None:
+    raise FileNotFoundError("Run Week 12 sequentially or place the SHA-256-verified Week 12 contrast table in checkpoints/week12/.")
+verify_manifest_file(contrast_path, "checkpoints/week12/week12_candidate_background_contrast.tsv")  # Confirm the Week 12 checkpoint matches its recorded size and SHA-256 before summarizing.
+with contrast_path.open(newline="") as handle:
+    observed=next(csv.DictReader(handle,delimiter="\t"))
+# Validate the actual Week 12 column names without assuming a fixed window count or effect direction.
+required_columns = {"candidate_windows_matched", "background_windows_matched", "candidate_mean_FST_matched", "background_mean_FST_matched", "difference_candidate_minus_background"}
+missing_columns = required_columns - set(observed)
+if missing_columns:
+    raise ValueError(f"Week 12 contrast table is missing required columns: {sorted(missing_columns)}")
+for column in required_columns:
+    if not np.isfinite(float(observed[column])):
+        raise ValueError(f"Week 12 contrast contains a non-finite value in {column}.")
+if int(float(observed["candidate_windows_matched"])) <= 0 or int(float(observed["background_windows_matched"])) <= 0:
+    raise ValueError("Week 12 contrast needs nonzero candidate and background window counts.")
+print("Observed real-data contrast (descriptive; no inferential p-value):")
+for key, value in observed.items():
+    print(f"{key}: {value}")
+(OUT/"week13_permutation_status.txt").write_text(
+    "No inferential p-value was calculated. The observed contrast is descriptive because callability and LD/block matching needed to justify exchangeability are unavailable.\n")
+
+# Verify the reused Week 12 descriptive contrast against the shared checkpoint record.
+verify_manifest_file(contrast_path, "checkpoints/week12/week12_candidate_background_contrast.tsv")
+
+# Method-only validation on synthetic stationary, circular AR(1) data.
+# It checks the direction and +1 empirical-p correction; it does not test Arabidopsis windows.
+# Set seed from the stated inputs and parameters.
+seed=13015; rng=np.random.default_rng(seed); chromosomes=2; windows=1000; candidate_block=50; B=999; reps=200; rho=.85
+# Set label from the stated inputs and parameters.
+label=np.zeros(windows,dtype=bool); label[:candidate_block]=True
+
+# Define the `circular_ar1` helper used by the analysis.
+def circular_ar1(size, rho, rng):
+    # Periodic covariance has a nonnegative AR(1) spectral density.
+    # Set k from the stated inputs and parameters.
+    k=np.arange(size); spectrum=(1-rho*rho)/(1+rho*rho-2*rho*np.cos(2*np.pi*k/size))
+    # Set x from the stated inputs and parameters.
+    x=np.fft.ifft(np.fft.fft(rng.normal(size=size))*np.sqrt(spectrum)).real
+    # Return the computed value to the calling analysis step.
+    return (x-x.mean())/x.std(ddof=1)
+
+# Define the `candidate_minus_background` helper used by the analysis.
+def candidate_minus_background(arrays, masks):
+    # Set x from the stated inputs and parameters.
+    x=np.concatenate(arrays); m=np.concatenate(masks)
+    # Return the computed value to the calling analysis step.
+    return x[m].mean()-x[~m].mean()
+
+# Set null_p from the stated inputs and parameters.
+null_p=[]; first_null=None
+# Process each `replicate` from the displayed collection.
+for replicate in range(reps):
+    # Set arrays from the stated inputs and parameters.
+    arrays=[circular_ar1(windows,rho,rng) for _ in range(chromosomes)]
+    # Set observed_null from the stated inputs and parameters.
+    observed_null=candidate_minus_background(arrays,[label.copy() for _ in range(chromosomes)])
+    # Set simulated from the stated inputs and parameters.
+    simulated=np.empty(B)
+    # Process each `b` from the displayed collection.
+    for b in range(B):
+        # Set masks from the stated inputs and parameters.
+        masks=[np.roll(label,int(rng.integers(windows))) for _ in range(chromosomes)]
+        # Set the requested value from the stated inputs and parameters.
+        simulated[b]=candidate_minus_background(arrays,masks)
+    # Call `null_p.append` with the arguments shown to complete this analysis step.
+    null_p.append((1+np.count_nonzero(simulated>=observed_null))/(B+1))
+    # Choose the appropriate branch using the stated condition.
+    if replicate==0: first_null=simulated.copy()
+# Positive-effect check on a known +0.75 shift.
+# Set arrays from the stated inputs and parameters.
+arrays=[circular_ar1(windows,rho,rng) for _ in range(chromosomes)]
+# Set alt from the stated inputs and parameters.
+alt=[x+label.astype(float)*.75 for x in arrays]
+# Set alt_observed from the stated inputs and parameters.
+alt_observed=candidate_minus_background(alt,[label.copy() for _ in range(chromosomes)])
+# Set alt_null from the stated inputs and parameters.
+alt_null=np.empty(B)
+# Process each `b` from the displayed collection.
+for b in range(B):
+    # Set masks from the stated inputs and parameters.
+    masks=[np.roll(label,int(rng.integers(windows))) for _ in range(chromosomes)]
+    # Set the requested value from the stated inputs and parameters.
+    alt_null[b]=candidate_minus_background(alt,masks)
+# Set alt_p from the stated inputs and parameters.
+alt_p=(1+np.count_nonzero(alt_null>=alt_observed))/(B+1)
+# Set summary from the stated inputs and parameters.
+summary={"seed":seed,"null_replicates":reps,"permutations_each":B,"null_fraction_p_lt_0.05":float(np.mean(np.asarray(null_p)<.05)),"median_null_p":float(np.median(null_p)),"positive_shift_p":float(alt_p)}
+# Save the synthetic calibration rows in the schema used by the teaching R plot.
+validation_rows = [
+    {"scenario":"null_calibration","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":reps,"one_sided_p_or_summary":summary["null_fraction_p_lt_0.05"],"interpretation":"False-positive fraction under the synthetic circular AR(1) null; not real-data inference"},
+    {"scenario":"positive_effect_check","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":1,"one_sided_p_or_summary":summary["positive_shift_p"],"interpretation":"Known +0.75 synthetic effect check; not real-data inference"},
+    {"scenario":"null_p_median","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":reps,"one_sided_p_or_summary":float(np.median(null_p)),"interpretation":"Median synthetic null empirical p-value"},
+    {"scenario":"null_p_min","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":reps,"one_sided_p_or_summary":float(np.min(null_p)),"interpretation":"Minimum synthetic null empirical p-value"},
+]
+pd.DataFrame(validation_rows).to_csv(OUT/"week13_circular_shift_simulation_validation.tsv",sep="\t",index=False)
+# Report the validated value or result for the learner to inspect.
+print("Method simulation (not real-data inference):",summary)
+# Report the validated value or result for the learner to inspect.
+print("Interpretation: circular shifts preserve candidate-block contiguity under the synthetic circular-stationarity assumption.")
+# Report the validated value or result for the learner to inspect.
+print("Real-data effect size is the observed mean difference only; a valid interval and p-value remain unavailable.")
+
+# Plot only the verified synthetic calibration summaries; no real-data p-value is shown.
+# These plotted values come from the seeded simulation objects computed above.
+import matplotlib.pyplot as plt
+nominal_alpha = 0.05  # Set the nominal Type I error reference used by the calibration check.
+false_positive_fraction = summary["null_fraction_p_lt_0.05"]  # Read the fraction among 200 synthetic null replicates.
+positive_shift_p = summary["positive_shift_p"]  # Read the +0.75 synthetic signal's one-sided empirical p-value.
+fig, axes = plt.subplots(1, 2, figsize=(9, 4))  # Keep null calibration and positive-signal sensitivity in separate panels.
+axes[0].bar(["Synthetic null"], [false_positive_fraction], color="#2676B8")  # Plot the observed false-positive fraction.
+axes[0].text(0, false_positive_fraction + 0.003, f"{false_positive_fraction:.3f}", ha="center", va="bottom")  # Print the observed synthetic false-positive fraction on the bar.
+axes[0].axhline(nominal_alpha, color="#444444", linestyle="--", label="Nominal 0.05")  # Show the expected calibration target.
+axes[0].set(ylim=(0, 0.08), ylabel="Fraction of 200 null replicates", title="Null calibration")  # State the replicate denominator and scale.
+axes[0].legend(frameon=False)  # Identify the target line.
+axes[1].bar(["Known +0.75 shift"], [positive_shift_p], color="#D7191C")  # Plot the one-sided empirical p from the planted effect.
+axes[1].text(0, positive_shift_p + 0.003, f"{positive_shift_p:.3f}", ha="center", va="bottom")  # Print the synthetic positive-shift empirical p-value on the bar.
+axes[1].axhline(nominal_alpha, color="#444444", linestyle="--")  # Reuse the nominal threshold for visual reference only.
+axes[1].set(ylim=(0, 0.08), ylabel="One-sided empirical p", title="Positive-shift check")  # Label this as a method check, not an observed Arabidopsis result.
+fig.suptitle("SYNTHETIC circular-shift validation only · seed 13015 · AR(1) rho 0.85")  # Mark the entire figure as synthetic.
+fig.tight_layout()  # Fit panel titles and axis labels without overlap.
+fig.savefig(OUT / "week13_simulation_validation.png", dpi=180, bbox_inches="tight")  # Save the plot derived from this simulation run.
+plt.close(fig)  # Release the figure memory after writing the PNG.
+```
+
+
+**What the code and output support:** This cell leaves the p-value unset and reports the observed contrast only. Spatial autocorrelation makes independent window shuffling invalid; do not infer selection from the bars.
+
+## Synthetic method validation and real-data boundary
+
+The real Arabidopsis contrast is shown on [Week 12](week-12.html); this page does not repeat that bar plot or attach a p-value to it. The figure below summarizes the executed synthetic validation only.
+
+<figure class="week-result">
+<img src="figures/week-13-simulation-validation.png" alt="Simulated circular-shift test: false-positive behaviour across 200 null replicates and detection of a known positive shift (P = 0.004). This validates behaviour under the simulated model.">
+<figcaption><strong>Figure 1.</strong> Simulated circular-shift test: false-positive behaviour across 200 null replicates and detection of a known positive shift (P = 0.004). This validates behaviour under the simulated model.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week13_circular_shift_simulation_validation.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_13.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_13.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the number of bins or the nominal reference line in the synthetic simulation display. Explain why this affects method presentation but cannot create a real-data test.
+
+```r
+# Plot synthetic null calibration and known-effect checks, not Arabidopsis inference.
+# Usage: Rscript plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_synthetic_check.png
+args <- commandArgs(trailingOnly = TRUE) # Read the simulation summary and requested output image.
+if (length(args) != 2) stop("Supply simulation TSV and output PNG paths.") # Require both files.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import synthetic calibration summaries with their replicate design.
+stopifnot(all(c("scenario", "one_sided_p_or_summary", "seed", "valid_replicates") %in% names(d))) # Require labels, statistic, seed and replicate count.
+p <- ggplot2::ggplot(d, ggplot2::aes(scenario, one_sided_p_or_summary, fill=scenario)) + ggplot2::geom_col() + ggplot2::geom_hline(yintercept=.05, linetype="dashed") + ggplot2::labs(x="Synthetic scenario", y="Summary or one-sided empirical P", title="Synthetic circular-shift method checks") + ggplot2::theme_classic() + ggplot2::theme(legend.position="none") # Keep synthetic calibration distinct from the real-data contrast.
+ggplot2::ggsave(args[[2]], p, width=8, height=5, dpi=180) # Save the method-validation figure.
+```
+
+</details>
+
+**Synthetic observed result:** The nominal false-positive fraction was 0.04 (8/200) under the simulated null; the known positive-shift check returned p=0.004 (4/1,000 with the +1 correction). The synthetic process assumes stationary circular AR(1) structure. It does not validate exchangeability for the Arabidopsis windows.
+
+**Code purpose and output:** The final plotting lines use the in-memory simulation summary (`null_fraction_p_lt_0.05`, `positive_shift_p`) to place the 200-replicate null calibration and the planted +0.75 signal in separate panels. The horizontal 0.05 line is a nominal reference. No plot point or p-value comes from real Arabidopsis windows.
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The synthetic checks show the implementation returns a small upper-tail p for a known positive shift and approximately nominal false-positive behaviour under the chosen null. Report the descriptive Week 12 effect from your current input; it is not an inferential result. Compare the values produced from your own checkpoint and report them with their simulation denominators.
+
+**Alternative explanation or limitation:** A validated callable-base mask and LD/block assignments are absent. Do not shuffle individual windows as if they were independent and do not report a p-value.
+
+The synthetic figure uses only the saved validation summary; the denominator is 200 simulated null replicates and one positive-shift check with 1,000 empirical outcomes.
+</details>
+
+
+
+
+
+
+## Supplementary QBIO305 teaching figures and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-02.png" alt="Population history motivates a genomic reference against which to test the prediction for defence-associated regions.">
+<figcaption><strong>Figure 2.</strong> Population history motivates a genomic reference against which to test the prediction for defence-associated regions.</figcaption>
+</figure>
+
+Return to [Week 12’s candidate-versus-background figure](week-12.html) for the observed primary contrast; this page focuses on synthetic method validation.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-21.png" alt="Illustrative outcomes of candidate–background comparisons, with possible biological explanations for each pattern.">
+<figcaption><strong>Figure 4.</strong> Illustrative outcomes of candidate–background comparisons, with possible biological explanations for each pattern.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-22.png" alt="Research design checklist: consider sampling, geography, climate covariation and dependence among genomic windows.">
+<figcaption><strong>Figure 5.</strong> Research design checklist: consider sampling, geography, climate covariation and dependence among genomic windows.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Candidate windows highlighted against genome-wide background
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/05_candidate_genome_overlay.png" alt="Worked example: candidate windows highlighted against genome-wide FST to show their genomic context.">
+<figcaption><strong>Figure 6.</strong> Worked example: candidate windows highlighted against genome-wide FST to show their genomic context.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The overlay shows where candidate windows sit relative to observed genomic variation. Shared ancestry, linkage and genomic context are alternatives to selection.
+
+**Reproduction status:** The saved summary-table plot-only rerun is shown above; the earlier saved raster is not duplicated here. Raw VCF and candidate coordinates were not rerun.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Candidate windows highlighted against genome-wide background. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: candidate-overlay
+#| fig-width: 14
+#| fig-height: 7
+
+# ============================================================
+# Figure 3: Candidate regions against the genome-wide
+#           FST background
+#
+# Grey   : non-candidate genomic windows
+# Blue   : candidate windows below genome-wide P95
+# Orange : candidate windows between P95 and P99
+# Red    : candidate windows at or above genome-wide P99
+#
+# All thresholds are calculated using the same pooled
+# genome-wide distribution as Figure 1.
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Verify the input data
+# ------------------------------------------------------------
+
+stopifnot(
+
+  exists("w"),
+
+  exists("q_genome"),
+
+  nrow(w) > 0,
+
+  any(w$Candidate),
+
+  any(!w$Candidate),
+
+  all(is.finite(w$FST)),
+
+  !anyNA(w$Genome_tail)
+)
+
+
+# ------------------------------------------------------------
+# 2. Prepare candidate and background windows
+# ------------------------------------------------------------
+
+# Retain wc for the optional gene-track analysis.
+
+wc <- w[
+  w$Candidate, ,
+  drop = FALSE
+]
+
+wb <- w[
+  !w$Candidate, ,
+  drop = FALSE
+]
+
+
+# ------------------------------------------------------------
+# 3. Calculate the number of candidate outliers
+# ------------------------------------------------------------
+
+candidate_total <- nrow(wc)
+
+# Number of candidate windows below genome-wide P95.
+
+candidate_below95 <- sum(
+
+  wc$FST < q_genome[1]
+)
+
+# Number of candidate windows between P95 and P99.
+
+candidate_95_99 <- sum(
+
+  wc$FST >= q_genome[1] &
+
+    wc$FST < q_genome[2]
+)
+
+# Number of candidate windows at or above genome-wide P99.
+
+candidate_ge99 <- sum(
+
+  wc$FST >= q_genome[2]
+)
+
+# All candidate windows at or above P95.
+# This includes the P99 windows.
+
+candidate_ge95 <- sum(
+
+  wc$FST >= q_genome[1]
+)
+
+stopifnot(
+
+  candidate_below95 +
+
+    candidate_95_99 +
+
+    candidate_ge99 == candidate_total,
+
+  candidate_95_99 +
+
+    candidate_ge99 == candidate_ge95
+)
+
+
+# Calculate percentages of candidate windows.
+
+candidate_percent95 <- 100 *
+
+  candidate_ge95 / candidate_total
+
+candidate_percent99 <- 100 *
+
+  candidate_ge99 / candidate_total
+
+
+# ------------------------------------------------------------
+# 4. Display candidate outlier counts
+# ------------------------------------------------------------
+
+cat("\n===== CANDIDATE GENOME-WIDE OUTLIERS =====\n")
+
+cat("Total candidate windows:", candidate_total, "\n")
+
+cat(
+  "Candidate windows below P95:",
+  candidate_below95,
+  "\n"
+)
+
+cat(
+  "Candidate windows between P95 and P99:",
+  candidate_95_99,
+  "\n"
+)
+
+cat(
+  "Candidate windows at or above P99:",
+  candidate_ge99,
+  "\n"
+)
+
+cat(
+  "All candidate windows at or above P95:",
+  candidate_ge95,
+  "\n"
+)
+
+cat(
+  "Percentage at or above P95:",
+  round(candidate_percent95, 2),
+  "%\n"
+)
+
+cat(
+  "Percentage at or above P99:",
+  round(candidate_percent99, 2),
+  "%\n"
+)
+
+
+# ------------------------------------------------------------
+# 5. Define foreground and background colours
+# ------------------------------------------------------------
+
+# Unlike Figure 1, blue is used for ordinary candidate
+# windows to distinguish them from the genomic background.
+#
+# The orange and red percentile colours remain unchanged.
+
+focus_cols <- c(
+
+  "Background" = "#C4C4C4",
+
+  "Below 95th" = "#2676B8",
+
+  "95th percentile" = "#E69F00",
+
+  "99th percentile" = "#D7191C"
+)
+
+focus_labels <- c(
+
+  "Background" = "Non-candidate background",
+
+  "Below 95th" = "Candidate: below P95",
+
+  "95th percentile" = "Candidate: P95 to < P99",
+
+  "99th percentile" = "Candidate: at or above P99"
+)
+
+
+# ------------------------------------------------------------
+# 6. Create a unified plotting category
+# ------------------------------------------------------------
+
+# Each eligible window is represented by exactly one point.
+#
+# Non-candidate windows are assigned to the grey background.
+#
+# Candidate windows are coloured according to their
+# genome-wide percentile category.
+#
+# This avoids plotting the same candidate window twice.
+
+overlay_data <- w %>%
+
+  dplyr::mutate(
+
+    Plot_rank = ifelse(
+
+      Candidate,
+
+      as.character(Genome_tail),
+
+      "Background"
+    ),
+
+    Plot_rank = factor(
+
+      Plot_rank,
+
+      levels = names(focus_cols)
+    )
+  ) %>%
+
+  dplyr::arrange(Plot_rank)
+
+stopifnot(
+
+  nrow(overlay_data) == nrow(w),
+
+  !anyNA(overlay_data$Plot_rank)
+)
+
+
+# ------------------------------------------------------------
+# 7. Generate the integrated FST outlier figure
+# ------------------------------------------------------------
+
+# Draw background windows first.
+#
+# Candidate windows are subsequently drawn in blue,
+# orange and red so that extreme values remain visible.
+
+p_overlay <- ggplot(
+
+  overlay_data,
+
+  aes(
+
+    x = pos_mb,
+
+    y = FST,
+
+    colour = Plot_rank
+  )
+
+) +
+
+  genome_boundaries() +
+
+  # Non-candidate genomic background.
+
+  geom_point(
+
+    data = overlay_data %>%
+      dplyr::filter(!Candidate),
+
+    size = 0.7,
+
+    alpha = 0.45
+
+  ) +
+
+  # Candidate windows with ordinary differentiation.
+
+  geom_point(
+
+    data = overlay_data %>%
+      dplyr::filter(
+
+        Candidate,
+
+        Genome_tail == "Below 95th"
+      ),
+
+    size = 1.6,
+
+    alpha = 0.85
+
+  ) +
+
+  # Candidate windows between genome-wide P95 and P99.
+
+  geom_point(
+
+    data = overlay_data %>%
+      dplyr::filter(
+
+        Candidate,
+
+        Genome_tail == "95th percentile"
+      ),
+
+    size = 2.3,
+
+    alpha = 0.95
+
+  ) +
+
+  # Candidate windows at or above genome-wide P99.
+
+  geom_point(
+
+    data = overlay_data %>%
+      dplyr::filter(
+
+        Candidate,
+
+        Genome_tail == "99th percentile"
+      ),
+
+    size = 2.7,
+
+    alpha = 1
+
+  ) +
+
+  # Use exactly the same genome-wide thresholds
+  # as those used in Figure 1.
+
+  cutoff_lines(q_genome) +
+
+  mean_line(w$FST) +
+
+  genome_axis() +
+
+  scale_colour_manual(
+
+    values = focus_cols,
+
+    labels = focus_labels,
+
+    breaks = names(focus_cols),
+
+    drop = FALSE
+  ) +
+
+  guides(
+
+    colour = guide_legend(
+
+      nrow = 2,
+
+      byrow = TRUE,
+
+      override.aes = list(
+
+        size = 3,
+
+        alpha = 1
+      )
+    )
+  ) +
+
+  labs(
+
+    title = paste(
+
+      "Genetic differentiation in candidate regions",
+
+      "relative to the genome-wide background",
+
+      sep = "\n"
+    ),
+
+    subtitle = paste0(
+
+      candidate_description,
+
+      " | ",
+
+      paste(pop_labels, collapse = " vs "),
+
+      "\n",
+
+      format(candidate_total, big.mark = ","),
+
+      " candidate windows | ",
+
+      candidate_ge95,
+
+      " at or above P95 (",
+
+      sprintf("%.2f", candidate_percent95),
+
+      "%) | ",
+
+      candidate_ge99,
+
+      " at or above P99 (",
+
+      sprintf("%.2f", candidate_percent99),
+
+      "%)"
+    ),
+
+    x = genomic_axis_label,
+
+    y = fst_axis,
+
+    colour = NULL,
+
+    caption = paste0(
+
+      sprintf(
+
+        paste0(
+
+          "Genome-wide P95 = %.4f | P99 = %.4f | ",
+
+          "Mean FST = %.4f"
+
+        ),
+
+        q_genome[1],
+
+        q_genome[2],
+
+        mean(w$FST)
+      ),
+
+      "\nBlue dashed line: genome-wide mean window FST.",
+
+      "\nCandidate windows overlap selected genomic intervals. ",
+
+      "Empirical percentiles are descriptive ranks, not p-values."
+    )
+  ) +
+
+  fst_theme
+
+
+# ------------------------------------------------------------
+# 8. Display and save the main project figure
+# ------------------------------------------------------------
+
+save_plot(
+
+  p_overlay,
+
+  "05_candidate_genome_overlay",
+
+  width = 14,
+
+  height = 7
+)
+
+
+# ------------------------------------------------------------
+# 9. Extract candidate genome-wide outlier windows
+# ------------------------------------------------------------
+
+# These windows can subsequently be linked to gene
+# annotations in Section 5.
+#
+# The P95 set includes windows exceeding P99.
+
+candidate_outlier_windows <- wc %>%
+
+  dplyr::filter(
+
+    FST >= q_genome[1]
+  ) %>%
+
+  dplyr::arrange(
+
+    dplyr::desc(FST)
+  )
+
+save_table(
+
+  candidate_outlier_windows,
+
+  "05_candidate_genome_outlier_windows"
+)
+
+cat(
+  "\nCandidate outlier windows saved for gene annotation.\n"
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Candidate and background windows above pooled cutoffs
+
+**Observed pattern and inference:** A proportion contrast is descriptive and cutoff-dependent; overlapping windows and spatial clustering invalidate naive independent-window inference.
+
+**Reproduction status:** The saved summary-table plot-only rerun is shown above; the earlier saved raster is not duplicated here. Raw VCF and candidate coordinates were not rerun.
+
+
+**Local plot-only reproduction (not a new genomic analysis):** The original Part 2 plotting chunk shown below was executed with the saved `02_candidate_outlier_representation.tsv` summary table. It regenerated a separate figure asset in local R 4.3.3/ggplot2 3.5.1. The source VCF and candidate coordinates were not rerun.
+
+<figure class="qbio-reproduced-figure">
+<img src="figures/qbio305-part2/reproduced-06_candidate_outlier_representation.png" alt="Worked example: proportions of candidate and background windows above the genome-wide 95th and 99th percentiles. These are descriptive outlier frequencies.">
+<figcaption><strong>Figure 7.</strong> Worked example: proportions of candidate and background windows above the genome-wide 95th and 99th percentiles. These are descriptive outlier frequencies.</figcaption>
+</figure>
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Candidate and background windows above pooled cutoffs. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: candidate-outlier-representation-plot
+#| fig-width: 8
+#| fig-height: 6
+
+# ============================================================
+# Figure 4: Representation of candidate windows among
+#           genome-wide empirical FST outliers
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Prepare the outlier proportions for plotting
+# ------------------------------------------------------------
+
+tail_long <- dplyr::bind_rows(
+
+  tail_comparison %>%
+
+    dplyr::transmute(
+
+      Region,
+
+      Percentile = "At or above P95",
+
+      Percentage = Percent_P95,
+
+      Outlier_windows = N_P95,
+
+      Total_windows
+    ),
+
+  tail_comparison %>%
+
+    dplyr::transmute(
+
+      Region,
+
+      Percentile = "At or above P99",
+
+      Percentage = Percent_P99,
+
+      Outlier_windows = N_P99,
+
+      Total_windows
+    )
+)
+
+tail_long$Region <- factor(
+
+  tail_long$Region,
+
+  levels = c(
+    "Background",
+    "Candidate"
+  )
+)
+
+tail_long$Percentile <- factor(
+
+  tail_long$Percentile,
+
+  levels = c(
+    "At or above P95",
+    "At or above P99"
+  )
+)
+
+
+# Add percentage and absolute count labels.
+
+tail_long$Label <- sprintf(
+
+  "%.2f%%\n(%d/%d)",
+
+  tail_long$Percentage,
+
+  tail_long$Outlier_windows,
+
+  tail_long$Total_windows
+)
+
+
+# Nominal genome-wide reference proportions.
+#
+# These are visual guides, not significance thresholds.
+
+expected_tails <- data.frame(
+
+  Percentile = factor(
+
+    c(
+      "At or above P95",
+      "At or above P99"
+    ),
+
+    levels = levels(tail_long$Percentile)
+  ),
+
+  Expected = c(5, 1)
+)
+
+
+# ------------------------------------------------------------
+# 2. Generate the outlier representation plot
+# ------------------------------------------------------------
+
+p_tail_comparison <- ggplot(
+
+  tail_long,
+
+  aes(
+
+    x = Percentile,
+
+    y = Percentage,
+
+    fill = Region
+  )
+
+) +
+
+  geom_col(
+
+    position = position_dodge(
+      width = 0.75
+    ),
+
+    width = 0.65,
+
+    colour = "grey40",
+
+    linewidth = 0.3
+
+  ) +
+
+  geom_text(
+
+    aes(label = Label),
+
+    position = position_dodge(
+      width = 0.75
+    ),
+
+    vjust = -0.3,
+
+    size = 3.7,
+
+    lineheight = 0.95
+
+  ) +
+
+  geom_point(
+
+    data = expected_tails,
+
+    aes(
+      x = Percentile,
+      y = Expected
+    ),
+
+    inherit.aes = FALSE,
+
+    shape = 95,
+
+    size = 12,
+
+    colour = "grey25"
+
+  ) +
+
+  scale_fill_manual(
+
+    values = c(
+
+      "Background" = "#AAAAAA",
+
+      "Candidate" = "#2676B8"
+    ),
+
+    labels = c(
+
+      "Non-candidate background",
+
+      "Candidate regions"
+    )
+  ) +
+
+  scale_y_continuous(
+
+    expand = expansion(
+      mult = c(0, 0.27)
+    ),
+
+    labels = function(x) {
+      paste0(x, "%")
+    }
+  ) +
+
+  labs(
+
+    title = paste(
+
+      "Representation of candidate regions",
+
+      "among genome-wide FST outliers",
+
+      sep = "\n"
+    ),
+
+    subtitle = paste0(
+
+      candidate_description,
+
+      " | ",
+
+      paste(pop_labels, collapse = " vs ")
+    ),
+
+    x = "Genome-wide empirical threshold",
+
+    y = "Proportion of windows (%)",
+
+    fill = NULL,
+
+    caption = paste0(
+
+      "Labels indicate the percentage and number of outlier windows.\n",
+
+      "Horizontal markers show nominal genome-wide tail proportions ",
+      "of 5% and 1%.\n",
+
+      "P95 includes P99 windows. Comparisons are descriptive."
+    )
+  ) +
+
+  fst_theme +
+
+  theme(
+
+    panel.grid.major.x = element_blank()
+  )
+
+
+# ------------------------------------------------------------
+# 3. Display and save the figure
+# ------------------------------------------------------------
+
+save_plot(
+
+  p_tail_comparison,
+
+  "06_candidate_outlier_representation",
+
+  width = 9,
+
+  height = 6
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Check for callable-base and validated LD-block inputs; both are absent here, so read the Week 12 descriptive contrast without calculating a p-value.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+A valid real-data permutation test is **not supported**: no validated callable-base mask or LD/block assignment is available. The notebook reads the Week 12 descriptive contrast but makes no inferential p-value. Report values produced by your current input and explain why real-data inference remains unresolved.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['bcftools=1.23.1']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = []  # Week 13 uses the validated Week 12 descriptive checkpoint; the synthetic simulation needs no genomic inputs.
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Real-data effect is descriptive; no p-value is produced without a defensible exchangeability design.
+
+```python
+# Real-data effect is descriptive; no p-value is produced without a defensible exchangeability design.
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import csv, numpy as np
+# Set contrast_candidates from the stated inputs and parameters.
+contrast_candidates=[Path("outputs/week12_candidate_background_contrast.tsv"), Path("checkpoints/week12/week12_candidate_background_contrast.tsv")]
+contrast_path=next((x for x in contrast_candidates if x.is_file()),None)
+if contrast_path is None:
+    raise FileNotFoundError("Run Week 12 sequentially or place the SHA-256-verified Week 12 contrast table in checkpoints/week12/.")
+verify_manifest_file(contrast_path, "checkpoints/week12/week12_candidate_background_contrast.tsv")  # Confirm the Week 12 checkpoint matches its recorded size and SHA-256 before summarizing.
+with contrast_path.open(newline="") as handle:
+    observed=next(csv.DictReader(handle,delimiter="\t"))
+# Validate the actual Week 12 column names without assuming a fixed window count or effect direction.
+required_columns = {"candidate_windows_matched", "background_windows_matched", "candidate_mean_FST_matched", "background_mean_FST_matched", "difference_candidate_minus_background"}
+missing_columns = required_columns - set(observed)
+if missing_columns:
+    raise ValueError(f"Week 12 contrast table is missing required columns: {sorted(missing_columns)}")
+for column in required_columns:
+    if not np.isfinite(float(observed[column])):
+        raise ValueError(f"Week 12 contrast contains a non-finite value in {column}.")
+if int(float(observed["candidate_windows_matched"])) <= 0 or int(float(observed["background_windows_matched"])) <= 0:
+    raise ValueError("Week 12 contrast needs nonzero candidate and background window counts.")
+print("Observed real-data contrast (descriptive; no inferential p-value):")
+for key, value in observed.items():
+    print(f"{key}: {value}")
+(OUT/"week13_permutation_status.txt").write_text(
+    "No inferential p-value was calculated. The observed contrast is descriptive because callability and LD/block matching needed to justify exchangeability are unavailable.\n")
+
+# Verify the reused Week 12 descriptive contrast against the shared checkpoint record.
+verify_manifest_file(contrast_path, "checkpoints/week12/week12_candidate_background_contrast.tsv")
+
+# Method-only validation on synthetic stationary, circular AR(1) data.
+# It checks the direction and +1 empirical-p correction; it does not test Arabidopsis windows.
+# Set seed from the stated inputs and parameters.
+seed=13015; rng=np.random.default_rng(seed); chromosomes=2; windows=1000; candidate_block=50; B=999; reps=200; rho=.85
+# Set label from the stated inputs and parameters.
+label=np.zeros(windows,dtype=bool); label[:candidate_block]=True
+
+# Define the `circular_ar1` helper used by the analysis.
+def circular_ar1(size, rho, rng):
+    # Periodic covariance has a nonnegative AR(1) spectral density.
+    # Set k from the stated inputs and parameters.
+    k=np.arange(size); spectrum=(1-rho*rho)/(1+rho*rho-2*rho*np.cos(2*np.pi*k/size))
+    # Set x from the stated inputs and parameters.
+    x=np.fft.ifft(np.fft.fft(rng.normal(size=size))*np.sqrt(spectrum)).real
+    # Return the computed value to the calling analysis step.
+    return (x-x.mean())/x.std(ddof=1)
+
+# Define the `candidate_minus_background` helper used by the analysis.
+def candidate_minus_background(arrays, masks):
+    # Set x from the stated inputs and parameters.
+    x=np.concatenate(arrays); m=np.concatenate(masks)
+    # Return the computed value to the calling analysis step.
+    return x[m].mean()-x[~m].mean()
+
+# Set null_p from the stated inputs and parameters.
+null_p=[]; first_null=None
+# Process each `replicate` from the displayed collection.
+for replicate in range(reps):
+    # Set arrays from the stated inputs and parameters.
+    arrays=[circular_ar1(windows,rho,rng) for _ in range(chromosomes)]
+    # Set observed_null from the stated inputs and parameters.
+    observed_null=candidate_minus_background(arrays,[label.copy() for _ in range(chromosomes)])
+    # Set simulated from the stated inputs and parameters.
+    simulated=np.empty(B)
+    # Process each `b` from the displayed collection.
+    for b in range(B):
+        # Set masks from the stated inputs and parameters.
+        masks=[np.roll(label,int(rng.integers(windows))) for _ in range(chromosomes)]
+        # Set the requested value from the stated inputs and parameters.
+        simulated[b]=candidate_minus_background(arrays,masks)
+    # Call `null_p.append` with the arguments shown to complete this analysis step.
+    null_p.append((1+np.count_nonzero(simulated>=observed_null))/(B+1))
+    # Choose the appropriate branch using the stated condition.
+    if replicate==0: first_null=simulated.copy()
+# Positive-effect check on a known +0.75 shift.
+# Set arrays from the stated inputs and parameters.
+arrays=[circular_ar1(windows,rho,rng) for _ in range(chromosomes)]
+# Set alt from the stated inputs and parameters.
+alt=[x+label.astype(float)*.75 for x in arrays]
+# Set alt_observed from the stated inputs and parameters.
+alt_observed=candidate_minus_background(alt,[label.copy() for _ in range(chromosomes)])
+# Set alt_null from the stated inputs and parameters.
+alt_null=np.empty(B)
+# Process each `b` from the displayed collection.
+for b in range(B):
+    # Set masks from the stated inputs and parameters.
+    masks=[np.roll(label,int(rng.integers(windows))) for _ in range(chromosomes)]
+    # Set the requested value from the stated inputs and parameters.
+    alt_null[b]=candidate_minus_background(alt,masks)
+# Set alt_p from the stated inputs and parameters.
+alt_p=(1+np.count_nonzero(alt_null>=alt_observed))/(B+1)
+# Set summary from the stated inputs and parameters.
+summary={"seed":seed,"null_replicates":reps,"permutations_each":B,"null_fraction_p_lt_0.05":float(np.mean(np.asarray(null_p)<.05)),"median_null_p":float(np.median(null_p)),"positive_shift_p":float(alt_p)}
+# Save the synthetic calibration rows in the schema used by the teaching R plot.
+validation_rows = [
+    {"scenario":"null_calibration","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":reps,"one_sided_p_or_summary":summary["null_fraction_p_lt_0.05"],"interpretation":"False-positive fraction under the synthetic circular AR(1) null; not real-data inference"},
+    {"scenario":"positive_effect_check","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":1,"one_sided_p_or_summary":summary["positive_shift_p"],"interpretation":"Known +0.75 synthetic effect check; not real-data inference"},
+    {"scenario":"null_p_median","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":reps,"one_sided_p_or_summary":float(np.median(null_p)),"interpretation":"Median synthetic null empirical p-value"},
+    {"scenario":"null_p_min","seed":seed,"chromosomes":chromosomes,"windows_per_chromosome":windows,"candidate_windows_per_chromosome":candidate_block,"permutations":B,"valid_replicates":reps,"one_sided_p_or_summary":float(np.min(null_p)),"interpretation":"Minimum synthetic null empirical p-value"},
+]
+pd.DataFrame(validation_rows).to_csv(OUT/"week13_circular_shift_simulation_validation.tsv",sep="\t",index=False)
+# Report the validated value or result for the learner to inspect.
+print("Method simulation (not real-data inference):",summary)
+# Report the validated value or result for the learner to inspect.
+print("Interpretation: circular shifts preserve candidate-block contiguity under the synthetic circular-stationarity assumption.")
+# Report the validated value or result for the learner to inspect.
+print("Real-data effect size is the observed mean difference only; a valid interval and p-value remain unavailable.")
+
+# Plot only the verified synthetic calibration summaries; no real-data p-value is shown.
+# These plotted values come from the seeded simulation objects computed above.
+import matplotlib.pyplot as plt
+nominal_alpha = 0.05  # Set the nominal Type I error reference used by the calibration check.
+false_positive_fraction = summary["null_fraction_p_lt_0.05"]  # Read the fraction among 200 synthetic null replicates.
+positive_shift_p = summary["positive_shift_p"]  # Read the +0.75 synthetic signal's one-sided empirical p-value.
+fig, axes = plt.subplots(1, 2, figsize=(9, 4))  # Keep null calibration and positive-signal sensitivity in separate panels.
+axes[0].bar(["Synthetic null"], [false_positive_fraction], color="#2676B8")  # Plot the observed false-positive fraction.
+axes[0].text(0, false_positive_fraction + 0.003, f"{false_positive_fraction:.3f}", ha="center", va="bottom")  # Print the observed synthetic false-positive fraction on the bar.
+axes[0].axhline(nominal_alpha, color="#444444", linestyle="--", label="Nominal 0.05")  # Show the expected calibration target.
+axes[0].set(ylim=(0, 0.08), ylabel="Fraction of 200 null replicates", title="Null calibration")  # State the replicate denominator and scale.
+axes[0].legend(frameon=False)  # Identify the target line.
+axes[1].bar(["Known +0.75 shift"], [positive_shift_p], color="#D7191C")  # Plot the one-sided empirical p from the planted effect.
+axes[1].text(0, positive_shift_p + 0.003, f"{positive_shift_p:.3f}", ha="center", va="bottom")  # Print the synthetic positive-shift empirical p-value on the bar.
+axes[1].axhline(nominal_alpha, color="#444444", linestyle="--")  # Reuse the nominal threshold for visual reference only.
+axes[1].set(ylim=(0, 0.08), ylabel="One-sided empirical p", title="Positive-shift check")  # Label this as a method check, not an observed Arabidopsis result.
+fig.suptitle("SYNTHETIC circular-shift validation only · seed 13015 · AR(1) rho 0.85")  # Mark the entire figure as synthetic.
+fig.tight_layout()  # Fit panel titles and axis labels without overlap.
+fig.savefig(OUT / "week13_simulation_validation.png", dpi=180, bbox_inches="tight")  # Save the plot derived from this simulation run.
+plt.close(fig)  # Release the figure memory after writing the PNG.
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+**Reusable checkpoint:** Sequential runs use the Week 12 candidate/background output. Independent runs accept the same pinned `week12_candidate_background_contrast.tsv` under `checkpoints/week12/`; the notebook validates the current Week 12 column names before running its separate synthetic method simulation. The checkpoint is available from the verified public data release.
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_13.ipynb" download>Download week 13 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How do spatial autocorrelation and a known effect affect a synthetic circular-shift null?
+
+**Prediction before analysis.** Predict whether stronger spatial autocorrelation changes nominal false-positive calibration and whether known positive effects are detected.
+
+**Inputs and checkpoints.** Synthetic arrays only; fixed seed, contiguous candidate blocks and circular-shift permutations. Real Arabidopsis inference remains unresolved.
+
+**Parameters to change.** spatial rho 0.20/0.85; fixed seed and simulation budget. Run the baseline and the stated alternative in separate `outputs/challenge_week13/` files; do not overwrite validated results.
+
+### Steps
+
+1. Run the provided simulation at rho 0.20 and 0.85.
+2. Keep seed, replicates and permutations fixed.
+3. Compare false-positive fraction and median empirical p.
+4. Explain circular stationarity and block assumptions.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `synthetic_spatial_null_sensitivity.tsv` and `synthetic_spatial_null_sensitivity.png` in `outputs/challenge_week13/`.
+
+Validation and troubleshooting: Verify reported seed/reps/permutations and output ranges. Synthetic outputs validate mechanics only; they do not supply a real-data p-value.
+
+### Interpret the evidence
+
+Does calibration change under stronger autocorrelation? What would violate exchangeability in the real genomic windows?
+
+### Progressive hints
+
+1. Hint 1: the labels remain contiguous under shifts.
+2. Hint 2: independent windows would erase the spatial structure being studied.
+
+### Advanced investigation
+
+Add a known-effect simulation and estimate detection frequency across effect sizes.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit parameter table, prediction, synthetic-only interpretation and precise real-data inputs needed for inference. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Compare two synthetic spatial-autocorrelation settings; this is method validation, not an Arabidopsis test.
+import numpy as np, pandas as pd
+challenge_dir=OUT/"challenge_week13"; challenge_dir.mkdir(parents=True,exist_ok=True)
+def circular_series(n,rho,rng):
+    # Draw a stationary circular AR(1) series using its spectral density, matching the circular-shift null.
+    k=np.arange(n); spectrum=(1-rho*rho)/(1+rho*rho-2*rho*np.cos(2*np.pi*k/n))
+    x=np.fft.ifft(np.fft.fft(rng.normal(size=n))*np.sqrt(spectrum)).real
+    return (x-x.mean())/x.std(ddof=1)
+def run_null(rho,seed,reps=100,permutations=199,n=500,block=25):
+    rng=np.random.default_rng(seed); label=np.r_[np.ones(block,dtype=bool),np.zeros(n-block,dtype=bool)]; pvals=[]; effect_detect=[]
+    for _ in range(reps):
+        x=circular_series(n,rho,rng); obs=x[label].mean()-x[~label].mean()
+        shifts=[np.roll(label,int(rng.integers(n))) for _ in range(permutations)]
+        stats=np.array([x[m].mean()-x[~m].mean() for m in shifts]); pvals.append((1+(stats>=obs).sum())/(permutations+1))
+        # Add a known +0.75 effect inside the candidate block to measure synthetic detection.
+        affected=x+label.astype(float)*0.75; alt_obs=affected[label].mean()-affected[~label].mean()
+        alt_stats=np.array([affected[m].mean()-affected[~m].mean() for m in shifts]); alt_p=(1+(alt_stats>=alt_obs).sum())/(permutations+1); effect_detect.append(alt_p<0.05)
+    return float(np.mean(np.array(pvals)<.05)),float(np.median(pvals)),float(np.mean(effect_detect))
+rows=[]
+for rho in (0.2,0.85):
+    fpr, median_p, power = run_null(rho,13015)  # Run each declared simulation setting once and retain null and known-effect summaries.
+    rows.append({"rho":rho,"seed":13015,"replicates":100,"permutations_each":199,"false_positive_fraction":fpr,"median_empirical_p":median_p,"known_plus_0.75_detection_fraction":power})
+result=pd.DataFrame(rows); result.to_csv(challenge_dir/"synthetic_spatial_null_sensitivity.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,axes=plt.subplots(1,2,figsize=(8,4))
+axes[0].bar(result.rho.astype(str),result.false_positive_fraction,color="#2676B8"); axes[0].axhline(.05,color="#444",linestyle="--")
+axes[0].set(xlabel="Synthetic AR(1) rho",ylabel="False-positive fraction",title="Null calibration")
+axes[1].bar(result.rho.astype(str),result["known_plus_0.75_detection_fraction"],color="#D7191C"); axes[1].axhline(.05,color="#444",linestyle="--")
+axes[1].set(xlabel="Synthetic AR(1) rho",ylabel="Detection fraction",title="Known +0.75 effect")
+fig.suptitle("SYNTHETIC method check only"); fig.tight_layout(); fig.savefig(challenge_dir/"synthetic_spatial_null_sensitivity.png",dpi=160); plt.close(fig); print(result)
+```

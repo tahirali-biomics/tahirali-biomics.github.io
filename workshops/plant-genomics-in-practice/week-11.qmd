@@ -1,0 +1,2461 @@
+---
+pagetitle: "Week 11 · Plant Genomics in Practice"
+description: "Week 11: How differentiated are ESP and SWE?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">March · Weeks 9–12 · Week 11</div>
+<h1 id="week-title">How differentiated are ESP and SWE?</h1>
+<p class="lead">Estimate FST in prespecified genomic windows.</p>
+<div class="tag-row"><span class="tag">Population differentiation</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_11.ipynb" download>Download week 11 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will compare the STACKS SNP-wise AMOVA and VCFtools Weir–Cockerham FST estimators on matched sites and interpret window differentiation without calling it adaptation.
+
+## Biological question
+
+**Question:** How differentiated are ESP and SWE?
+
+**Working hypothesis/prediction:** If ESP and SWE differ in allele frequencies, most 10 kb windows may show modest differentiation while a smaller number show larger FST; elevated windows need follow-up rather than immediate selection claims.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** FST measures between-population differentiation; the primary biological prediction is higher mean FST in prespecified defence windows.
+
+**Analysis and observed evidence:** VCFtools windowed Weir–Cockerham FST and STACKS 2.67 SNP-wise AMOVA FST ran on the same 40/40 VCF. At 648,916 exact matched finite SNPs, Pearson r=0.99267 and Spearman rho=0.99240.
+
+**Interpretation and scientific inference:** The estimators agree in rank but differ in values; this supporting genome-wide result does not itself test the candidate hypothesis.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Biological question: how differentiated are ESP and SWE at the same SNPs, and do two standard estimators agree? The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Biological question: how differentiated are ESP and SWE at the same SNPs, and do two standard estimators agree?
+# Purpose: run STACKS populations on the validated two-population VCF, run VCFtools Weir-Cockerham FST,
+# match coordinates, and use the embedded R chunk to summarize and visualize estimator concordance.
+# Load the software modules required by this chunk.
+import math, re, shutil, subprocess
+# Load the software modules required by this chunk.
+import pandas as pd
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"  # Fixed filtered 80-accession input.
+# Set popmap_source from the stated inputs and parameters.
+popmap_source = DATA / "population_vcf/pop1.txt"  # VCF-specific two-population key; do not use the 76-row Day 1 file.
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(popmap_source, sep="\t", dtype=str)  # Read sample IDs and ESP/SWE assignments as strings.
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP": 40, "SWE": 40}  # Require 40 unique samples per population.
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()  # Read sample names from the exact VCF header.
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"]) and len(vcf_samples) == 80  # Confirm a one-to-one VCF/population-key match.
+# Set map_no_header from the stated inputs and parameters.
+map_no_header = OUT / "week11_stacks_popmap.tsv"  # Stacks population maps have no header row.
+# Call `meta[['sample', 'pop']].to_csv` with the arguments shown to complete this analysis step.
+meta[["sample", "pop"]].to_csv(map_no_header, sep="\t", index=False, header=False)  # Write the required two-column Stacks format.
+# Set populations from the stated inputs and parameters.
+populations = shutil.which("populations")  # Find the Stacks populations executable on PATH.
+# Set vcftools from the stated inputs and parameters.
+vcftools = shutil.which("vcftools")  # Find the VCFtools executable on PATH.
+# Choose the appropriate branch using the stated condition.
+if not populations or not vcftools: raise FileNotFoundError("Both Stacks populations and VCFtools are required; skipped software is not a successful analysis.")  # Fail explicitly instead of treating a skipped tool as a result.
+# Set version_run from the stated inputs and parameters.
+version_run = subprocess.run([populations, "--version"], capture_output=True, text=True, check=False)  # Stacks prints its version but returns a nonzero status for this informational option.
+# Set stacks_version from the stated inputs and parameters.
+stacks_version = (version_run.stdout + version_run.stderr).strip()  # Combine both streams to preserve the version text.
+# Validate this input or result condition before proceeding.
+assert "2.67" in stacks_version, f"This tested cell expects Stacks 2.67, found {stacks_version}"  # Match the locally tested version.
+# Set stacks_dir from the stated inputs and parameters.
+stacks_dir = OUT / "week11_stacks"  # Keep generated Stacks files in the notebook output folder.
+# Call `stacks_dir.mkdir` with the arguments shown to complete this analysis step.
+stacks_dir.mkdir(parents=True, exist_ok=True)  # Create the output folder if absent.
+# Set command from the stated inputs and parameters.
+command = [populations, "-V", str(source_vcf), "-M", str(map_no_header), "-O", str(stacks_dir), "--fstats", "-p", "2", "-t", "8"]  # Request SNP/haplotype F statistics and both populations; leave optional correction/smoothing off.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(command, check=True)  # Execute Stacks and stop the notebook if the analysis fails.
+# Set stacks_file from the stated inputs and parameters.
+stacks_file = next(stacks_dir.glob("*.fst_SWE-ESP.tsv"))  # Locate the pairwise F-statistics table written for SWE and ESP.
+# Use the displayed resource/context for the following operations.
+with stacks_file.open() as handle: stacks_header = handle.readline().lstrip("# ").rstrip().split("\t")  # Parse Stacks' comment-prefixed header.
+# Set stacks from the stated inputs and parameters.
+stacks = pd.read_csv(stacks_file, sep="\t", comment="#", names=stacks_header)  # Load SNP-wise Stacks estimates.
+# Set stacks from the stated inputs and parameters.
+stacks = stacks.rename(columns={"Chr":"CHROM", "BP":"POS", "AMOVA Fst":"STACKS_AMOVA_FST"})[["CHROM", "POS", "STACKS_AMOVA_FST"]]  # Retain site keys and unsmoothed AMOVA FST.
+# Set keep_files from the stated inputs and parameters.
+keep_files = {}  # Store the two sample-list paths for the VCFtools calls.
+# Process each `population` from the displayed collection.
+for population in ("ESP", "SWE"):  # Make one sample list for each comparison group.
+    # Set the requested value from the stated inputs and parameters.
+    keep_files[population] = OUT / f"week11_{population}.samples"  # Name each population file clearly.
+    # Call `keep_files[population].write_text` with the arguments shown to complete this analysis step.
+    keep_files[population].write_text("\n".join(meta.loc[meta["pop"] == population, "sample"]) + "\n")  # Write the 40 validated sample IDs.
+# Set vcf_prefix from the stated inputs and parameters.
+vcf_prefix = OUT / "week11_vcftools_per_site"  # Prefix for VCFtools' per-site Weir-Cockerham estimates.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run([vcftools, "--gzvcf", str(source_vcf), "--weir-fst-pop", str(keep_files["ESP"]), "--weir-fst-pop", str(keep_files["SWE"]), "--out", str(vcf_prefix)], check=True)  # Calculate per-site WC FST with the same samples and VCF.
+# Set vcf from the stated inputs and parameters.
+vcf = pd.read_csv(str(vcf_prefix) + ".weir.fst", sep="\t")  # Read VCFtools site estimates; non-estimable values remain non-finite.
+# Set vcf from the stated inputs and parameters.
+vcf = vcf.rename(columns={"WEIR_AND_COCKERHAM_FST":"VCFTOOLS_WC_FST"})[["CHROM", "POS", "VCFTOOLS_WC_FST"]]  # Keep the matching keys and estimator.
+# Process each `table` from the displayed collection.
+for table in (stacks, vcf):  # Normalize both genomic keys before joining.
+    # Set the requested value from the stated inputs and parameters.
+    table["CHROM"] = table["CHROM"].astype(str)  # Treat chromosome identifiers consistently as text.
+    # Set the requested value from the stated inputs and parameters.
+    table["POS"] = table["POS"].astype(int)  # Match the VCF's 1-based position as integer.
+# Set matched from the stated inputs and parameters.
+matched = stacks.merge(vcf, on=["CHROM", "POS"], how="inner", validate="one_to_one")  # Restrict comparison to identical chromosome/position SNPs.
+# Set matched from the stated inputs and parameters.
+matched = matched[matched["STACKS_AMOVA_FST"].map(math.isfinite) & matched["VCFTOOLS_WC_FST"].map(math.isfinite)]  # Keep rows where both methods returned finite values.
+# Validate this input or result condition before proceeding.
+assert len(matched) > 100_000, f"Unexpectedly few matched estimable SNPs: {len(matched)}"  # Check that the comparison is large enough for a genome-wide summary.
+# Set matched_path from the stated inputs and parameters.
+matched_path = OUT / "week11_stacks_vcftools_matched_sites.tsv"  # Name the matched-site table used by R and students.
+# Call `matched.to_csv` with the arguments shown to complete this analysis step.
+matched.to_csv(matched_path, sep="\t", index=False)  # Save exact SNP-level pairs for inspection and reuse.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""# Question: at the exact same SNP coordinates, how do STACKS AMOVA FST and VCFtools Weir-Cockerham FST compare?
+# Input: a tab-separated table with CHROM, POS, STACKS_AMOVA_FST, and VCFTOOLS_WC_FST columns.
+# Output: a summary TSV and a scatterplot PNG; correlations describe concordance, not estimator equivalence.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible estimator-comparison figure.
+args <- commandArgs(trailingOnly = TRUE) # Read command-line input and output paths supplied by the notebook.
+stopifnot(length(args) == 3L) # Require exactly the matched-site table, summary path, and PNG path.
+x <- read.delim(args[[1L]], check.names = FALSE) # Read only SNPs matched by chromosome and 1-based position.
+required <- c("CHROM", "POS", "STACKS_AMOVA_FST", "VCFTOOLS_WC_FST") # Define required fields and their meanings.
+stopifnot(all(required %in% names(x))) # Stop if the input does not contain both estimators and genomic keys.
+x <- x[is.finite(x$STACKS_AMOVA_FST) & is.finite(x$VCFTOOLS_WC_FST), ] # Keep only sites where both estimators are finite.
+stopifnot(nrow(x) > 100L) # Require enough matched SNPs for a useful descriptive comparison.
+summary <- data.frame( # Build a compact output table with the matched-site denominator and descriptive statistics.
+  metric = c("matched_finite_SNPs", "STACKS_AMOVA_mean", "VCFtools_WC_mean", "mean_STACKS_minus_VCFtools", "Pearson_r", "Spearman_rho"), # Name each reported metric.
+  value = c(nrow(x), mean(x$STACKS_AMOVA_FST), mean(x$VCFTOOLS_WC_FST), mean(x$STACKS_AMOVA_FST - x$VCFTOOLS_WC_FST), cor(x$STACKS_AMOVA_FST, x$VCFTOOLS_WC_FST, method = "pearson"), cor(x$STACKS_AMOVA_FST, x$VCFTOOLS_WC_FST, method = "spearman")) # Calculate values over the same finite SNP set.
+) # Finish the summary table.
+write.table(summary, args[[2L]], sep = "\t", row.names = FALSE, quote = FALSE) # Save denominator and estimator-comparison metrics as TSV.
+subtitle <- sprintf("%s matched SNPs | Pearson r = %.4f | Spearman ρ = %.4f", format(nrow(x), big.mark = ","), summary$value[5], summary$value[6]) # Label the plot with sample count and concordance.
+p <- ggplot(x, aes(x = VCFTOOLS_WC_FST, y = STACKS_AMOVA_FST)) + # Map VCFtools estimates to x and STACKS estimates to y.
+  geom_point(alpha = 0.12, size = 0.35, colour = "#2676B8") + # Show dense SNP-level estimates with transparency.
+  geom_abline(intercept = 0, slope = 1, linetype = 2, colour = "#B23A48") + # Add y=x as a visual agreement reference, not a fitted model.
+  coord_cartesian(xlim = c(-0.1, 1), ylim = c(-0.1, 1)) + # Display comparable ranges while retaining negative VCFtools estimates.
+  labs(title = "SNP-wise FST estimators on matched Arabidopsis sites", subtitle = subtitle, x = "VCFtools 0.1.17 Weir-Cockerham FST", y = "STACKS 2.67 AMOVA FST", caption = "Different estimators: correlation is not identity.") + # Explain axes, versions, denominator, and interpretation boundary.
+  theme_minimal(base_size = 11) + # Use a readable, consistent plotting theme.
+  theme(plot.background = element_rect(fill = "white", colour = NA), panel.background = element_rect(fill = "white", colour = NA)) # Force an opaque white background for browser and Quarto display.
+ggsave(args[[3L]], p, width = 7.2, height = 5.2, dpi = 180, bg = "white") # Save the figure at 180 dpi to the requested PNG path.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the same summary for the notebook execution log."""  # Embed all R source directly in the notebook so students can inspect every line.
+# Set r_script_path from the stated inputs and parameters.
+r_script_path = OUT / "week11_compare_stacks_vcftools.R"  # Save the visible embedded R text into the output directory.
+# Call `r_script_path.write_text` with the arguments shown to complete this analysis step.
+r_script_path.write_text(R_SCRIPT)  # Materialize the embedded R code for command-line execution.
+# Set summary_path from the stated inputs and parameters.
+summary_path = OUT / "week11_stacks_vcftools_comparison.tsv"  # Set the R summary output path.
+# Set figure_path from the stated inputs and parameters.
+figure_path = OUT / "week11_stacks_vs_vcftools.png"  # Set the R figure output path.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_script_path), str(matched_path), str(summary_path), str(figure_path)], check=True)  # Execute the annotated R analysis.
+# Report the validated value or result for the learner to inspect.
+print("Stacks version:", stacks_version)  # Report the tested executable version.
+# Report the validated value or result for the learner to inspect.
+print("Population assignments: ESP=40, SWE=40; VCF and map sample names match exactly.")  # Report the verified comparison design.
+# Report the validated value or result for the learner to inspect.
+print("Matched finite SNPs:", len(matched), "of", len(stacks), "STACKS FST rows; VCFtools emitted", len(vcf), "site rows.")  # Explain the denominator and unequal output row counts.
+# Report the validated value or result for the learner to inspect.
+print(pd.read_csv(summary_path, sep="\t").to_string(index=False))  # Display the R-generated estimator comparison.
+# Report the validated value or result for the learner to inspect.
+print("STACKS AMOVA FST and VCFtools Weir-Cockerham FST are different estimators; do not substitute one for the other.")  # State the biological/statistical interpretation boundary.
+```
+
+
+**What the code and output support:** This code creates matched SNP pairs and compares STACKS AMOVA with VCFtools Weir–Cockerham FST. Concordance is descriptive and is not estimator identity or the primary candidate/background test.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-11.png" alt="Distribution of mean Weir–Cockerham FST across 10,979 informative 10-kb windows between the Spanish and Swedish populations.">
+<figcaption><strong>Figure 1.</strong> Distribution of mean Weir–Cockerham FST across 10,979 informative 10-kb windows between the Spanish and Swedish populations.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+
+
+The notebook writes <code>week11_10kb.windowed.weir.fst</code> and <code>week11_stacks_vcftools_matched_sites.tsv</code>. Download both from the notebook, then run <code>Rscript r/plot_week_11.R outputs/week11_10kb.windowed.weir.fst outputs/week11_stacks_vcftools_matched_sites.tsv week11_window_fst.png week11_estimators.png</code>. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_11.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_11.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the window-histogram bin count and the matched-site point transparency. State whether the estimator relationship or only the figure’s density changes.
+
+```r
+# Replot genome-wide windowed FST and the matched-site estimator comparison.
+# Usage: Rscript plot_week_11.R week11_10kb.windowed.weir.fst week11_stacks_vcftools_matched_sites.tsv week11_window_fst.png week11_estimators.png
+args <- commandArgs(trailingOnly = TRUE) # Read window table, matched SNP table, and two output image paths.
+if (length(args) != 4) stop("Supply windowed-FST TSV, matched-site TSV, and two output PNG paths.") # Require both exact result tables.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+w <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import 10-kb VCFtools Weir-Cockerham FST values.
+d <- read.delim(args[[2]], stringsAsFactors = FALSE) # Import the exact chromosome-position matches with finite values from both tools.
+stopifnot("MEAN_FST" %in% names(w), all(c("STACKS_AMOVA_FST", "VCFTOOLS_WC_FST") %in% names(d))) # Verify the window and site estimator fields.
+p1 <- ggplot2::ggplot(w, ggplot2::aes(MEAN_FST)) + ggplot2::geom_histogram(bins=40, fill="#537f9e", colour="white") + ggplot2::labs(x="Mean Weir–Cockerham FST per 10-kb window (unitless)", y="Windows (count)", title="Genome-wide windowed differentiation") + ggplot2::theme_classic() # Summarize the observed window distribution.
+ggplot2::ggsave(args[[3]], p1, width=7, height=5, dpi=180) # Save the supporting genome-wide FST context.
+p2 <- ggplot2::ggplot(d, ggplot2::aes(VCFTOOLS_WC_FST, STACKS_AMOVA_FST)) + ggplot2::geom_point(alpha=.15, size=.5) + ggplot2::geom_abline(slope=1, intercept=0, linetype="dashed") + ggplot2::labs(x="VCFtools Weir–Cockerham FST", y="STACKS AMOVA FST", title="Different estimators at matched SNPs") + ggplot2::theme_classic() # Compare estimates without treating distinct estimators as interchangeable.
+ggplot2::ggsave(args[[4]], p2, width=7, height=5, dpi=180) # Save the estimator concordance plot.
+```
+
+</details>
+
+<figure class="week-result">
+<img src="figures/week-11-stacks-vs-vcftools.png" alt="Comparison of VCFtools and STACKS SNP-wise FST at 648,916 shared SNPs. Estimates are closely correlated (Pearson r = 0.993), although the estimators differ.">
+<figcaption><strong>Figure 2.</strong> Comparison of VCFtools and STACKS SNP-wise FST at 648,916 shared SNPs. Estimates are closely correlated (Pearson r = 0.993), although the estimators differ.</figcaption>
+</figure>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** Window values vary: the median mean FST is 0.0382 and the maximum is 0.4238. This describes differentiation across the supplied variant panel, not evidence that a specific window is under selection.
+
+**Alternative explanation or limitation:** The supplied SNP-only VCF and unknown callability/upstream ascertainment can bias window comparisons; windows are linked and not independent.
+
+The histogram and comparison scatterplot use saved local command outputs; the denominator and estimators are stated in each caption. Stacks and VCFtools differ in estimator and emitted-site eligibility, so the high correlation is descriptive, not an identity check.
+</details>
+
+
+
+
+
+
+::: {.callout-note collapse="true" title="Supplementary QBIO305 figures and original code"}
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+The worked chromosome scan and gene overlap example is available in [Week 14’s candidate-region lesson](week-14.html).
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Candidate and background FST distributions
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/07_FST_density.png" alt="Worked example: PopGenome window-level FST distributions for candidate and background regions.">
+<figcaption><strong>Figure 4.</strong> Worked example: PopGenome window-level FST distributions for candidate and background regions.</figcaption>
+</figure>
+
+**Observed pattern and inference:** This is a descriptive distribution. FST is between-population differentiation and cannot establish adaptation; spatial dependence means ordinary independent-window tests may be invalid.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part1.qmd` produces the earlier-practical figure or statistic family for Candidate and background FST distributions. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| fig-width: 15
+#| fig-height: 7
+long <- w |>
+  pivot_longer(all_of(metrics), names_to = "metric", values_to = "Value") |>
+  filter(is.finite(Value)) |>
+  left_join(results, by = "metric") |>
+  mutate(panel = paste0(Population, " (Candidate n=", n_candidate, "; Background n=", n_background,
+    ")\nKS P = ", signif(KS_permutation_p, 3)))
+
+for (stat in c("pi", "D", "FST")) {
+  z <- filter(long, Statistic == stat)
+  if (!nrow(z)) next
+  metric_label <- switch(stat, pi = "Nucleotide diversity (pi)", D = "Tajima's D", FST = "FST")
+  plot_title <- paste(metric_label, "– Candidate vs Background")
+  b <- ggplot(z, aes(class, Value, fill = class)) +
+    facet_wrap(~panel, nrow = 1) + scale_fill_manual(values = region_colours) +
+    labs(title = plot_title, subtitle = candidate_description, x = "Region", y = metric_label, fill = "Region") + course_theme
+  save_plot(b + geom_boxplot(width = 0.55, outlier.alpha = 0.15) +
+    stat_summary(fun = mean, geom = "point", shape = 23, fill = "white", size = 2.5),
+    paste0("08_", stat, "_box"), width = 15, height = 7)
+
+  # Density requires at least two finite observations per curve and positive bandwidth.
+  bw <- if (nrow(z) >= 2) stats::bw.nrd0(z$Value) else NA_real_
+  if (is.finite(bw) && bw > 0 && (stat != "pi" || all(z$Value >= 0))) {
+    lower <- if (stat == "pi") 0 else min(z$Value) - 4*bw
+    upper <- max(z$Value) + 4*bw
+    dz <- z |> group_by(panel, class) |> filter(n() >= 2) |> ungroup()
+    if (nrow(dz)) {
+      curves <- dz |> group_by(panel, class) |> group_modify(function(data, key) {
+        x <- data$Value
+        d <- density(if (stat == "pi") c(x, -x) else x, bw = bw, from = lower, to = upper, n = 2048)
+        data.frame(Value = d$x, Density = d$y * if (stat == "pi") 2 else 1)
+      }) |> ungroup()
+      means <- dz |> group_by(panel, class) |> summarise(Mean = mean(Value), .groups = "drop")
+      p <- ggplot(curves, aes(Value, Density, colour = class, fill = class)) +
+        geom_area(alpha = 0.15, position = "identity", colour = NA) + geom_line(linewidth = 0.9) +
+        geom_vline(data = means, aes(xintercept = Mean, colour = class), linetype = "dashed", show.legend = FALSE) +
+        facet_wrap(~panel, nrow = 1) + scale_colour_manual(values = region_colours) + scale_fill_manual(values = region_colours) +
+        scale_x_continuous(n.breaks = 4, labels = if (stat == "pi") scales::label_scientific(digits = 2) else scales::label_number()) +
+        labs(title = plot_title, subtitle = candidate_description, x = metric_label, y = "Density", colour = "Region", fill = "Region") + course_theme
+      save_plot(p, paste0("07_", stat, "_density"), width = 15, height = 7)
+    }
+  } else message("Density skipped for ", stat, ": insufficient variation or invalid values.")
+
+  if (extra_figures) {
+    ec <- ggplot(z, aes(Value, colour = class)) + stat_ecdf(geom = "step", linewidth = 0.9) +
+      facet_wrap(~panel, nrow = 1) + scale_colour_manual(values = region_colours) +
+      labs(title = paste(metric_label, "– cumulative distributions"), x = metric_label,
+           y = "Cumulative fraction of windows", colour = "Region") + course_theme
+    save_plot(ec, paste0("07_", stat, "_ECDF"), width = 15, height = 7)
+    save_plot(b + geom_violin(trim = TRUE, scale = "width", alpha = 0.65) +
+      geom_boxplot(width = 0.12, outlier.shape = NA, fill = "white"),
+      paste0("09_", stat, "_violin"), width = 15, height = 7)
+  }
+}
+save_table(long, "10_plot_data")
+writeLines(capture.output(sessionInfo()), file.path(OUT, "sessionInfo.txt"))
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Boxplots of candidate and background FST
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/08_FST_box.png" alt="Worked example: boxplots compare the mean, median and spread of candidate and background FST.">
+<figcaption><strong>Figure 5.</strong> Worked example: boxplots compare the mean, median and spread of candidate and background FST.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Use this as a descriptive contrast. It does not replace the programme’s prespecified primary test or support adaptation claims without a valid null.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Matched-SNP candidate-only versus genome-wide FST validation
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/01_optional_focused_fst_agreement.png" alt="Worked example: candidate-only and genome-wide SNP-wise FST estimates at shared positions. The diagonal marks equal estimates.">
+<figcaption><strong>Figure 6.</strong> Worked example: candidate-only and genome-wide SNP-wise FST estimates at shared positions. The diagonal marks equal estimates.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Agreement checks whether two data subsets return similar estimates; mismatches can reflect filtering or sample/estimator differences. This optional reference analysis is not the primary window test.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Matched-SNP candidate-only versus genome-wide FST validation. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: optional-focused-stacks
+#| eval: false
+
+# ============================================================
+# QBio305 — Population Genetics Project Part 2
+#
+# OPTIONAL: Independent candidate-region STACKS analysis
+#
+# Objectives:
+#   1. Validate the candidate-only VCF.
+#   2. Run STACKS through Slurm or reuse existing results.
+#   3. Validate SNP coordinates.
+#   4. Compare independent and genome-wide FST estimates.
+#   5. Investigate differences in SNP representation.
+#
+# The primary genome-wide fst_data object is not modified.
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Configure the optional analysis
+# ------------------------------------------------------------
+
+# TRUE  : submit a new candidate-only STACKS job.
+# FALSE : reuse an existing candidate-only FST file.
+#
+# For the current reference dataset, STACKS has already
+# completed successfully. Therefore, use FALSE.
+
+run_focused_stacks <- TRUE
+
+# Leave empty to automatically recover the previously
+# recorded candidate-only FST file.
+
+focused_precomputed_fst <- ""
+
+# Numerical tolerance for comparing reported FST estimates.
+
+fst_tolerance <- 1e-8
+
+
+# ------------------------------------------------------------
+# 2. Verify required objects and functions
+# ------------------------------------------------------------
+
+stopifnot(
+  exists("fst_data"),
+  exists("selected"),
+  exists("vcf_selected"),
+  exists("vcf_positions"),
+  exists("run_populations"),
+  exists("read_stacks_fst"),
+  exists("read_positions"),
+  exists("make_coordinate_key"),
+  exists("save_table"),
+  exists("save_plot"),
+  all(c("Chr", "BP", "FST", "Candidate") %in% names(fst_data)),
+  nrow(fst_data) > 0,
+  !anyNA(fst_data$Candidate)
+)
+
+if (!file.exists(vcf_selected)) {
+
+  stop(
+    "Candidate-only VCF was not found:\n",
+    vcf_selected,
+    "\nThis section is optional and may be skipped."
+  )
+}
+
+cat("\n===== CANDIDATE-ONLY STACKS ANALYSIS =====\n")
+
+cat("Candidate VCF:", vcf_selected, "\n")
+
+
+# ------------------------------------------------------------
+# 3. Verify sample identities
+# ------------------------------------------------------------
+
+# Both VCF files must contain the same accessions.
+#
+# Different sample composition can affect allele frequencies
+# and consequently FST estimates.
+
+focused_samples <- VariantAnnotation::samples(
+  VariantAnnotation::scanVcfHeader(vcf_selected)
+)
+
+genome_samples <- VariantAnnotation::samples(
+  VariantAnnotation::scanVcfHeader(vcf_full)
+)
+
+stopifnot(
+  !anyDuplicated(focused_samples),
+  !anyDuplicated(genome_samples),
+  setequal(focused_samples, genome_samples),
+  setequal(focused_samples, meta$sample)
+)
+
+cat("\n===== SAMPLE VALIDATION =====\n")
+
+cat("Genome-wide VCF samples:", length(genome_samples), "\n")
+cat("Candidate VCF samples:", length(focused_samples), "\n")
+
+cat("Sample identities match: TRUE\n")
+
+cat("\nPopulation sample sizes:\n")
+
+print(table(meta$pop))
+
+
+# ------------------------------------------------------------
+# 4. Validate candidate VCF coordinates
+# ------------------------------------------------------------
+
+# Extract chromosome and position information from the
+# candidate-only VCF using BCFtools.
+#
+# Every candidate VCF position should also occur in the
+# genome-wide VCF.
+
+focused_positions <- read_positions(
+  vcf_selected,
+  "candidate"
+)
+
+genome_vcf_keys <- make_coordinate_key(
+  vcf_positions$Chr,
+  vcf_positions$BP
+)
+
+focused_vcf_keys <- make_coordinate_key(
+  focused_positions$Chr,
+  focused_positions$BP
+)
+
+vcf_position_matches <- focused_vcf_keys %in% genome_vcf_keys
+
+cat("\n===== FOCUSED VCF COORDINATE VALIDATION =====\n")
+
+cat("Candidate VCF records:", nrow(focused_positions), "\n")
+
+cat(
+  "Positions matching genome-wide VCF:",
+  sum(vcf_position_matches),
+  "\n"
+)
+
+cat(
+  "Unmatched positions:",
+  sum(!vcf_position_matches),
+  "\n"
+)
+
+if (!all(vcf_position_matches)) {
+
+  save_table(
+    focused_positions[!vcf_position_matches, , drop = FALSE],
+    "01_optional_unmatched_vcf_positions"
+  )
+
+  stop(
+    "Some candidate VCF positions are absent from ",
+    "the genome-wide VCF. Verify the input datasets."
+  )
+}
+
+
+# ------------------------------------------------------------
+# 5. Run STACKS or reuse an existing candidate analysis
+# ------------------------------------------------------------
+
+# The run_populations() function from Section 3.1 submits
+# STACKS as a separate Slurm batch job.
+#
+# IMPORTANT:
+# The corrected version of run_populations() must exclude
+# the population-level *.fst_summary.tsv file.
+#
+# For an already completed analysis, no Slurm job is needed.
+
+focused_source <- file.path(
+  OUT,
+  "00_candidate_fst_source.txt"
+)
+
+if (run_focused_stacks) {
+
+  cat(
+    "\nSubmitting candidate-only STACKS analysis",
+    "through Slurm...\n"
+  )
+
+  focus_file <- run_populations(
+    vcf_selected,
+    "candidate"
+  )
+
+} else {
+
+  # Recover the previously recorded FST file.
+
+  if (!nzchar(focused_precomputed_fst)) {
+
+    if (!file.exists(focused_source)) {
+
+      stop(
+        "No previous candidate FST source was found.\n",
+        "Provide focused_precomputed_fst or set ",
+        "run_focused_stacks = TRUE."
+      )
+    }
+
+    focused_precomputed_fst <- readLines(
+      focused_source,
+      n = 1,
+      warn = FALSE
+    )
+  }
+
+  stopifnot(
+    length(focused_precomputed_fst) == 1L,
+    nzchar(focused_precomputed_fst),
+    file.exists(path.expand(focused_precomputed_fst))
+  )
+
+  focus_file <- normalizePath(
+    path.expand(focused_precomputed_fst),
+    mustWork = TRUE
+  )
+
+  message(
+    "Reusing previously completed candidate-only ",
+    "STACKS analysis. No new Slurm job submitted."
+  )
+}
+
+
+# ------------------------------------------------------------
+# 6. Validate the candidate-only FST output file
+# ------------------------------------------------------------
+
+# STACKS produces two different FST files:
+#
+# *.fst_POP1-POP2.tsv : SNP-level pairwise FST
+# *.fst_summary.tsv  : population-level summary
+#
+# Only the SNP-level file is required here.
+
+stopifnot(
+  length(focus_file) == 1L,
+  file.exists(focus_file),
+  file.info(focus_file)$size > 0,
+  file.access(focus_file, 4) == 0,
+  !grepl("\\.fst_summary\\.tsv$", basename(focus_file))
+)
+
+focused_header <- strsplit(
+  readLines(focus_file, n = 1, warn = FALSE),
+  "\t",
+  fixed = TRUE
+)[[1]]
+
+stopifnot(
+  all(c("Chr", "BP", "AMOVA Fst") %in% focused_header)
+)
+
+cat("\n===== CANDIDATE FST FILE =====\n")
+
+cat("FST file:", focus_file, "\n")
+
+cat(
+  "File size:",
+  round(file.info(focus_file)$size / 1024^2, 2),
+  "MiB\n"
+)
+
+
+# ------------------------------------------------------------
+# 7. Import and validate candidate-only FST estimates
+# ------------------------------------------------------------
+
+# Keep candidate-specific coordinate QC files separate from
+# the genome-wide coordinate validation results.
+
+focused_qc_dir <- file.path(
+  OUT,
+  "candidate_only_QC"
+)
+
+dir.create(
+  focused_qc_dir,
+  showWarnings = FALSE,
+  recursive = TRUE
+)
+
+stopifnot(
+  dir.exists(focused_qc_dir),
+  file.access(focused_qc_dir, 2) == 0
+)
+
+# Support both versions of the corrected Section 3.2 reader:
+#
+# New version: accepts a separate qc_dir argument.
+# Earlier version: writes coordinate QC files to OUT.
+#
+# For the earlier version, create a local copy of the
+# function with a separate output directory. This prevents
+# overwriting the genome-wide QC files.
+
+if ("qc_dir" %in% names(formals(read_stacks_fst))) {
+
+  focus <- read_stacks_fst(
+    path = focus_file,
+    positions = focused_positions,
+    qc_dir = focused_qc_dir
+  )
+
+} else {
+
+  focused_reader <- read_stacks_fst
+
+  focused_reader_env <- new.env(
+    parent = environment(read_stacks_fst)
+  )
+
+  focused_reader_env$OUT <- focused_qc_dir
+
+  environment(focused_reader) <- focused_reader_env
+
+  focus <- focused_reader(
+    path = focus_file,
+    positions = focused_positions
+  )
+}
+
+stopifnot(
+  nrow(focus) > 0,
+  all(is.finite(focus$FST)),
+  attr(focus, "coordinate_shift") == 0L
+)
+
+# Record the validated FST file for subsequent reuse.
+
+writeLines(
+  focus_file,
+  focused_source
+)
+
+cat("\n===== VALIDATED CANDIDATE FST =====\n")
+
+cat("Valid SNP FST estimates:", nrow(focus), "\n")
+
+cat(
+  "Mean candidate-only FST:",
+  mean(focus$FST),
+  "\n"
+)
+
+cat(
+  "Median candidate-only FST:",
+  median(focus$FST),
+  "\n"
+)
+
+print(summary(focus$FST))
+
+
+# ------------------------------------------------------------
+# 8. Verify candidate gene interval membership
+# ------------------------------------------------------------
+
+# The candidate-only VCF may not contain exactly the same
+# genomic intervals as the current candidate annotation.
+#
+# Independently verify whether each SNP falls inside or
+# outside the selected candidate intervals.
+#
+# IRanges::overlapsAny() is used because this namespace
+# has been successfully tested in the RAMSES environment.
+
+focus_gr <- GenomicRanges::GRanges(
+  seqnames = focus$Chr,
+  ranges = IRanges::IRanges(
+    start = focus$BP,
+    end = focus$BP
+  )
+)
+
+focus$Candidate <- IRanges::overlapsAny(
+  focus_gr,
+  selected,
+  ignore.strand = TRUE
+)
+
+stopifnot(
+  length(focus$Candidate) == nrow(focus),
+  !anyNA(focus$Candidate)
+)
+
+cat("\n===== FOCUSED SNP CLASSIFICATION =====\n")
+
+cat(
+  "SNPs inside candidate intervals:",
+  sum(focus$Candidate),
+  "\n"
+)
+
+cat(
+  "SNPs outside candidate intervals:",
+  sum(!focus$Candidate),
+  "\n"
+)
+
+
+# ------------------------------------------------------------
+# 9. Match SNPs between the two STACKS analyses
+# ------------------------------------------------------------
+
+# A SNP is identified by its chromosome and genomic position.
+#
+# Locus IDs are not used because STACKS can assign different
+# locus IDs when processing a reduced VCF.
+#
+# Explicitly rename the FST columns before joining.
+
+matched <- dplyr::inner_join(
+
+  focus %>%
+    dplyr::select(
+      Chr,
+      BP,
+      FST_focused = FST,
+      Candidate_focused = Candidate
+    ),
+
+  fst_data %>%
+    dplyr::select(
+      Chr,
+      BP,
+      FST_genome = FST,
+      Candidate
+    ),
+
+  by = c("Chr", "BP")
+)
+
+stopifnot(
+  nrow(matched) > 0,
+  !anyDuplicated(
+    make_coordinate_key(matched$Chr, matched$BP)
+  ),
+  all(matched$Candidate_focused == matched$Candidate)
+)
+
+cat("\n===== MATCHED SNPs =====\n")
+
+cat("Total matched SNPs:", nrow(matched), "\n")
+
+cat(
+  "Matched SNPs inside candidate intervals:",
+  sum(matched$Candidate),
+  "\n"
+)
+
+cat(
+  "Matched SNPs outside candidate intervals:",
+  sum(!matched$Candidate),
+  "\n"
+)
+
+
+# ------------------------------------------------------------
+# 10. Compare FST estimates at matching SNP positions
+# ------------------------------------------------------------
+
+# Delta FST = focused FST - genome-wide FST
+#
+# Positive delta : higher FST in the focused analysis.
+# Negative delta : lower FST in the focused analysis.
+# Zero delta     : identical reported FST estimates.
+
+matched$delta <- matched$FST_focused -
+  matched$FST_genome
+
+matched$absolute_delta <- abs(matched$delta)
+
+matched$Different_FST <- matched$absolute_delta >
+  fst_tolerance
+
+# Extract SNPs with different reported FST values.
+
+different_fst <- matched %>%
+  dplyr::filter(Different_FST) %>%
+  dplyr::arrange(dplyr::desc(absolute_delta))
+
+cat("\n===== FST AGREEMENT =====\n")
+
+cat(
+  "Identical FST estimates:",
+  sum(!matched$Different_FST),
+  "\n"
+)
+
+cat(
+  "Different FST estimates:",
+  sum(matched$Different_FST),
+  "\n"
+)
+
+cat(
+  "Maximum absolute FST difference:",
+  max(matched$absolute_delta),
+  "\n"
+)
+
+
+# ------------------------------------------------------------
+# 11. Identify SNPs missing from either analysis
+# ------------------------------------------------------------
+
+# These comparisons investigate differences in SNP
+# representation between the two independent analyses.
+#
+# They are particularly relevant to the reference dataset:
+#
+# Genome-wide candidate SNPs : 8423
+# Candidate-only STACKS sites: 8391
+#
+# The net difference is 32 SNPs, but this does not
+# necessarily mean that exactly 32 SNPs were lost.
+
+
+# A. SNPs present in focused FST but absent from genome FST.
+
+focused_only <- dplyr::anti_join(
+  focus,
+  fst_data,
+  by = c("Chr", "BP")
+)
+
+
+# B. Genome-wide candidate SNPs absent from focused FST.
+
+genome_candidate_only <- dplyr::anti_join(
+
+  fst_data %>%
+    dplyr::filter(Candidate),
+
+  focus,
+
+  by = c("Chr", "BP")
+)
+
+
+# C. Determine whether missing candidate SNPs were present
+#    in the candidate-only input VCF.
+#
+# FALSE: SNP was absent before STACKS was executed.
+# TRUE : SNP was present in the input but has no valid
+#        focused FST estimate.
+
+genome_candidate_only$Present_in_focused_VCF <-
+  make_coordinate_key(
+    genome_candidate_only$Chr,
+    genome_candidate_only$BP
+  ) %in% focused_vcf_keys
+
+genome_candidate_only$Reason <- ifelse(
+
+  genome_candidate_only$Present_in_focused_VCF,
+
+  "Present in focused VCF; no valid focused FST",
+
+  "Absent from focused input VCF"
+)
+
+
+# D. Investigate focused SNPs outside candidate intervals.
+
+focused_outside_intervals <- focus %>%
+  dplyr::filter(!Candidate)
+
+cat("\n===== SNP REPRESENTATION DIAGNOSTIC =====\n")
+
+cat(
+  "Focused SNPs absent from genome-wide FST:",
+  nrow(focused_only),
+  "\n"
+)
+
+cat(
+  "Genome candidate SNPs absent from focused FST:",
+  nrow(genome_candidate_only),
+  "\n"
+)
+
+cat(
+  "Of these, absent from the focused input VCF:",
+  sum(!genome_candidate_only$Present_in_focused_VCF),
+  "\n"
+)
+
+cat(
+  "Of these, present in focused VCF but without FST:",
+  sum(genome_candidate_only$Present_in_focused_VCF),
+  "\n"
+)
+
+cat(
+  "Focused SNPs outside candidate intervals:",
+  nrow(focused_outside_intervals),
+  "\n"
+)
+
+if (nrow(genome_candidate_only) > 0) {
+
+  cat("\nReasons for missing candidate SNPs:\n")
+
+  print(table(genome_candidate_only$Reason))
+
+  cat("\nFirst missing candidate SNPs:\n")
+
+  print(head(genome_candidate_only, 10))
+}
+
+
+# ------------------------------------------------------------
+# 12. Summarize the comparison
+# ------------------------------------------------------------
+
+# Overall agreement describes all shared SNPs.
+#
+# Candidate-only agreement describes shared SNPs that
+# fall within the selected candidate intervals.
+
+matched_candidates <- matched %>%
+  dplyr::filter(Candidate)
+
+stopifnot(nrow(matched_candidates) > 0)
+
+focused_comparison_summary <- data.frame(
+
+  Focused_VCF_records =
+    nrow(focused_positions),
+
+  Genome_wide_FST_SNPs =
+    nrow(fst_data),
+
+  Genome_candidate_SNPs =
+    sum(fst_data$Candidate),
+
+  Focused_FST_SNPs =
+    nrow(focus),
+
+  Focused_SNPs_inside_intervals =
+    sum(focus$Candidate),
+
+  Focused_SNPs_outside_intervals =
+    sum(!focus$Candidate),
+
+  Matched_SNPs =
+    nrow(matched),
+
+  Matched_inside_intervals =
+    nrow(matched_candidates),
+
+  Matched_outside_intervals =
+    sum(!matched$Candidate),
+
+  Focused_SNPs_without_genome_FST =
+    nrow(focused_only),
+
+  Genome_candidate_SNPs_without_focused_FST =
+    nrow(genome_candidate_only),
+
+  Missing_from_focused_VCF =
+    sum(!genome_candidate_only$Present_in_focused_VCF),
+
+  Present_in_VCF_without_focused_FST =
+    sum(genome_candidate_only$Present_in_focused_VCF),
+
+  Identical_FST =
+    sum(!matched$Different_FST),
+
+  Different_FST =
+    sum(matched$Different_FST),
+
+  Agreement_percent =
+    100 * mean(!matched$Different_FST),
+
+  Candidate_agreement_percent =
+    100 * mean(!matched_candidates$Different_FST),
+
+  Candidate_recovery_percent =
+    100 * nrow(matched_candidates) /
+    sum(fst_data$Candidate),
+
+  Mean_abs_delta =
+    mean(matched$absolute_delta),
+
+  Max_abs_delta =
+    max(matched$absolute_delta),
+
+  Mean_FST_genome_candidate =
+    mean(fst_data$FST[fst_data$Candidate]),
+
+  Mean_FST_focused_all =
+    mean(focus$FST),
+
+  Mean_FST_matched_genome =
+    mean(matched_candidates$FST_genome),
+
+  Mean_FST_matched_focused =
+    mean(matched_candidates$FST_focused)
+)
+
+cat("\n===== COMPLETE FST COMPARISON SUMMARY =====\n")
+
+# Display statistics vertically for easier reading.
+
+comparison_display <- data.frame(
+  Statistic = names(focused_comparison_summary),
+  Value = as.numeric(
+    unlist(focused_comparison_summary)
+  )
+)
+
+print(
+  comparison_display,
+  row.names = FALSE
+)
+
+
+# ------------------------------------------------------------
+# 13. Visualize agreement between FST estimates
+# ------------------------------------------------------------
+
+# Each point represents a shared SNP within the selected
+# candidate intervals.
+#
+# Points on the red dashed diagonal have identical reported
+# FST estimates in both analyses.
+#
+# Orange points indicate differences between estimates.
+
+matched_candidates$Agreement <- ifelse(
+  matched_candidates$Different_FST,
+  "Different FST",
+  "Identical FST"
+)
+
+plot_limits <- range(
+  c(
+    0,
+    matched_candidates$FST_genome,
+    matched_candidates$FST_focused
+  ),
+  finite = TRUE
+)
+
+# Ensure a non-zero axis range.
+
+if (diff(plot_limits) == 0) {
+  plot_limits <- plot_limits + c(-0.01, 0.01)
+}
+
+p_focused_comparison <- ggplot(
+
+  matched_candidates,
+
+  aes(
+    x = FST_genome,
+    y = FST_focused,
+    colour = Agreement
+  )
+
+) +
+
+  geom_point(
+    alpha = 0.5,
+    size = 1.4
+  ) +
+
+  geom_abline(
+    intercept = 0,
+    slope = 1,
+    colour = "#D7191C",
+    linetype = "dashed",
+    linewidth = 0.8
+  ) +
+
+  scale_colour_manual(
+    values = c(
+      "Identical FST" = "#2676B8",
+      "Different FST" = "#E69F00"
+    )
+  ) +
+
+  coord_equal(
+    xlim = plot_limits,
+    ylim = plot_limits
+  ) +
+
+  labs(
+
+    title = "Independent validation of candidate-region FST",
+
+    subtitle = paste0(
+      format(
+        nrow(matched_candidates),
+        big.mark = ","
+      ),
+      " matched candidate SNPs | Agreement: ",
+      round(
+        100 * mean(!matched_candidates$Different_FST),
+        2
+      ),
+      "%"
+    ),
+
+    x = expression(
+      F[ST]~"(Genome-wide analysis)"
+    ),
+
+    y = expression(
+      F[ST]~"(Candidate-only analysis)"
+    ),
+
+    colour = NULL,
+
+    caption = paste(
+      "Each point represents a matched candidate SNP.",
+      "The red dashed line indicates identical estimates."
+    )
+  ) +
+
+  course_theme
+
+save_plot(
+  p_focused_comparison,
+  "01_optional_focused_fst_agreement",
+  width = 8,
+  height = 7
+)
+
+
+# ------------------------------------------------------------
+# 14. Compare candidate FST distributions
+# ------------------------------------------------------------
+
+# Compare the FST distribution of exactly the same SNPs.
+#
+# Using matched SNPs avoids differences caused solely by
+# variation in the number or identity of SNPs.
+
+matched_long <- rbind(
+
+  data.frame(
+    FST = matched_candidates$FST_genome,
+    Analysis = "Genome-wide analysis"
+  ),
+
+  data.frame(
+    FST = matched_candidates$FST_focused,
+    Analysis = "Candidate-only analysis"
+  )
+)
+
+p_focused_density <- ggplot(
+
+  matched_long,
+
+  aes(
+    x = FST,
+    colour = Analysis,
+    linetype = Analysis
+  )
+
+) +
+
+  geom_density(
+    linewidth = 1
+  ) +
+
+  scale_colour_manual(
+    values = c(
+      "Genome-wide analysis" = "#2676B8",
+      "Candidate-only analysis" = "#E69F00"
+    )
+  ) +
+
+  scale_linetype_manual(
+    values = c(
+      "Genome-wide analysis" = "solid",
+      "Candidate-only analysis" = "dashed"
+    )
+  ) +
+
+  labs(
+
+    title = "FST distributions for matched candidate SNPs",
+
+    subtitle = paste(
+      format(
+        nrow(matched_candidates),
+        big.mark = ","
+      ),
+      "identical genomic positions in each analysis"
+    ),
+
+    x = expression(F[ST]),
+    y = "Density",
+
+    colour = NULL,
+    linetype = NULL
+
+  ) +
+
+  course_theme
+
+# Density estimation requires sufficient variation.
+
+if (
+  nrow(matched_candidates) > 1L &&
+  length(unique(matched_candidates$FST_genome)) > 1L &&
+  length(unique(matched_candidates$FST_focused)) > 1L
+) {
+
+  save_plot(
+    p_focused_density,
+    "01_optional_focused_fst_density",
+    width = 9,
+    height = 5
+  )
+
+} else {
+
+  message(
+    "Skipping density plot: insufficient variation ",
+    "among matched FST estimates."
+  )
+}
+
+
+# ------------------------------------------------------------
+# 15. Save comparison results
+# ------------------------------------------------------------
+
+save_table(
+  focus,
+  "01_optional_focused_snp_fst"
+)
+
+save_table(
+  matched,
+  "01_optional_focused_comparison"
+)
+
+save_table(
+  matched_candidates,
+  "01_optional_matched_candidate_snps"
+)
+
+save_table(
+  focused_comparison_summary,
+  "01_optional_focused_comparison_summary"
+)
+
+save_table(
+  comparison_display,
+  "01_optional_focused_comparison_readable"
+)
+
+save_table(
+  different_fst,
+  "01_optional_different_fst_snps"
+)
+
+save_table(
+  focused_only,
+  "01_optional_focused_only_snps"
+)
+
+save_table(
+  genome_candidate_only,
+  "01_optional_genome_candidate_only_snps"
+)
+
+save_table(
+  focused_outside_intervals,
+  "01_optional_focused_outside_intervals"
+)
+
+
+# ------------------------------------------------------------
+# 16. Interpret the results
+# ------------------------------------------------------------
+
+cat("\n===== INTERPRETATION =====\n")
+
+if (all(!matched_candidates$Different_FST)) {
+
+  cat(
+    "All matched candidate SNPs have identical reported",
+    "FST estimates between the two analyses.\n"
+  )
+
+  cat(
+    "Restricting the VCF to candidate regions did not",
+    "change the reported FST estimates at shared",
+    "candidate SNP positions.\n"
+  )
+
+} else {
+
+  cat(
+    "Differences in FST estimates were detected at",
+    sum(matched_candidates$Different_FST),
+    "matched candidate SNPs.\n"
+  )
+
+  cat(
+    "Investigate alleles, genotypes, missingness and",
+    "variant filtering before interpreting these differences.\n"
+  )
+}
+
+if (nrow(genome_candidate_only) > 0) {
+
+  cat(
+    "\nSome genome-wide candidate SNPs were not recovered",
+    "in the focused analysis.\n"
+  )
+
+  cat(
+    "Inspect the missing-SNP diagnostic table to determine",
+    "whether these SNPs were absent from the focused VCF",
+    "or lacked a valid FST estimate.\n"
+  )
+}
+
+cat(
+  "\nCandidate SNP recovery:",
+  round(
+    focused_comparison_summary$Candidate_recovery_percent,
+    2
+  ),
+  "%\n"
+)
+
+cat(
+  "Candidate FST agreement:",
+  round(
+    focused_comparison_summary$Candidate_agreement_percent,
+    2
+  ),
+  "%\n"
+)
+
+cat("\n===== OPTIONAL ANALYSIS COMPLETED =====\n")
+
+cat(
+  "The primary genome-wide fst_data object remains unchanged.\n"
+)
+
+cat(
+  "Proceed to Section 4 for window-based FST",
+  "and empirical outlier analysis.\n"
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### FST distributions from focused and genome-wide inputs
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/01_optional_focused_fst_density.png" alt="Worked example: distributions of SNP-wise FST for the candidate-only and genome-wide SNP sets.">
+<figcaption><strong>Figure 7.</strong> Worked example: distributions of SNP-wise FST for the candidate-only and genome-wide SNP sets.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The distributions reveal filtering/ascertainment differences, not biological enrichment by themselves.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Genome-wide mean SNP FST in 10-kb windows
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/03_genome_fst_scan.png" alt="Worked example: mean STACKS AMOVA FST across 10-kb windows on the five nuclear chromosomes.">
+<figcaption><strong>Figure 8.</strong> Worked example: mean STACKS AMOVA FST across 10-kb windows on the five nuclear chromosomes.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The scan ranks regions for local discovery. High windows do not test the primary prespecified candidate-versus-background hypothesis and do not prove adaptation.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Genome-wide mean SNP FST in 10-kb windows. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: genome-scan
+#| fig-width: 14
+#| fig-height: 7
+
+# ============================================================
+# Figure 1: Genome-wide patterns of genetic differentiation
+#
+# Plot mean SNP-level AMOVA FST in physical genomic windows.
+#
+# Grey   : below genome-wide P95
+# Orange : P95 to below P99
+# Red    : at or above P99
+# Blue dashed line: genome-wide mean window FST
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Verify required input objects
+# ------------------------------------------------------------
+
+stopifnot(
+  exists("w"),
+  exists("chr_info"),
+  exists("q_genome"),
+  exists("q_background"),
+  exists("q_candidate"),
+  nrow(w) > 0,
+  all(is.finite(w$FST)),
+  all(c(
+    "Chr", "pos_mb", "FST",
+    "Candidate", "Genome_tail", "Candidate_tail"
+  ) %in% names(w))
+)
+
+
+# ------------------------------------------------------------
+# 2. Define consistent colours and percentile labels
+# ------------------------------------------------------------
+
+# Keep the original internal category names so that
+# subsequent gene annotation sections remain compatible.
+
+tail_cols <- c(
+  "Below 95th"      = "#AAAAAA",
+  "95th percentile" = "#E69F00",
+  "99th percentile" = "#D7191C"
+)
+
+tail_labels <- c(
+  "Below 95th"      = "Below P95",
+  "95th percentile" = "P95 to < P99",
+  "99th percentile" = "At or above P99"
+)
+
+mean_colour <- "#2676B8"
+
+candidate_colour <- "#9200CC"
+
+background_colour <- "#333333"
+
+
+# ------------------------------------------------------------
+# 3. Define a shared plotting theme
+# ------------------------------------------------------------
+
+# Extend the existing course theme rather than modifying
+# the global ggplot2 theme.
+
+fst_theme <- course_theme +
+
+  theme(
+    plot.title = element_text(
+      size = 17,
+      face = "bold",
+      hjust = 0
+    ),
+
+    plot.subtitle = element_text(
+      size = 12,
+      colour = "grey25"
+    ),
+
+    axis.title = element_text(
+      size = 12
+    ),
+
+    axis.text = element_text(
+      size = 10,
+      colour = "grey20"
+    ),
+
+    axis.text.x.top = element_text(
+      size = 11,
+      face = "bold"
+    ),
+
+    legend.position = "bottom",
+
+    legend.title = element_text(
+      size = 11
+    ),
+
+    legend.text = element_text(
+      size = 10
+    ),
+
+    panel.grid.minor = element_blank(),
+
+    panel.grid.major.x = element_blank(),
+
+    panel.grid.major.y = element_line(
+      colour = "grey92",
+      linewidth = 0.35
+    ),
+
+    plot.caption = element_text(
+      size = 10,
+      colour = "grey30",
+      hjust = 0
+    ),
+
+    plot.margin = margin(
+      15, 20, 12, 15
+    )
+  )
+
+
+# ------------------------------------------------------------
+# 4. Define cumulative genomic coordinates
+# ------------------------------------------------------------
+
+# Chromosome labels are displayed above the plot.
+#
+# Cumulative genomic positions in megabases are displayed
+# below the plot.
+#
+# Actual reference chromosome lengths are used, not
+# maximum observed SNP positions.
+
+genome_length_mb <- sum(chr_info$length) / 1e6
+
+genome_axis <- function(show_chr_top = TRUE) {
+
+  mb_breaks <- pretty(
+    c(0, genome_length_mb),
+    n = 6
+  )
+
+  mb_breaks <- mb_breaks[
+    mb_breaks >= 0 &
+      mb_breaks <= genome_length_mb
+  ]
+
+  scale_x_continuous(
+
+    breaks = mb_breaks,
+
+    limits = c(
+      0,
+      genome_length_mb
+    ),
+
+    expand = expansion(
+      mult = c(0.005, 0.005)
+    ),
+
+    sec.axis = if (show_chr_top) {
+
+      dup_axis(
+        name = NULL,
+        breaks = chr_info$center,
+        labels = paste("Chr", chr_info$Chr)
+      )
+
+    } else {
+
+      waiver()
+
+    }
+  )
+}
+
+
+# ------------------------------------------------------------
+# 5. Define chromosome boundaries and threshold lines
+# ------------------------------------------------------------
+
+genome_boundaries <- function() {
+
+  geom_vline(
+
+    xintercept = chr_info$offset[-1] / 1e6,
+
+    colour = "grey75",
+
+    linewidth = 0.45
+  )
+}
+
+
+# Orange and red lines represent the empirical thresholds.
+
+cutoff_lines <- function(q) {
+
+  list(
+
+    geom_hline(
+      yintercept = unname(q[1]),
+      colour = tail_cols[["95th percentile"]],
+      linetype = "dashed",
+      linewidth = 0.65
+    ),
+
+    geom_hline(
+      yintercept = unname(q[2]),
+      colour = tail_cols[["99th percentile"]],
+      linetype = "dashed",
+      linewidth = 0.65
+    )
+  )
+}
+
+
+# Blue dashed line represents the mean window FST.
+
+mean_line <- function(x) {
+
+  geom_hline(
+
+    yintercept = mean(x),
+
+    colour = mean_colour,
+
+    linetype = "dashed",
+
+    linewidth = 0.65
+  )
+}
+
+
+# Shared y-axis label.
+
+fst_axis <- paste0(
+  "Mean SNP FST (",
+  window_size / 1000,
+  "-kb windows)"
+)
+
+genomic_axis_label <- paste0(
+  "Cumulative genomic position (Mb; ",
+  reference_assembly,
+  ")"
+)
+
+
+# ------------------------------------------------------------
+# 6. Calculate descriptive genome-wide statistics
+# ------------------------------------------------------------
+
+genome_mean_fst <- mean(w$FST)
+
+genome_n95 <- sum(
+  w$FST >= q_genome[1]
+)
+
+genome_n99 <- sum(
+  w$FST >= q_genome[2]
+)
+
+cat("\n===== GENOME-WIDE FST SUMMARY =====\n")
+
+cat("Eligible windows:", nrow(w), "\n")
+cat("Mean window FST:", genome_mean_fst, "\n")
+cat("Genome-wide P95:", q_genome[1], "\n")
+cat("Genome-wide P99:", q_genome[2], "\n")
+cat("Windows at or above P95:", genome_n95, "\n")
+cat("Windows at or above P99:", genome_n99, "\n")
+
+
+# ------------------------------------------------------------
+# 7. Generate the genome-wide FST figure
+# ------------------------------------------------------------
+
+# Draw ordinary windows first and extreme windows last.
+# This prevents grey points from obscuring outliers.
+
+p_genome <- ggplot(
+
+  w %>% dplyr::arrange(Genome_tail),
+
+  aes(
+    x = pos_mb,
+    y = FST,
+    colour = Genome_tail
+  )
+
+) +
+
+  genome_boundaries() +
+
+  geom_point(
+    size = 0.95,
+    alpha = 0.85
+  ) +
+
+  cutoff_lines(q_genome) +
+
+  mean_line(w$FST) +
+
+  genome_axis() +
+
+  scale_colour_manual(
+    values = tail_cols,
+    labels = tail_labels,
+    breaks = names(tail_cols),
+    drop = FALSE
+  ) +
+
+  guides(
+    colour = guide_legend(
+      nrow = 1,
+      override.aes = list(
+        size = 3,
+        alpha = 1
+      )
+    )
+  ) +
+
+  labs(
+
+    title = "Genome-wide patterns of genetic differentiation",
+
+    subtitle = paste0(
+      paste(pop_labels, collapse = " vs "),
+      " | ",
+      format(nrow(w), big.mark = ","),
+      " eligible windows"
+    ),
+
+    x = genomic_axis_label,
+
+    y = fst_axis,
+
+    colour = "Empirical FST percentile",
+
+    caption = paste0(
+
+      sprintf(
+        "Genome-wide P95 = %.4f | P99 = %.4f | Mean FST = %.4f",
+        q_genome[1],
+        q_genome[2],
+        genome_mean_fst
+      ),
+
+      "\nOrange/red dashed lines: empirical cutoffs. ",
+      "Blue dashed line: genome-wide mean.",
+
+      "\nWindow statistic: arithmetic mean of SNP-level ",
+      "AMOVA FST estimates."
+    )
+  ) +
+
+  fst_theme
+
+
+# ------------------------------------------------------------
+# 8. Display and save the figure
+# ------------------------------------------------------------
+
+# The existing save_plot() function displays the figure
+# and saves both PNG and PDF versions.
+
+save_plot(
+  p_genome,
+  "03_genome_fst_scan",
+  width = 14,
+  height = 7
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Genome-wide SNP-level STACKS AMOVA FST distribution
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_optional_snp_fst_distribution.png" alt="Worked example: empirical distribution of SNP-wise FST values.">
+<figcaption><strong>Figure 9.</strong> Worked example: empirical distribution of SNP-wise FST values.</figcaption>
+</figure>
+
+**Observed pattern and inference:** This describes the estimator’s empirical distribution and upper tail; it does not account for spatial dependence or test candidate enrichment.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Genome-wide SNP-level STACKS AMOVA FST distribution. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: optional-snp-fst-histogram
+#| eval: false
+q_snp <- qtiles(fst_data$FST)
+snp_median <- median(fst_data$FST)
+snp_hist_caption <- "Orange dashed: SNP P95; red dashed: SNP P99; blue dotted: SNP median."
+p_snp_hist <- ggplot(fst_data, aes(FST)) +
+  geom_histogram(bins = 70, fill = "#2676B8", colour = "white", linewidth = .2) +
+  geom_vline(xintercept = q_snp[1], colour = "#E69F00", linetype = 2, linewidth = .75) +
+  geom_vline(xintercept = q_snp[2], colour = "#D7191C", linetype = 2, linewidth = .75) +
+  geom_vline(xintercept = snp_median, colour = "#2676B8", linetype = 3, linewidth = .75) +
+  scale_y_continuous(labels = comma_counts) + course_theme +
+  labs(title = "Genome-wide SNP AMOVA FST", x = "SNP AMOVA FST", y = "Number of SNPs",
+    subtitle = sprintf("%s SNPs | P95 = %.4f; P99 = %.4f", comma_counts(nrow(fst_data)), q_snp[1], q_snp[2]),
+    caption = snp_hist_caption)
+save_plot(p_snp_hist, "08_optional_snp_fst_distribution", 10, 5)
+# Plot only the upper 5% (inclusive of P99), with its own explicit bins.
+snp_tail <- dplyr::filter(fst_data, FST >= q_snp[1])
+p_snp_tail <- ggplot(snp_tail, aes(FST)) +
+  geom_histogram(bins = 45, fill = "#E69F00", colour = "white", linewidth = .25) +
+  geom_vline(xintercept = q_snp[2], colour = "#D7191C", linetype = 2, linewidth = .75) +
+  scale_y_continuous(labels = comma_counts) + course_theme +
+  labs(title = "Upper tail of the genome-wide SNP FST distribution",
+    subtitle = sprintf("%s SNPs at or above SNP P95 = %.4f", comma_counts(nrow(snp_tail)), q_snp[1]),
+    x = "SNP AMOVA FST", y = "Number of SNPs", caption = "Red dashed: SNP P99. Histogram is restricted to the SNP upper tail.")
+save_plot(p_snp_tail, "08_optional_snp_fst_upper_tail", 10, 5)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Upper tail of SNP-level STACKS AMOVA FST
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_optional_snp_fst_upper_tail.png" alt="Worked example: the upper tail of SNP-wise FST illustrates how empirical percentile thresholds identify unusually differentiated sites.">
+<figcaption><strong>Figure 10.</strong> Worked example: the upper tail of SNP-wise FST illustrates how empirical percentile thresholds identify unusually differentiated sites.</figcaption>
+</figure>
+
+**Observed pattern and inference:** An empirical cutoff is a ranking threshold, not a p-value or evidence of selection.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+:::
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. State estimator, sample counts, informative-window denominator and negative handling.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['vcftools=0.1.17', 'bcftools=1.23.1', 'stacks=2.67', 'r-base=4.3', 'r-ggplot2']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Stacks names its main executable `populations`; test that command explicitly.
+        # Set executable from the stated inputs and parameters.
+        executable = "populations" if name == "stacks" else name
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(executable) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz', 'population_vcf/pop1.txt']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Biological question: how differentiated are ESP and SWE at the same SNPs, and do two standard estimators agree? Purpose: run STACKS populations on the validated two-population VCF, run VCFtools Weir-Cockerham FST,
+
+```python
+# Biological question: how differentiated are ESP and SWE at the same SNPs, and do two standard estimators agree?
+# Purpose: run STACKS populations on the validated two-population VCF, run VCFtools Weir-Cockerham FST,
+# match coordinates, and use the embedded R chunk to summarize and visualize estimator concordance.
+# Load the software modules required by this chunk.
+import math, re, shutil, subprocess
+# Load the software modules required by this chunk.
+import pandas as pd
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"  # Fixed filtered 80-accession input.
+# Set popmap_source from the stated inputs and parameters.
+popmap_source = DATA / "population_vcf/pop1.txt"  # VCF-specific two-population key; do not use the 76-row Day 1 file.
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(popmap_source, sep="\t", dtype=str)  # Read sample IDs and ESP/SWE assignments as strings.
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP": 40, "SWE": 40}  # Require 40 unique samples per population.
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()  # Read sample names from the exact VCF header.
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"]) and len(vcf_samples) == 80  # Confirm a one-to-one VCF/population-key match.
+# Set map_no_header from the stated inputs and parameters.
+map_no_header = OUT / "week11_stacks_popmap.tsv"  # Stacks population maps have no header row.
+# Call `meta[['sample', 'pop']].to_csv` with the arguments shown to complete this analysis step.
+meta[["sample", "pop"]].to_csv(map_no_header, sep="\t", index=False, header=False)  # Write the required two-column Stacks format.
+# Set populations from the stated inputs and parameters.
+populations = shutil.which("populations")  # Find the Stacks populations executable on PATH.
+# Set vcftools from the stated inputs and parameters.
+vcftools = shutil.which("vcftools")  # Find the VCFtools executable on PATH.
+# Choose the appropriate branch using the stated condition.
+if not populations or not vcftools: raise FileNotFoundError("Both Stacks populations and VCFtools are required; skipped software is not a successful analysis.")  # Fail explicitly instead of treating a skipped tool as a result.
+# Set version_run from the stated inputs and parameters.
+version_run = subprocess.run([populations, "--version"], capture_output=True, text=True, check=False)  # Stacks prints its version but returns a nonzero status for this informational option.
+# Set stacks_version from the stated inputs and parameters.
+stacks_version = (version_run.stdout + version_run.stderr).strip()  # Combine both streams to preserve the version text.
+# Validate this input or result condition before proceeding.
+assert "2.67" in stacks_version, f"This tested cell expects Stacks 2.67, found {stacks_version}"  # Match the locally tested version.
+# Set stacks_dir from the stated inputs and parameters.
+stacks_dir = OUT / "week11_stacks"  # Keep generated Stacks files in the notebook output folder.
+# Call `stacks_dir.mkdir` with the arguments shown to complete this analysis step.
+stacks_dir.mkdir(parents=True, exist_ok=True)  # Create the output folder if absent.
+# Set command from the stated inputs and parameters.
+command = [populations, "-V", str(source_vcf), "-M", str(map_no_header), "-O", str(stacks_dir), "--fstats", "-p", "2", "-t", "8"]  # Request SNP/haplotype F statistics and both populations; leave optional correction/smoothing off.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(command, check=True)  # Execute Stacks and stop the notebook if the analysis fails.
+# Set stacks_file from the stated inputs and parameters.
+stacks_file = next(stacks_dir.glob("*.fst_SWE-ESP.tsv"))  # Locate the pairwise F-statistics table written for SWE and ESP.
+# Use the displayed resource/context for the following operations.
+with stacks_file.open() as handle: stacks_header = handle.readline().lstrip("# ").rstrip().split("\t")  # Parse Stacks' comment-prefixed header.
+# Set stacks from the stated inputs and parameters.
+stacks = pd.read_csv(stacks_file, sep="\t", comment="#", names=stacks_header)  # Load SNP-wise Stacks estimates.
+# Set stacks from the stated inputs and parameters.
+stacks = stacks.rename(columns={"Chr":"CHROM", "BP":"POS", "AMOVA Fst":"STACKS_AMOVA_FST"})[["CHROM", "POS", "STACKS_AMOVA_FST"]]  # Retain site keys and unsmoothed AMOVA FST.
+# Set keep_files from the stated inputs and parameters.
+keep_files = {}  # Store the two sample-list paths for the VCFtools calls.
+# Process each `population` from the displayed collection.
+for population in ("ESP", "SWE"):  # Make one sample list for each comparison group.
+    # Set the requested value from the stated inputs and parameters.
+    keep_files[population] = OUT / f"week11_{population}.samples"  # Name each population file clearly.
+    # Call `keep_files[population].write_text` with the arguments shown to complete this analysis step.
+    keep_files[population].write_text("\n".join(meta.loc[meta["pop"] == population, "sample"]) + "\n")  # Write the 40 validated sample IDs.
+# Set vcf_prefix from the stated inputs and parameters.
+vcf_prefix = OUT / "week11_vcftools_per_site"  # Prefix for VCFtools' per-site Weir-Cockerham estimates.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run([vcftools, "--gzvcf", str(source_vcf), "--weir-fst-pop", str(keep_files["ESP"]), "--weir-fst-pop", str(keep_files["SWE"]), "--out", str(vcf_prefix)], check=True)  # Calculate per-site WC FST with the same samples and VCF.
+# Set vcf from the stated inputs and parameters.
+vcf = pd.read_csv(str(vcf_prefix) + ".weir.fst", sep="\t")  # Read VCFtools site estimates; non-estimable values remain non-finite.
+# Set vcf from the stated inputs and parameters.
+vcf = vcf.rename(columns={"WEIR_AND_COCKERHAM_FST":"VCFTOOLS_WC_FST"})[["CHROM", "POS", "VCFTOOLS_WC_FST"]]  # Keep the matching keys and estimator.
+# Process each `table` from the displayed collection.
+for table in (stacks, vcf):  # Normalize both genomic keys before joining.
+    # Set the requested value from the stated inputs and parameters.
+    table["CHROM"] = table["CHROM"].astype(str)  # Treat chromosome identifiers consistently as text.
+    # Set the requested value from the stated inputs and parameters.
+    table["POS"] = table["POS"].astype(int)  # Match the VCF's 1-based position as integer.
+# Set matched from the stated inputs and parameters.
+matched = stacks.merge(vcf, on=["CHROM", "POS"], how="inner", validate="one_to_one")  # Restrict comparison to identical chromosome/position SNPs.
+# Set matched from the stated inputs and parameters.
+matched = matched[matched["STACKS_AMOVA_FST"].map(math.isfinite) & matched["VCFTOOLS_WC_FST"].map(math.isfinite)]  # Keep rows where both methods returned finite values.
+# Validate this input or result condition before proceeding.
+assert len(matched) > 100_000, f"Unexpectedly few matched estimable SNPs: {len(matched)}"  # Check that the comparison is large enough for a genome-wide summary.
+# Set matched_path from the stated inputs and parameters.
+matched_path = OUT / "week11_stacks_vcftools_matched_sites.tsv"  # Name the matched-site table used by R and students.
+# Call `matched.to_csv` with the arguments shown to complete this analysis step.
+matched.to_csv(matched_path, sep="\t", index=False)  # Save exact SNP-level pairs for inspection and reuse.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""# Question: at the exact same SNP coordinates, how do STACKS AMOVA FST and VCFtools Weir-Cockerham FST compare?
+# Input: a tab-separated table with CHROM, POS, STACKS_AMOVA_FST, and VCFTOOLS_WC_FST columns.
+# Output: a summary TSV and a scatterplot PNG; correlations describe concordance, not estimator equivalence.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible estimator-comparison figure.
+args <- commandArgs(trailingOnly = TRUE) # Read command-line input and output paths supplied by the notebook.
+stopifnot(length(args) == 3L) # Require exactly the matched-site table, summary path, and PNG path.
+x <- read.delim(args[[1L]], check.names = FALSE) # Read only SNPs matched by chromosome and 1-based position.
+required <- c("CHROM", "POS", "STACKS_AMOVA_FST", "VCFTOOLS_WC_FST") # Define required fields and their meanings.
+stopifnot(all(required %in% names(x))) # Stop if the input does not contain both estimators and genomic keys.
+x <- x[is.finite(x$STACKS_AMOVA_FST) & is.finite(x$VCFTOOLS_WC_FST), ] # Keep only sites where both estimators are finite.
+stopifnot(nrow(x) > 100L) # Require enough matched SNPs for a useful descriptive comparison.
+summary <- data.frame( # Build a compact output table with the matched-site denominator and descriptive statistics.
+  metric = c("matched_finite_SNPs", "STACKS_AMOVA_mean", "VCFtools_WC_mean", "mean_STACKS_minus_VCFtools", "Pearson_r", "Spearman_rho"), # Name each reported metric.
+  value = c(nrow(x), mean(x$STACKS_AMOVA_FST), mean(x$VCFTOOLS_WC_FST), mean(x$STACKS_AMOVA_FST - x$VCFTOOLS_WC_FST), cor(x$STACKS_AMOVA_FST, x$VCFTOOLS_WC_FST, method = "pearson"), cor(x$STACKS_AMOVA_FST, x$VCFTOOLS_WC_FST, method = "spearman")) # Calculate values over the same finite SNP set.
+) # Finish the summary table.
+write.table(summary, args[[2L]], sep = "\t", row.names = FALSE, quote = FALSE) # Save denominator and estimator-comparison metrics as TSV.
+subtitle <- sprintf("%s matched SNPs | Pearson r = %.4f | Spearman ρ = %.4f", format(nrow(x), big.mark = ","), summary$value[5], summary$value[6]) # Label the plot with sample count and concordance.
+p <- ggplot(x, aes(x = VCFTOOLS_WC_FST, y = STACKS_AMOVA_FST)) + # Map VCFtools estimates to x and STACKS estimates to y.
+  geom_point(alpha = 0.12, size = 0.35, colour = "#2676B8") + # Show dense SNP-level estimates with transparency.
+  geom_abline(intercept = 0, slope = 1, linetype = 2, colour = "#B23A48") + # Add y=x as a visual agreement reference, not a fitted model.
+  coord_cartesian(xlim = c(-0.1, 1), ylim = c(-0.1, 1)) + # Display comparable ranges while retaining negative VCFtools estimates.
+  labs(title = "SNP-wise FST estimators on matched Arabidopsis sites", subtitle = subtitle, x = "VCFtools 0.1.17 Weir-Cockerham FST", y = "STACKS 2.67 AMOVA FST", caption = "Different estimators: correlation is not identity.") + # Explain axes, versions, denominator, and interpretation boundary.
+  theme_minimal(base_size = 11) + # Use a readable, consistent plotting theme.
+  theme(plot.background = element_rect(fill = "white", colour = NA), panel.background = element_rect(fill = "white", colour = NA)) # Force an opaque white background for browser and Quarto display.
+ggsave(args[[3L]], p, width = 7.2, height = 5.2, dpi = 180, bg = "white") # Save the figure at 180 dpi to the requested PNG path.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the same summary for the notebook execution log."""  # Embed all R source directly in the notebook so students can inspect every line.
+# Set r_script_path from the stated inputs and parameters.
+r_script_path = OUT / "week11_compare_stacks_vcftools.R"  # Save the visible embedded R text into the output directory.
+# Call `r_script_path.write_text` with the arguments shown to complete this analysis step.
+r_script_path.write_text(R_SCRIPT)  # Materialize the embedded R code for command-line execution.
+# Set summary_path from the stated inputs and parameters.
+summary_path = OUT / "week11_stacks_vcftools_comparison.tsv"  # Set the R summary output path.
+# Set figure_path from the stated inputs and parameters.
+figure_path = OUT / "week11_stacks_vs_vcftools.png"  # Set the R figure output path.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_script_path), str(matched_path), str(summary_path), str(figure_path)], check=True)  # Execute the annotated R analysis.
+# Report the validated value or result for the learner to inspect.
+print("Stacks version:", stacks_version)  # Report the tested executable version.
+# Report the validated value or result for the learner to inspect.
+print("Population assignments: ESP=40, SWE=40; VCF and map sample names match exactly.")  # Report the verified comparison design.
+# Report the validated value or result for the learner to inspect.
+print("Matched finite SNPs:", len(matched), "of", len(stacks), "STACKS FST rows; VCFtools emitted", len(vcf), "site rows.")  # Explain the denominator and unequal output row counts.
+# Report the validated value or result for the learner to inspect.
+print(pd.read_csv(summary_path, sep="\t").to_string(index=False))  # Display the R-generated estimator comparison.
+# Report the validated value or result for the learner to inspect.
+print("STACKS AMOVA FST and VCFtools Weir-Cockerham FST are different estimators; do not substitute one for the other.")  # State the biological/statistical interpretation boundary.
+```
+
+
+#### Embedded R source from this notebook cell
+
+```r
+# Question: at the exact same SNP coordinates, how do STACKS AMOVA FST and VCFtools Weir-Cockerham FST compare?
+# Input: a tab-separated table with CHROM, POS, STACKS_AMOVA_FST, and VCFTOOLS_WC_FST columns.
+# Output: a summary TSV and a scatterplot PNG; correlations describe concordance, not estimator equivalence.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible estimator-comparison figure.
+args <- commandArgs(trailingOnly = TRUE) # Read command-line input and output paths supplied by the notebook.
+stopifnot(length(args) == 3L) # Require exactly the matched-site table, summary path, and PNG path.
+x <- read.delim(args[[1L]], check.names = FALSE) # Read only SNPs matched by chromosome and 1-based position.
+required <- c("CHROM", "POS", "STACKS_AMOVA_FST", "VCFTOOLS_WC_FST") # Define required fields and their meanings.
+stopifnot(all(required %in% names(x))) # Stop if the input does not contain both estimators and genomic keys.
+x <- x[is.finite(x$STACKS_AMOVA_FST) & is.finite(x$VCFTOOLS_WC_FST), ] # Keep only sites where both estimators are finite.
+stopifnot(nrow(x) > 100L) # Require enough matched SNPs for a useful descriptive comparison.
+summary <- data.frame( # Build a compact output table with the matched-site denominator and descriptive statistics.
+  metric = c("matched_finite_SNPs", "STACKS_AMOVA_mean", "VCFtools_WC_mean", "mean_STACKS_minus_VCFtools", "Pearson_r", "Spearman_rho"), # Name each reported metric.
+  value = c(nrow(x), mean(x$STACKS_AMOVA_FST), mean(x$VCFTOOLS_WC_FST), mean(x$STACKS_AMOVA_FST - x$VCFTOOLS_WC_FST), cor(x$STACKS_AMOVA_FST, x$VCFTOOLS_WC_FST, method = "pearson"), cor(x$STACKS_AMOVA_FST, x$VCFTOOLS_WC_FST, method = "spearman")) # Calculate values over the same finite SNP set.
+) # Finish the summary table.
+write.table(summary, args[[2L]], sep = "\t", row.names = FALSE, quote = FALSE) # Save denominator and estimator-comparison metrics as TSV.
+subtitle <- sprintf("%s matched SNPs | Pearson r = %.4f | Spearman ρ = %.4f", format(nrow(x), big.mark = ","), summary$value[5], summary$value[6]) # Label the plot with sample count and concordance.
+p <- ggplot(x, aes(x = VCFTOOLS_WC_FST, y = STACKS_AMOVA_FST)) + # Map VCFtools estimates to x and STACKS estimates to y.
+  geom_point(alpha = 0.12, size = 0.35, colour = "#2676B8") + # Show dense SNP-level estimates with transparency.
+  geom_abline(intercept = 0, slope = 1, linetype = 2, colour = "#B23A48") + # Add y=x as a visual agreement reference, not a fitted model.
+  coord_cartesian(xlim = c(-0.1, 1), ylim = c(-0.1, 1)) + # Display comparable ranges while retaining negative VCFtools estimates.
+  labs(title = "SNP-wise FST estimators on matched Arabidopsis sites", subtitle = subtitle, x = "VCFtools 0.1.17 Weir-Cockerham FST", y = "STACKS 2.67 AMOVA FST", caption = "Different estimators: correlation is not identity.") + # Explain axes, versions, denominator, and interpretation boundary.
+  theme_minimal(base_size = 11) + # Use a readable, consistent plotting theme.
+  theme(plot.background = element_rect(fill = "white", colour = NA), panel.background = element_rect(fill = "white", colour = NA)) # Force an opaque white background for browser and Quarto display.
+ggsave(args[[3L]], p, width = 7.2, height = 5.2, dpi = 180, bg = "white") # Save the figure at 180 dpi to the requested PNG path.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the same summary for the notebook execution log.
+```
+
+**R chunk summary and inference role:** This is the R source embedded in the Python cell above, not an external script. It reads the named analysis outputs, writes the figure/table reported on this page, and contributes only the supporting or primary evidence described in the biological interpretation above. Check the denominator and stated limitations before drawing an inference.
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_11.ipynb" download>Download week 11 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** Do mean and weighted FST tell the same story across window sizes?
+
+**Prediction before analysis.** Predict whether weighted and unweighted window summaries rank regions identically when SNP counts vary.
+
+**Inputs and checkpoints.** Week 11 VCFtools `windowed.weir.fst` output and STACKS SNP-wise FST comparison; 80-accession VCF and validated population map.
+
+**Parameters to change.** mean vs weighted FST and 10-kb vs 20-kb aggregation. Run the baseline and the stated alternative in separate `outputs/challenge_week11/` files; do not overwrite validated results.
+
+### Steps
+
+1. Compare mean and weighted estimators in the same 10-kb windows.
+2. Aggregate adjacent windows to 20 kb.
+3. Compare ranks and variant counts.
+4. Keep estimator and aggregation labels explicit.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: 10-kb estimator table, 20-kb sensitivity table and `fst_estimator_window_sensitivity.png` in `outputs/challenge_week11/`.
+
+Validation and troubleshooting: Check finite values, CHROM/window boundaries and N_VARIANTS. If one estimator is missing, report its denominator and do not substitute the other.
+
+### Interpret the evidence
+
+Are highly ranked windows stable to estimator and scale? Why are linked windows not independent replicates?
+
+### Progressive hints
+
+1. Hint 1: mean FST weights windows/SNP contributions differently from pooled weighted FST.
+2. Hint 2: 20-kb aggregation needs an explicit rule.
+
+### Advanced investigation
+
+Compare STACKS SNP-wise estimates with VCFtools on matched SNPs; describe estimator differences without assuming equivalence.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit predictions, estimator definitions, tables/figure, interpretation and limitation about linkage/ascertainment. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Compare the original window means and weighted FST, then aggregate adjacent 10-kb windows to 20 kb.
+import pandas as pd, shutil, subprocess
+challenge_dir=OUT/"challenge_week11"; challenge_dir.mkdir(parents=True,exist_ok=True)
+fst=pd.read_csv(OUT/"week11_10kb.windowed.weir.fst",sep="\t").dropna(subset=["MEAN_FST","WEIGHTED_FST"])
+# Ask VCFtools to recompute its pooled weighted and mean estimators with a true 20-kb window.
+vcftools=shutil.which("vcftools"); vcf=next((DATA/"population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+if not vcftools: raise FileNotFoundError("VCFtools 0.1.17 is required for the window-size comparison.")
+prefix=challenge_dir/"fst20"
+subprocess.run([vcftools,"--gzvcf",str(vcf),"--weir-fst-pop",str(OUT/"week11_ESP.samples"),"--weir-fst-pop",str(OUT/"week11_SWE.samples"),"--fst-window-size","20000","--fst-window-step","20000","--out",str(prefix)],check=True,capture_output=True,text=True)
+wide=pd.read_csv(str(prefix)+".windowed.weir.fst",sep="\t").dropna(subset=["MEAN_FST","WEIGHTED_FST"])
+fst[["CHROM","BIN_START","BIN_END","N_VARIANTS","MEAN_FST","WEIGHTED_FST"]].to_csv(challenge_dir/"fst_10kb_estimators.tsv",sep="\t",index=False)
+wide.to_csv(challenge_dir/"fst_20kb_sensitivity.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,axes=plt.subplots(1,2,figsize=(9,4),sharey=True)
+for ax,frame,title in [(axes[0],fst,"10-kb windows"),(axes[1],wide,"20-kb windows")]:
+    ax.boxplot([frame.MEAN_FST,frame.WEIGHTED_FST],labels=["Mean","Weighted"])
+    ax.set(title=title,ylabel="Weir–Cockerham FST (unitless)")
+fig.tight_layout(); fig.savefig(challenge_dir/"fst_estimator_window_sensitivity.png",dpi=160); plt.close(fig)
+print("10-kb rows:",len(fst),"; 20-kb rows:",len(wide),"; 10-kb mean/weighted Spearman:",fst.MEAN_FST.corr(fst.WEIGHTED_FST,method="spearman"))
+```

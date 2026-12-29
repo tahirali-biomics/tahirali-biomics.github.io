@@ -1,0 +1,1229 @@
+---
+pagetitle: "Week 14 · Plant Genomics in Practice"
+description: "Week 14: Which regions merit follow-up?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">April · Weeks 13–16 · Week 14</div>
+<h1 id="week-title">Which regions merit follow-up?</h1>
+<p class="lead">Rank outlier windows and annotate genes as exploratory.</p>
+<div class="tag-row"><span class="tag">Exploratory follow-up</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_14.ipynb" download>Download week 14 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will rank local FST windows, connect them to annotation with explicit coordinate assumptions, and propose follow-up without treating an outlier as causal evidence.
+
+## Biological question
+
+**Question:** Which regions merit follow-up?
+
+**Working hypothesis/prediction:** If differentiation is localized, a ranking of 10 kb windows should identify a small set of higher-FST regions for annotation and replication, but ranking alone should not establish candidate genes or selection.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** The local scan uses background percentile thresholds to identify unusually high/low windows after the primary comparison.
+
+**Analysis and observed evidence:** The saved Week 14 table ranks high-FST 10-kb windows from the supplied VCF; outlier rank is empirical and linked windows are not independent.
+
+**Interpretation and scientific inference:** Use the scan to nominate regions and overlapping genes, not to rescue an unsupported primary test or claim selection.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 10
+
+**Purpose and inputs:** Rank high mean-FST windows for exploratory annotation only. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Rank high-FST windows and overlap them with TAIR10 gene spans for exploratory follow-up.
+# This is candidate annotation, not a selection or adaptation test.
+import re  # Parse Parent=gene identifiers from the GFF-style annotation attributes.
+import subprocess  # Call BEDTools for the interval overlap using standard BED coordinates.
+import pandas as pd  # Read the saved window table and annotation, then summarize overlaps.
+import matplotlib.pyplot as plt  # Plot the observed window and gene-overlap counts.
+
+# Read the Week 11 FST output or its reusable standalone checkpoint.
+fst_file = OUT / "week11_10kb.windowed.weir.fst"  # Prefer the output from a sequential Week 11 run.
+if not fst_file.is_file():  # Look for the same shared checkpoint in an independent Week 14 runtime.
+    checkpoint_candidates = [Path("checkpoints/week11/week11_10kb.windowed.weir.fst")]  # Match documented sequential and standalone locations.
+    fst_file = next((path for path in checkpoint_candidates if path.is_file()), fst_file)  # Select the first existing shared checkpoint.
+if not fst_file.is_file():  # Do not silently skip ranking when the prior evidence is absent.
+    raise FileNotFoundError("Run Week 11 sequentially or place its SHA-256-pinned window table in checkpoints/week11/.")  # Name the exact missing dependency.
+verify_manifest_file(fst_file, "checkpoints/week11/week11_10kb.windowed.weir.fst")  # Check the reusable upstream table's size and SHA-256.
+
+# Rank the upper tail of the saved 10-kb mean-FST windows; this threshold is an exploratory parameter.
+TOP_WINDOWS = 100  # Set the number of highest-ranked windows to annotate; compare another value as an exercise.
+windows = pd.read_csv(fst_file, sep="\t").dropna(subset=["MEAN_FST"]).copy()  # Keep windows with a finite mean-FST estimate.
+ranked = windows.sort_values("MEAN_FST", ascending=False).head(TOP_WINDOWS).copy()  # Rank descending while preserving the original coordinates and values.
+ranked.to_csv(OUT / "week14_top100_windows_exploratory.tsv", sep="\t", index=False)  # Save the exact ranked input used for annotation.
+ranked["window_id"] = ranked.apply(lambda row: f"{row.CHROM}:{int(row.BIN_START)}-{int(row.BIN_END)}", axis=1)  # Create an unambiguous chromosome and 1-based inclusive window label.
+
+# Verify and load the corrected TAIR10 annotation used to define gene spans.
+annotation_path = DATA / "annotation/GFF_final_with_annotation_corrected.tsv"  # Use the same corrected course annotation documented in Week 15.
+verify_manifest_file(annotation_path, "annotation/GFF_final_with_annotation_corrected.tsv")  # Check the annotation size and SHA-256 before parsing.
+annotation = pd.read_csv(annotation_path, sep="\t", dtype=str)  # Preserve identifiers and coordinates as text during parsing.
+transcripts = annotation.loc[annotation["V3"].str.lower() == "mrna"]  # Use transcript rows so each TAIR locus can be collapsed across isoforms.
+gene_bounds = {}  # Store one genomic span per TAIR gene identifier.
+for row in transcripts.itertuples(index=False):  # Visit each transcript record from the corrected annotation.
+    chromosome = re.sub(r"^Chr", "", str(row.V1), flags=re.I)  # Normalize Chr1–Chr5 to the numeric chromosome style of the FST table.
+    parent_match = re.search(r"(?:^|;)Parent=([^;]+)", str(row.V9))  # Extract the gene parent from the GFF attributes.
+    if chromosome not in {"1", "2", "3", "4", "5"} or parent_match is None:  # Skip non-nuclear or unlinked annotation rows.
+        continue  # Keep only gene-associated nuclear transcript coordinates.
+    gene_id = parent_match.group(1).split(",")[0].split(".")[0]  # Collapse transcript-version suffixes to a TAIR locus ID.
+    start_1based = int(row.V4)  # Read the annotation start coordinate in 1-based GFF convention.
+    end_1based = int(row.V5)  # Read the annotation end coordinate in 1-based inclusive convention.
+    if gene_id not in gene_bounds:  # Initialize a gene's span from its first transcript.
+        gene_bounds[gene_id] = [chromosome, start_1based, end_1based]  # Store chromosome and inclusive bounds.
+    else:  # Merge later transcript isoforms for that locus.
+        if gene_bounds[gene_id][0] != chromosome:  # Catch malformed cross-chromosome gene identifiers.
+            raise ValueError(f"Gene {gene_id} occurs on multiple chromosomes.")  # Do not make an invalid merged span.
+        gene_bounds[gene_id][1] = min(gene_bounds[gene_id][1], start_1based)  # Extend the gene span to the smallest transcript start.
+        gene_bounds[gene_id][2] = max(gene_bounds[gene_id][2], end_1based)  # Extend the gene span to the largest transcript end.
+
+# Convert VCFtools' 1-based inclusive window coordinates to BED 0-based half-open coordinates.
+top_bed = OUT / "week14_top_windows.bed"  # Name the BED file containing the selected high-FST windows.
+ranked.assign(start0=ranked["BIN_START"] - 1, end0=ranked["BIN_END"])[["CHROM", "start0", "end0", "window_id", "MEAN_FST"]].to_csv(top_bed, sep="\t", header=False, index=False)  # Convert starts only; the inclusive end is already the half-open BED end.
+gene_bed = OUT / "week14_TAIR10_gene_spans.bed"  # Name the merged TAIR10 gene-span BED file.
+with gene_bed.open("w") as handle:  # Write genes in BED coordinate convention for BEDTools.
+    for gene_id, (chromosome, start_1based, end_1based) in sorted(gene_bounds.items(), key=lambda item: (int(item[1][0]), item[1][1])):  # Keep rows in chromosome and genomic order.
+        handle.write(f"{chromosome}\t{start_1based - 1}\t{end_1based}\t{gene_id}\n")  # Convert the GFF start to zero-based and keep the half-open end.
+
+# Overlap each ranked FST window with every intersecting TAIR10 gene span.
+overlap_path = OUT / "week14_top100_windows_with_genes.tsv"  # Save BEDTools output with both window and gene fields.
+with overlap_path.open("w") as handle:  # Stream the overlap result directly to a table.
+    subprocess.run(["bedtools", "intersect", "-a", str(top_bed), "-b", str(gene_bed), "-wa", "-wb"], stdout=handle, check=True)  # Return complete window–gene pairs and fail if BEDTools fails.
+columns = ["window_chr", "window_start0", "window_end0", "window_id", "mean_FST", "gene_chr", "gene_start0", "gene_end0", "gene_id"]  # Name the five fields from each BED input.
+overlaps = pd.read_csv(overlap_path, sep="\t", names=columns)  # Read the interval pairs into a labelled table.
+overlap_windows = set(overlaps["window_id"]) if not overlaps.empty else set()  # Count each window once even if it overlaps multiple genes.
+summary = pd.DataFrame([{  # Build a compact summary with explicit denominators.
+    "top_windows": len(ranked),  # Record the ranked-window denominator.
+    "windows_overlapping_gene": len(overlap_windows),  # Count ranked windows with at least one overlap.
+    "windows_without_gene_overlap": len(ranked) - len(overlap_windows),  # Count ranked windows with no annotation overlap.
+    "unique_overlapping_genes": int(overlaps["gene_id"].nunique()) if not overlaps.empty else 0,  # Count distinct TAIR loci represented.
+    "window_gene_overlaps": len(overlaps),  # Count all window–gene pairs, including multiple genes per window.
+    "annotation_assembly": "TAIR10",  # Record the assembly used by the annotation.
+    "overlap_method": "BEDTools intersect; GFF 1-based inclusive converted to BED 0-based half-open; transcript spans merged by TAIR locus Parent",  # Record coordinate and merge rules.
+}])  # Finish the one-row summary table.
+summary.to_csv(OUT / "week14_gene_overlap_summary.tsv", sep="\t", index=False)  # Save the observed overlap counts and method.
+print(summary.to_string(index=False))  # Show denominators and counts for immediate review.
+print("Interpretation: overlapping a gene labels a follow-up candidate; it does not demonstrate selection or adaptation.")  # State the supported inference boundary.
+
+# Plot observed annotation coverage and overlap counts from the saved analysis summary.
+fig, axes = plt.subplots(1, 2, figsize=(10, 4), constrained_layout=True)  # Separate per-window coverage from gene-count measures.
+axes[0].bar(["gene overlap", "no overlap"], [int(summary.loc[0, "windows_overlapping_gene"]), int(summary.loc[0, "windows_without_gene_overlap"])], color=["#567f9f", "#b8c2c9"])  # Show the number of ranked windows in each annotation category.
+axes[0].bar_label(axes[0].containers[0], fmt="%d", padding=3)  # Print each observed window count on its bar for direct comparison with the denominator.
+axes[0].set_ylabel(f"Windows (out of {len(ranked)})")  # State the count unit and denominator.
+axes[0].set_title("Top-window annotation coverage")  # Label the first panel's measure.
+axes[1].bar(["unique genes", "window–gene pairs"], [int(summary.loc[0, "unique_overlapping_genes"]), int(summary.loc[0, "window_gene_overlaps"])], color=["#d97941", "#8a6ca8"])  # Distinguish unique genes from repeated window–gene pairs.
+axes[1].bar_label(axes[1].containers[0], fmt="%d", padding=3)  # Label unique-gene counts above the bars.
+axes[1].set_ylabel("Count")  # State that the axis is a count.
+axes[1].set_title("Genes represented by ranked windows")  # Label the second panel's measure.
+fig.suptitle("Exploratory top-100 FST window overlap with TAIR10 genes")  # Connect the plot to the ranking and annotation operation.
+fig.savefig(OUT / "week14_gene_overlap_summary.png", dpi=180, bbox_inches="tight")  # Save the figure for the HTML lesson and notebook.
+plt.close(fig)  # Release figure memory after writing the PNG.
+```
+
+
+**What the code and output support:** The code sorts 10-kb mean-FST windows, converts the selected intervals from VCFtools coordinates to BED coordinates, merges TAIR10 transcript spans by `Parent` gene ID, and uses BEDTools to report each window–gene overlap. It writes the exact window table, overlap pairs, count summary, and a figure. The overlap count identifies annotated follow-up candidates only; a high FST rank or gene overlap does not establish selection or adaptation.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-14.png" alt="Ten highest-ranked 10-kb windows by mean FST. Genomic coordinates help identify regions for further annotation and biological follow-up.">
+<figcaption><strong>Figure 1.</strong> Ten highest-ranked 10-kb windows by mean FST. Genomic coordinates help identify regions for further annotation and biological follow-up.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+
+
+The notebook writes <code>week14_top100_windows_exploratory.tsv</code> and <code>week14_gene_overlap_summary.tsv</code>. Download both from the notebook, then run <code>Rscript r/plot_week_14.R outputs/week14_top100_windows_exploratory.tsv outputs/week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_14.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_14.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the number of ranked windows displayed, while keeping the overlap summary tied to the notebook’s recorded top-window count. Explain why changing only the display cutoff does not rerun gene annotation.
+
+```r
+# Plot the top exploratory windows and their verified gene-overlap summary.
+# Usage: Rscript plot_week_14.R week14_top100_windows_exploratory.tsv week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png
+args <- commandArgs(trailingOnly = TRUE) # Read ranked windows, overlap summary, and two image filenames.
+if (length(args) != 4) stop("Supply top-window TSV, overlap-summary TSV, and two output PNG paths.") # Require both source tables.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+w <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import the saved Week 11 window ranking.
+s <- read.delim(args[[2]], stringsAsFactors = FALSE) # Import the BEDTools overlap counts and assembly/method summary.
+stopifnot(all(c("CHROM", "BIN_START", "BIN_END", "MEAN_FST") %in% names(w)), nrow(s)==1) # Confirm genomic coordinates, FST and one audit summary.
+top <- head(w[order(w$MEAN_FST, decreasing=TRUE),], 10) # Select the ten rows used for the compact ranked display.
+top$region <- paste0("Chr", top$CHROM, ":", top$BIN_START, "–", top$BIN_END) # Show chromosome and 1-based coordinate interval.
+top$region <- factor(top$region, levels=rev(top$region)) # Place the highest-ranked window at the top.
+p1 <- ggplot2::ggplot(top, ggplot2::aes(MEAN_FST, region)) + ggplot2::geom_col(fill="#537f9e") + ggplot2::labs(x="Mean FST per 10-kb window (unitless)", y="Chromosome and coordinates (bp)", title="Top-ranked exploratory windows") + ggplot2::theme_classic() # Rank regions for follow-up without adding significance labels.
+ggplot2::ggsave(args[[3]], p1, width=8, height=5, dpi=180) # Save the ranking panel.
+counts <- data.frame(category=c("Windows with gene overlap", "Windows without overlap", "Unique genes", "Window–gene pairs"), count=c(s$windows_overlapping_gene, s$windows_without_gene_overlap, s$unique_overlapping_genes, s$window_gene_overlaps)) # Keep unique genes distinct from repeated overlaps.
+p2 <- ggplot2::ggplot(counts, ggplot2::aes(category, count, fill=category)) + ggplot2::geom_col() + ggplot2::labs(x=NULL, y="Count", title=paste0("TAIR10 overlap among ",s$top_windows," top windows")) + ggplot2::theme_classic() + ggplot2::theme(legend.position="none", axis.text.x=ggplot2::element_text(angle=25, hjust=1)) # Display overlap counts without implying biological causation.
+ggplot2::ggsave(args[[4]], p2, width=8, height=5, dpi=180) # Save the annotation-coverage panel.
+```
+
+</details>
+
+<figure class="week-result">
+<img src="figures/week-14-gene-overlap.png" alt="Gene overlap among the 100 highest-FST windows: 324 unique TAIR10 loci and 333 window–gene pairs. A window can overlap more than one gene.">
+<figcaption><strong>Figure 2.</strong> Gene overlap among the 100 highest-FST windows: 324 unique TAIR10 loci and 333 window–gene pairs. A window can overlap more than one gene.</figcaption>
+</figure>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** In the saved run, all 100 top-ranked windows overlap at least one TAIR10 gene, representing 324 unique genes and 333 window–gene pairs. This shows annotation coverage for the selected windows and supplies loci for follow-up; it does not show that the genes caused differentiation or adaptation.
+
+**Alternative explanation or limitation:** Extreme windows can result from low variant counts, missingness, or linked SNPs; the displayed ranking is not a selection test or functional validation.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+::: {.callout-note collapse="true" title="Supplementary QBIO305 figures and original code"}
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-14.png" alt="Worked example: candidate-window FST, π and Tajima’s D compared with empirical background percentile thresholds.">
+<figcaption><strong>Figure 3.</strong> Worked example: candidate-window FST, π and Tajima’s D compared with empirical background percentile thresholds.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-15.png" alt="Worked example: chromosome 1 FST scan with upper-tail thresholds and overlapping genes.">
+<figcaption><strong>Figure 4.</strong> Worked example: chromosome 1 FST scan with upper-tail thresholds and overlapping genes.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-16.png" alt="Illustrative comparison of window-level mean FST and gene-level maximum or mean SNP FST. The two summaries answer different questions.">
+<figcaption><strong>Figure 5.</strong> Illustrative comparison of window-level mean FST and gene-level maximum or mean SNP FST. The two summaries answer different questions.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-17.png" alt="Worked example: AT1G17750 and EDS5 illustrate why window and gene rankings can differ.">
+<figcaption><strong>Figure 6.</strong> Worked example: AT1G17750 and EDS5 illustrate why window and gene rankings can differ.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-17.png" alt="Illustrative chromosome 1 scan showing how the top 5% and top 1% of windows can be identified.">
+<figcaption><strong>Figure 7.</strong> Illustrative chromosome 1 scan showing how the top 5% and top 1% of windows can be identified.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Genome-wide window statistics with candidate regions marked
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/12_genomewide_candidate_regions.png" alt="Worked example: genome-wide profiles of FST, π and Tajima’s D, with candidate regions highlighted.">
+<figcaption><strong>Figure 8.</strong> Worked example: genome-wide profiles of FST, π and Tajima’s D, with candidate regions highlighted.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The plot locates candidate windows in genome context. A high or low point is an outlier candidate for follow-up, not evidence that a gene caused adaptation.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part1.qmd` produces the earlier-practical figure or statistic family for Genome-wide window statistics with candidate regions marked. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| fig-width: 16
+#| fig-height: 10
+chr_info <- data.frame(chr = names(chr_lengths), Length = as.numeric(chr_lengths))
+chr_info$Offset <- c(0, head(cumsum(chr_info$Length), -1))
+chr_info$Centre <- chr_info$Offset + chr_info$Length/2
+chr_info$Boundary <- chr_info$Offset + chr_info$Length
+
+genome_stats <- left_join(w, chr_info, by = "chr") |>
+  mutate(Genome_position = (mid + Offset)/1e6)
+metrics <- c("P1_pi", "P2_pi", "P1_D", "P2_D", "FST")
+metric_key <- data.frame(metric = metrics,
+  Population = c(pop_labels, pop_labels, paste(pop_labels, collapse = "–")),
+  Statistic = c("pi", "pi", "D", "D", "FST"))
+metric_key$Label <- paste0(metric_key$Population, ": ",
+  c("pi", "pi", "Tajima's D", "Tajima's D", "FST"))
+save_table(metric_key, "04_metric_key")
+plot_data <- genome_stats |>
+  pivot_longer(all_of(metrics), names_to = "metric", values_to = "Value") |>
+  mutate(Statistic = factor(metric, levels = metrics, labels = metric_key$Label)) |>
+  arrange(Statistic, chr, Genome_position)
+stat_colours <- setNames(c("#D66B64", "#898B00", "#008D77", "#008DC7", "#A64ED0"), metric_key$Label)
+candidate_windows <- filter(genome_stats, class == "Candidate")
+
+base_genome <- ggplot(plot_data, aes(Genome_position, Value, colour = Statistic, group = chr)) +
+  geom_hline(yintercept = 0, colour = "grey65", linewidth = 0.25) +
+  geom_vline(xintercept = head(chr_info$Boundary, -1)/1e6,
+    linetype = "dashed", colour = "grey45", linewidth = 0.4) +
+  facet_grid(Statistic ~ ., scales = "free_y") +
+  scale_colour_manual(values = stat_colours) +
+  scale_x_continuous(breaks = chr_info$Centre/1e6, labels = paste("Chr", chr_info$chr),
+    expand = expansion(mult = 0.015)) +
+  labs(x = "Nuclear chromosomes", y = NULL,
+       caption = "Pi: recorded SNPs per window base; Tajima's D unscaled; PopGenome nucleotide FST.") +
+  course_theme + theme(legend.position = "none", panel.grid.major.x = element_blank(),
+    strip.text.y = element_text(angle = 0, size = 10, face = "bold"),
+    panel.spacing.y = grid::unit(0.35, "cm"), plot.title = element_text(face = "bold"))
+
+p_genome <- base_genome +
+  geom_rect(data = candidate_windows,
+    aes(xmin = (start+Offset-1)/1e6, xmax = (end+Offset)/1e6, ymin = -Inf, ymax = Inf),
+    inherit.aes = FALSE, fill = "#00A88E", alpha = 0.12, colour = NA) +
+  geom_line(linewidth = 0.3, na.rm = TRUE) +
+  geom_rug(data = candidate_windows, aes(x = Genome_position), inherit.aes = FALSE,
+    sides = "t", colour = "#006B4F", alpha = 0.8, length = grid::unit(0.025, "npc")) +
+  labs(title = "Genome-wide diversity and differentiation",
+       subtitle = paste0(window_size/1000, " kb windows; green marks = ", candidate_description))
+save_plot(p_genome, "12_genomewide_candidate_regions", width = 16, height = 10)
+
+# Only candidate values are visible; geom_blank retains genome-wide scales.
+p_candidate <- base_genome +
+  geom_blank(data = plot_data) +
+  geom_point(data = filter(plot_data, class == "Candidate"), size = 1.1, alpha = 0.8, na.rm = TRUE) +
+  labs(title = "Candidate-associated genomic regions",
+       subtitle = paste0(candidate_description, "; ", window_size/1000,
+                         " kb windows (n = ", nrow(candidate_windows), ")"))
+save_plot(p_candidate, "14_candidate_windows_only", width = 16, height = 10)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Candidate-window statistics on genome-wide coordinate scales
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/14_candidate_windows_only.png" alt="Worked example: candidate-only genomic windows displayed on the same scales as the genome-wide profiles.">
+<figcaption><strong>Figure 9.</strong> Worked example: candidate-only genomic windows displayed on the same scales as the genome-wide profiles.</figcaption>
+</figure>
+
+**Observed pattern and inference:** This zoom emphasizes the prespecified candidate windows while retaining scale. It is a discovery visualization, not the primary candidate-versus-background hypothesis test.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Candidate windows beyond empirical background percentiles
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/14b_candidate_windows_empirical_outliers.png" alt="Worked example: candidate estimates outside the central 95% of the genomic background are flagged for follow-up.">
+<figcaption><strong>Figure 10.</strong> Worked example: candidate estimates outside the central 95% of the genomic background are flagged for follow-up.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The thresholds flag empirical outliers only. They are not calibrated p-values and can be affected by linkage, unequal missingness, SNP density and background composition.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part1.qmd` produces the earlier-practical figure or statistic family for Candidate windows beyond empirical background percentiles. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| fig-width: 16
+#| fig-height: 10
+
+# Define the empirical background thresholds for each statistic.
+background_thresholds <- plot_data |>
+  filter(class == "Background", is.finite(Value)) |>
+  group_by(Statistic) |>
+  summarise(
+    Lower = quantile(Value, 0.025),
+    Upper = quantile(Value, 0.975),
+    .groups = "drop"
+  )
+
+# Classify candidate windows relative to the empirical background.
+candidate_outliers <- plot_data |>
+  filter(class == "Candidate", is.finite(Value)) |>
+  left_join(background_thresholds, by = "Statistic") |>
+  mutate(
+    Status = case_when(
+      Value < Lower ~ "Lower-tail outlier",
+      Value > Upper ~ "Upper-tail outlier",
+      TRUE ~ "Within background range"
+    )
+  )
+
+# Generate the five-panel figure.
+p_candidate_outliers <- base_genome +
+
+  # Retain the original genome-wide axis ranges.
+  geom_blank(data = plot_data) +
+
+  # Shade the central 95% of the empirical background.
+  geom_rect(
+    data = background_thresholds,
+    aes(
+      xmin = -Inf, xmax = Inf,
+      ymin = Lower, ymax = Upper
+    ),
+    inherit.aes = FALSE,
+    fill = "grey70",
+    alpha = 0.15
+  ) +
+
+  # Lower empirical threshold.
+  geom_hline(
+    data = background_thresholds,
+    aes(yintercept = Lower),
+    colour = "#B22222",
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+
+  # Upper empirical threshold.
+  geom_hline(
+    data = background_thresholds,
+    aes(yintercept = Upper),
+    colour = "#B22222",
+    linetype = "dashed",
+    linewidth = 0.5
+  ) +
+
+  # Candidate windows within the empirical background range.
+  geom_point(
+    data = filter(
+      candidate_outliers,
+      Status == "Within background range"
+    ),
+    size = 1.1,
+    alpha = 0.7
+  ) +
+
+  # Highlight empirical outliers in red.
+  geom_point(
+    data = filter(
+      candidate_outliers,
+      Status != "Within background range"
+    ),
+    colour = "#B22222",
+    size = 1.8,
+    alpha = 0.9
+  ) +
+
+  labs(
+    title = "Empirical outliers in candidate-associated regions",
+    subtitle = paste0(
+      candidate_description, "; ",
+      window_size / 1000,
+      " kb windows (n = ", nrow(candidate_windows), ")"
+    ),
+    caption = paste(
+      "Dashed red lines: 2.5th and 97.5th background percentiles.",
+      "\nRed points: empirical outliers."
+    )
+  )
+
+# Display and save the figure.
+save_plot(
+  p_candidate_outliers,
+  "14b_candidate_windows_empirical_outliers",
+  width = 16,
+  height = 10
+)
+
+# Summarise empirical outliers for each statistic.
+outlier_summary <- candidate_outliers |>
+  group_by(Statistic) |>
+  summarise(
+    n_candidate = n(),
+    n_lower = sum(Status == "Lower-tail outlier"),
+    n_upper = sum(Status == "Upper-tail outlier"),
+    n_outliers = n_lower + n_upper,
+    Percent_outliers = round(100 * n_outliers / n_candidate, 2),
+    .groups = "drop"
+  )
+
+print(outlier_summary)
+
+# Save thresholds, summary and individual outlier coordinates.
+save_table(background_thresholds, "14b_background_thresholds")
+save_table(outlier_summary, "14b_outlier_summary")
+save_table(
+  filter(candidate_outliers, Status != "Within background range"),
+  "14b_candidate_outlier_windows"
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Genome-wide FST outliers with region-associated gene track
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/07_integrated_fst_gene_track.png" alt="Worked example: chromosome-wide FST scan with a gene track linking differentiated windows to annotated loci.">
+<figcaption><strong>Figure 11.</strong> Worked example: chromosome-wide FST scan with a gene track linking differentiated windows to annotated loci.</figcaption>
+</figure>
+
+**Observed pattern and inference:** This figure supports local candidate discovery and links windows to nearby genes. Proximity is not causality and high FST is not proof of adaptation.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Genome-wide FST outliers with region-associated gene track. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: optional-gene-track
+#| eval: false
+#| fig-width: 15
+#| fig-height: 9
+
+# 1. Configure the number of labels and validate inputs.
+# 8L = recommended target; 12L = more detail; Inf = label all outlier genes.
+# All P99-associated genes are labelled even if they exceed the target.
+n_gene_labels <- 8L
+stopifnot(length(n_gene_labels) == 1L, is.numeric(n_gene_labels),
+          !is.na(n_gene_labels), n_gene_labels >= 0,
+          is.infinite(n_gene_labels) || n_gene_labels == floor(n_gene_labels),
+          requireNamespace("gridExtra", quietly = TRUE), nrow(w) > 0,
+          length(gene_gr) == nrow(gene_ranges),
+          !anyDuplicated(gene_ranges$gene_id),
+          !anyNA(gene_ranges$Candidate_region), any(gene_ranges$Candidate_region),
+          all(is.finite(q_genome)), length(q_genome) == 2L, q_genome[1] <= q_genome[2])
+
+# 2. Map candidate outlier windows to region-associated genes.
+track_genes <- gene_ranges %>% dplyr::filter(Candidate_region) %>%
+  dplyr::mutate(xstart = (start + offsets[Chr]) / 1e6,
+    xend = (end + offsets[Chr]) / 1e6, xmid = (xstart + xend) / 2)
+out_w <- w %>% dplyr::filter(Candidate, FST >= q_genome[1])
+out_gr <- GenomicRanges::GRanges(out_w$Chr, IRanges::IRanges(out_w$start, out_w$end))
+track_gr <- GenomicRanges::GRanges(track_genes$Chr, IRanges::IRanges(track_genes$start, track_genes$end))
+h <- GenomicRanges::findOverlaps(out_gr, track_gr, ignore.strand = TRUE)
+qi <- S4Vectors::queryHits(h); si <- S4Vectors::subjectHits(h)
+overlap_df <- data.frame(gene_id = track_genes$gene_id[si], Chr = out_w$Chr[qi],
+  window_start = out_w$start[qi], window_end = out_w$end[qi], FST = out_w$FST[qi], Rank = out_w$Genome_tail[qi])
+stopifnot(!anyDuplicated(overlap_df[,c("gene_id","Chr","window_start")]))
+gene_summary <- overlap_df %>% dplyr::group_by(gene_id) %>%
+  dplyr::summarise(n_outlier_windows = dplyr::n(), max_window_FST = max(FST), .groups = "drop")
+track_genes <- dplyr::left_join(track_genes, gene_summary, by = "gene_id") %>%
+  dplyr::mutate(Track_rank = dplyr::case_when(
+    is.na(max_window_FST) ~ "Ordinary region gene",
+    max_window_FST >= q_genome[2] ~ "P99-associated",
+    TRUE ~ "P95-associated"))
+track_genes$n_outlier_windows[is.na(track_genes$n_outlier_windows)] <- 0L
+n_hit_windows <- nrow(dplyr::distinct(overlap_df, Chr, window_start))
+cat("Candidate outlier windows:", nrow(out_w), "; with region-gene overlaps:", n_hit_windows,
+    "; overlapping genes:", nrow(gene_summary), "; gene-window pairs:", nrow(overlap_df), "\n")
+
+# 3. Prioritize labels: all P99 genes, then highest-ranked P95 genes.
+# This changes only the display, not which genes are included in the analysis.
+genome_mb <- sum(chr_info$length) / 1e6
+ranked_genes <- track_genes %>%
+  dplyr::filter(!is.na(max_window_FST)) %>%
+  dplyr::arrange(dplyr::desc(max_window_FST), gene_id)
+
+p99_genes <- ranked_genes %>%
+  dplyr::filter(Track_rank == "P99-associated")
+p95_genes <- ranked_genes %>%
+  dplyr::filter(Track_rank == "P95-associated")
+
+n_p95_to_label <- min(nrow(p95_genes),
+                      max(0, n_gene_labels - nrow(p99_genes)))
+
+top_genes <- dplyr::bind_rows(
+  p99_genes,
+  head(p95_genes, n_p95_to_label)
+) %>% dplyr::arrange(xmid, gene_id)
+
+# Spread labels evenly, with leader lines to their actual midpoints.
+if (nrow(top_genes) > 1L) {
+  top_genes$label_x <- seq(.065 * genome_mb, .935 * genome_mb,
+                            length.out = nrow(top_genes))
+} else if (nrow(top_genes) == 1L) {
+  top_genes$label_x <- top_genes$xmid
+} else {
+  top_genes$label_x <- numeric(0)
+}
+
+stopifnot(all(p99_genes$gene_id %in% top_genes$gene_id),
+          !anyDuplicated(top_genes$gene_id))
+if (nrow(top_genes) > 12L) {
+  message("Many labels selected: inspect the saved figure for crowding. ",
+          "Use the complete gene table or local zoom for detailed inspection.")
+}
+
+cat("\nP99-associated genes:", nrow(p99_genes),
+    "; P95-associated genes:", nrow(p95_genes),
+    "; labelled genes:", nrow(top_genes), "of", nrow(ranked_genes), "\n")
+
+# Keep the entire ranked gene list, regardless of which labels are drawn.
+ranked_genes$Labelled <- ranked_genes$gene_id %in% top_genes$gene_id
+print(as.data.frame(ranked_genes %>%
+  dplyr::select(gene_id, Chr, start, end, n_outlier_windows,
+                max_window_FST, Track_rank, Labelled)), row.names = FALSE)
+
+# 4. Construct the aligned genome-wide and gene-track panels.
+# Use an identical physical x-scale in both panels; only the upper
+# panel has chromosome labels, and only the lower panel has Mb ticks.
+track_axis <- function(top = FALSE) {
+  scale_x_continuous(limits = c(0, genome_mb), breaks = pretty(c(0, genome_mb), n = 6),
+    expand = expansion(mult = c(.005,.005)),
+    sec.axis = if (top) dup_axis(name = NULL, breaks = chr_info$center,
+                                 labels = paste("Chr", chr_info$Chr)) else waiver())
+}
+track_theme <- course_theme + theme(plot.title = element_text(face = "bold", size = 16),
+  plot.subtitle = element_text(size = 11), panel.grid.major.x = element_blank(),
+  panel.grid.minor = element_blank(), plot.margin = margin(6,12,6,12),
+  plot.caption = element_text(hjust = 0, size = 10))
+
+# Rebuild the upper panel from the same window table, preserving p_overlay.
+window_cols <- c("Background" = "#C4C4C4", "Below 95th" = "#2676B8",
+                 "95th percentile" = "#E69F00", "99th percentile" = "#D7191C")
+plot_windows <- w %>% dplyr::mutate(Plot_rank = ifelse(Candidate, as.character(Genome_tail), "Background"),
+  Plot_rank = factor(Plot_rank, levels = names(window_cols))) %>% dplyr::arrange(Plot_rank)
+stopifnot(!anyNA(plot_windows$Plot_rank))
+p_top <- ggplot(plot_windows, aes(pos_mb, FST, colour = Plot_rank)) + genome_boundaries() +
+  geom_point(data = dplyr::filter(plot_windows, !Candidate), alpha = .45, size = .7) +
+  geom_point(data = dplyr::filter(plot_windows, Candidate), alpha = .9, size = 1.8) +
+  cutoff_lines(q_genome) + mean_line(w$FST) + track_axis(TRUE) +
+  scale_colour_manual(values = window_cols, drop = FALSE) + track_theme +
+  labs(title = "Highly differentiated candidate regions and associated genes",
+    subtitle = sprintf("%s | %s\n%d genes overlap %d of %d candidate outlier windows; %d gene-window pairs",
+      candidate_description, paste(pop_labels, collapse = " vs "), nrow(gene_summary), n_hit_windows, nrow(out_w), nrow(overlap_df)),
+    y = fst_axis, x = NULL) +
+  theme(legend.position = "none", axis.text.x.bottom = element_blank(),
+    axis.ticks.x.bottom = element_blank(), axis.text.x.top = element_text(face = "bold"))
+
+# Use visible midpoint ticks rather than sub-pixel gene-length segments.
+# A shared legend explains both the scan and the lower gene track.
+track_cols <- c("Background" = "#C4C4C4", "Below 95th" = "#2676B8",
+  "Ordinary region gene" = "#008C65", "P95-associated" = "#E69F00", "P99-associated" = "#D7191C")
+track_labels <- c("Background" = "Non-candidate windows", "Below 95th" = "Candidate windows below P95",
+  "Ordinary region gene" = "Region genes without outlier overlap", "P95-associated" = "P95 to below P99: windows / associated genes",
+  "P99-associated" = "At or above P99: windows / associated genes")
+track_genes$Track_rank <- factor(track_genes$Track_rank, levels = names(track_cols))
+p_track <- ggplot(track_genes, aes(colour = Track_rank)) + genome_boundaries() +
+  geom_segment(data = dplyr::filter(track_genes, Track_rank == "Ordinary region gene"),
+    aes(x = xmid, xend = xmid, y = .76, yend = .94), linewidth = .45, alpha = .7, show.legend = TRUE) +
+  geom_segment(data = dplyr::filter(track_genes, Track_rank != "Ordinary region gene"),
+    aes(x = xmid, xend = xmid, y = .70, yend = 1.0), linewidth = .9, show.legend = TRUE) +
+  geom_segment(data = top_genes, aes(x = xmid, xend = label_x, y = .69, yend = .28),
+    inherit.aes = FALSE, colour = "grey45", linewidth = .35) +
+  geom_text(data = top_genes, aes(x = label_x, y = .19, label = gene_id),
+    inherit.aes = FALSE, size = 3.1, fontface = "bold", colour = "grey20") +
+  scale_colour_manual(values = track_cols, limits = names(track_cols), labels = track_labels, drop = FALSE) +
+  guides(colour = guide_legend(nrow = 2, byrow = TRUE, override.aes = list(linewidth = 1.4, alpha = 1))) +
+  track_axis(FALSE) + scale_y_continuous(limits = c(0,1.08), expand = expansion(mult = 0)) + track_theme +
+  theme(axis.text.y = element_blank(), axis.ticks.y = element_blank(), panel.grid.major.y = element_blank(),
+    legend.position = "bottom", legend.text = element_text(size = 9)) +
+  labs(x = paste0("Cumulative genomic position (Mb; ", reference_assembly, ")"), y = "Gene track", colour = NULL,
+    caption = sprintf(paste0(
+      "Genome-wide P95 = %.4f; P99 = %.4f; mean = %.4f (blue dashed line).\n",
+      "Gene ticks mark midpoints; colours indicate the highest overlapping candidate-window FST category.\n",
+      "%d of %d outlier-associated genes labelled; all P99-associated genes are prioritized.\n",
+      "Empirical ranks are descriptive; overlap does not establish a causal gene."),
+      q_genome[1], q_genome[2], mean(w$FST), nrow(top_genes), nrow(ranked_genes)))
+
+# 5. Align panel widths and save figures and complete tables.
+# Chromosome boundaries should align in the exported figure.
+g1 <- ggplotGrob(p_top); g2 <- ggplotGrob(p_track)
+if (length(g1$widths) == length(g2$widths)) {
+  widths <- grid::unit.pmax(g1$widths, g2$widths)
+  g1$widths <- widths; g2$widths <- widths
+} else warning("Plot layouts differ; inspect chromosome alignment in the saved figure.")
+p_integrated <- gridExtra::arrangeGrob(g1, g2, ncol = 1, heights = c(3.2, 1.8))
+grid::grid.newpage(); grid::grid.draw(p_integrated)
+ggsave(file.path(OUT, "07_integrated_fst_gene_track.png"), p_integrated, width = 15, height = 9, dpi = 300, bg = "white")
+ggsave(file.path(OUT, "07_integrated_fst_gene_track.pdf"), p_integrated, width = 15, height = 9)
+save_table(overlap_df, "07_outlier_gene_window_pairs")
+save_table(gene_summary, "07_outlier_gene_summary")
+save_table(track_genes, "07_gene_track_all_region_genes")
+save_table(top_genes, "07_labelled_outlier_genes")
+save_table(ranked_genes, "07_ranked_outlier_associated_genes")
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Local view of the strongest candidate outlier window
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/07_local_outlier_zoom.png" alt="Worked example: local view of a chromosome 1 outlier, including window-level FST, individual SNPs and gene intervals.">
+<figcaption><strong>Figure 12.</strong> Worked example: local view of a chromosome 1 outlier, including window-level FST, individual SNPs and gene intervals.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The zoom helps inspect local SNP and gene context; a single high region can reflect linked history, mapping, or sampling effects.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Local view of the strongest candidate outlier window. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: optional-local-outlier-zoom
+#| eval: false
+#| fig-width: 12
+#| fig-height: 10
+
+# This optional chunk can also run if the genome-wide gene-track chunk is skipped.
+stopifnot(requireNamespace("gridExtra", quietly = TRUE),
+          all(c("Chr", "BP", "FST", "Candidate") %in% names(fst_data)),
+          all(c("gene_id", "Chr", "start", "end", "Candidate_region") %in% names(gene_ranges)))
+local_flank_bp <- 25000L
+local_outliers <- w %>% dplyr::filter(Candidate, FST >= q_genome[1]) %>%
+  dplyr::arrange(dplyr::desc(FST), Chr, start)
+if (nrow(local_outliers) > 0L) {
+  target <- local_outliers[1L, ]
+  ch <- as.character(target$Chr)
+  lo <- max(1, target$start - local_flank_bp)
+  hi <- min(unname(chr_lengths[ch]), target$end + local_flank_bp)
+  local_snp <- fst_data %>% dplyr::filter(Chr == ch, BP >= lo, BP <= hi)
+  local_windows <- w %>% dplyr::filter(Chr == ch, end >= lo, start <= hi)
+  local_genes <- gene_ranges %>% dplyr::filter(Chr == ch, end >= lo, start <= hi) %>%
+    dplyr::arrange(start, gene_id) %>% dplyr::mutate(lane = dplyr::row_number())
+  cat("Local target: chromosome", ch, target$start, "to", target$end,
+      "; mean window FST:", target$FST, "\n")
+  local_x <- function() coord_cartesian(xlim = c(lo, hi))
+  local_fmt <- function(x) format(x / 1e6, digits = 5, trim = TRUE)
+  p_local_win <- ggplot(local_windows) +
+    annotate("rect", xmin = target$start, xmax = target$end, ymin = -Inf, ymax = Inf, fill = "#E69F00", alpha = .13) +
+    geom_segment(aes(x = start, xend = end, y = FST, yend = FST, colour = Genome_tail), linewidth = 1.2) +
+    cutoff_lines(q_genome) + scale_colour_manual(values = tail_cols, labels = c("Below P95", "P95 to below P99", "At or above P99"), breaks = names(tail_cols), drop = FALSE) +
+    scale_x_continuous(labels = local_fmt) + local_x() + course_theme +
+    labs(title = paste("Local candidate outlier on chromosome", ch), x = NULL, y = "Window mean FST", colour = "Genome-wide rank")
+  p_local_snp <- ggplot(local_snp, aes(BP, FST, colour = Candidate)) +
+    annotate("rect", xmin = target$start, xmax = target$end, ymin = -Inf, ymax = Inf, fill = "#E69F00", alpha = .13) +
+    geom_point(size = 1.2, alpha = .65) + scale_colour_manual(values = c("FALSE" = "grey65", "TRUE" = "#2676B8"), labels = c("FALSE" = "Outside candidate interval", "TRUE" = "Inside candidate interval")) +
+    scale_x_continuous(labels = local_fmt) + local_x() + course_theme +
+    labs(x = NULL, y = "SNP AMOVA FST", colour = NULL)
+  p_local_genes <- ggplot(local_genes, aes(colour = Candidate_region)) +
+    annotate("rect", xmin = target$start, xmax = target$end, ymin = -Inf, ymax = Inf, fill = "#E69F00", alpha = .13) +
+    geom_segment(aes(x = start, xend = end, y = lane, yend = lane), linewidth = 1.4) +
+    scale_y_continuous(breaks = local_genes$lane, labels = local_genes$gene_id) +
+    scale_colour_manual(values = c("FALSE" = "grey55", "TRUE" = "#008C65"), labels = c("FALSE" = "Other gene", "TRUE" = "Region-associated gene")) +
+    scale_x_continuous(labels = local_fmt) + local_x() + course_theme +
+    labs(x = paste0("Chromosome ", ch, " position (Mb)"), y = "Annotated genes", colour = NULL,
+      caption = "Shaded area: highest-FST candidate window. Gene segments show annotated spans, not exon structure.")
+  gs <- lapply(list(p_local_win, p_local_snp, p_local_genes), ggplotGrob)
+  if (length(unique(vapply(gs, function(g) length(g$widths), integer(1)))) == 1L) {
+    widths <- do.call(grid::unit.pmax, lapply(gs, function(g) g$widths))
+    gs <- lapply(gs, function(g) {g$widths <- widths; g})
+  }
+  p_local <- gridExtra::arrangeGrob(grobs = gs, ncol = 1, heights = c(2,2,max(2, nrow(local_genes) / 5)))
+  grid::grid.newpage(); grid::grid.draw(p_local)
+  local_height <- max(10, 7 + .25 * nrow(local_genes))
+  ggsave(file.path(OUT, "07_local_outlier_zoom.png"), p_local, width = 12, height = local_height, dpi = 300, limitsize = FALSE)
+  ggsave(file.path(OUT, "07_local_outlier_zoom.pdf"), p_local, width = 12, height = local_height, limitsize = FALSE)
+  save_table(local_genes, "07_local_outlier_genes")
+  save_table(as.data.frame(target), "07_local_outlier_target_window")
+} else message("No candidate outlier windows; local zoom skipped.")
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+:::
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Separate discovery from replication and functional evidence.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['bcftools=1.23.1']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['annotation/GFF_final_with_annotation_corrected.tsv']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Rank high mean-FST windows for exploratory annotation only.
+
+```python
+# Rank high-FST windows and overlap them with TAIR10 gene spans for exploratory follow-up.
+# This is candidate annotation, not a selection or adaptation test.
+import re  # Parse Parent=gene identifiers from the GFF-style annotation attributes.
+import subprocess  # Call BEDTools for the interval overlap using standard BED coordinates.
+import pandas as pd  # Read the saved window table and annotation, then summarize overlaps.
+import matplotlib.pyplot as plt  # Plot the observed window and gene-overlap counts.
+
+# Read the Week 11 FST output or its reusable standalone checkpoint.
+fst_file = OUT / "week11_10kb.windowed.weir.fst"  # Prefer the output from a sequential Week 11 run.
+if not fst_file.is_file():  # Look for the same shared checkpoint in an independent Week 14 runtime.
+    checkpoint_candidates = [Path("checkpoints/week11/week11_10kb.windowed.weir.fst")]  # Match documented sequential and standalone locations.
+    fst_file = next((path for path in checkpoint_candidates if path.is_file()), fst_file)  # Select the first existing shared checkpoint.
+if not fst_file.is_file():  # Do not silently skip ranking when the prior evidence is absent.
+    raise FileNotFoundError("Run Week 11 sequentially or place its SHA-256-pinned window table in checkpoints/week11/.")  # Name the exact missing dependency.
+verify_manifest_file(fst_file, "checkpoints/week11/week11_10kb.windowed.weir.fst")  # Check the reusable upstream table's size and SHA-256.
+
+# Rank the upper tail of the saved 10-kb mean-FST windows; this threshold is an exploratory parameter.
+TOP_WINDOWS = 100  # Set the number of highest-ranked windows to annotate; compare another value as an exercise.
+windows = pd.read_csv(fst_file, sep="\t").dropna(subset=["MEAN_FST"]).copy()  # Keep windows with a finite mean-FST estimate.
+ranked = windows.sort_values("MEAN_FST", ascending=False).head(TOP_WINDOWS).copy()  # Rank descending while preserving the original coordinates and values.
+ranked.to_csv(OUT / "week14_top100_windows_exploratory.tsv", sep="\t", index=False)  # Save the exact ranked input used for annotation.
+ranked["window_id"] = ranked.apply(lambda row: f"{row.CHROM}:{int(row.BIN_START)}-{int(row.BIN_END)}", axis=1)  # Create an unambiguous chromosome and 1-based inclusive window label.
+
+# Verify and load the corrected TAIR10 annotation used to define gene spans.
+annotation_path = DATA / "annotation/GFF_final_with_annotation_corrected.tsv"  # Use the same corrected course annotation documented in Week 15.
+verify_manifest_file(annotation_path, "annotation/GFF_final_with_annotation_corrected.tsv")  # Check the annotation size and SHA-256 before parsing.
+annotation = pd.read_csv(annotation_path, sep="\t", dtype=str)  # Preserve identifiers and coordinates as text during parsing.
+transcripts = annotation.loc[annotation["V3"].str.lower() == "mrna"]  # Use transcript rows so each TAIR locus can be collapsed across isoforms.
+gene_bounds = {}  # Store one genomic span per TAIR gene identifier.
+for row in transcripts.itertuples(index=False):  # Visit each transcript record from the corrected annotation.
+    chromosome = re.sub(r"^Chr", "", str(row.V1), flags=re.I)  # Normalize Chr1–Chr5 to the numeric chromosome style of the FST table.
+    parent_match = re.search(r"(?:^|;)Parent=([^;]+)", str(row.V9))  # Extract the gene parent from the GFF attributes.
+    if chromosome not in {"1", "2", "3", "4", "5"} or parent_match is None:  # Skip non-nuclear or unlinked annotation rows.
+        continue  # Keep only gene-associated nuclear transcript coordinates.
+    gene_id = parent_match.group(1).split(",")[0].split(".")[0]  # Collapse transcript-version suffixes to a TAIR locus ID.
+    start_1based = int(row.V4)  # Read the annotation start coordinate in 1-based GFF convention.
+    end_1based = int(row.V5)  # Read the annotation end coordinate in 1-based inclusive convention.
+    if gene_id not in gene_bounds:  # Initialize a gene's span from its first transcript.
+        gene_bounds[gene_id] = [chromosome, start_1based, end_1based]  # Store chromosome and inclusive bounds.
+    else:  # Merge later transcript isoforms for that locus.
+        if gene_bounds[gene_id][0] != chromosome:  # Catch malformed cross-chromosome gene identifiers.
+            raise ValueError(f"Gene {gene_id} occurs on multiple chromosomes.")  # Do not make an invalid merged span.
+        gene_bounds[gene_id][1] = min(gene_bounds[gene_id][1], start_1based)  # Extend the gene span to the smallest transcript start.
+        gene_bounds[gene_id][2] = max(gene_bounds[gene_id][2], end_1based)  # Extend the gene span to the largest transcript end.
+
+# Convert VCFtools' 1-based inclusive window coordinates to BED 0-based half-open coordinates.
+top_bed = OUT / "week14_top_windows.bed"  # Name the BED file containing the selected high-FST windows.
+ranked.assign(start0=ranked["BIN_START"] - 1, end0=ranked["BIN_END"])[["CHROM", "start0", "end0", "window_id", "MEAN_FST"]].to_csv(top_bed, sep="\t", header=False, index=False)  # Convert starts only; the inclusive end is already the half-open BED end.
+gene_bed = OUT / "week14_TAIR10_gene_spans.bed"  # Name the merged TAIR10 gene-span BED file.
+with gene_bed.open("w") as handle:  # Write genes in BED coordinate convention for BEDTools.
+    for gene_id, (chromosome, start_1based, end_1based) in sorted(gene_bounds.items(), key=lambda item: (int(item[1][0]), item[1][1])):  # Keep rows in chromosome and genomic order.
+        handle.write(f"{chromosome}\t{start_1based - 1}\t{end_1based}\t{gene_id}\n")  # Convert the GFF start to zero-based and keep the half-open end.
+
+# Overlap each ranked FST window with every intersecting TAIR10 gene span.
+overlap_path = OUT / "week14_top100_windows_with_genes.tsv"  # Save BEDTools output with both window and gene fields.
+with overlap_path.open("w") as handle:  # Stream the overlap result directly to a table.
+    subprocess.run(["bedtools", "intersect", "-a", str(top_bed), "-b", str(gene_bed), "-wa", "-wb"], stdout=handle, check=True)  # Return complete window–gene pairs and fail if BEDTools fails.
+columns = ["window_chr", "window_start0", "window_end0", "window_id", "mean_FST", "gene_chr", "gene_start0", "gene_end0", "gene_id"]  # Name the five fields from each BED input.
+overlaps = pd.read_csv(overlap_path, sep="\t", names=columns)  # Read the interval pairs into a labelled table.
+overlap_windows = set(overlaps["window_id"]) if not overlaps.empty else set()  # Count each window once even if it overlaps multiple genes.
+summary = pd.DataFrame([{  # Build a compact summary with explicit denominators.
+    "top_windows": len(ranked),  # Record the ranked-window denominator.
+    "windows_overlapping_gene": len(overlap_windows),  # Count ranked windows with at least one overlap.
+    "windows_without_gene_overlap": len(ranked) - len(overlap_windows),  # Count ranked windows with no annotation overlap.
+    "unique_overlapping_genes": int(overlaps["gene_id"].nunique()) if not overlaps.empty else 0,  # Count distinct TAIR loci represented.
+    "window_gene_overlaps": len(overlaps),  # Count all window–gene pairs, including multiple genes per window.
+    "annotation_assembly": "TAIR10",  # Record the assembly used by the annotation.
+    "overlap_method": "BEDTools intersect; GFF 1-based inclusive converted to BED 0-based half-open; transcript spans merged by TAIR locus Parent",  # Record coordinate and merge rules.
+}])  # Finish the one-row summary table.
+summary.to_csv(OUT / "week14_gene_overlap_summary.tsv", sep="\t", index=False)  # Save the observed overlap counts and method.
+print(summary.to_string(index=False))  # Show denominators and counts for immediate review.
+print("Interpretation: overlapping a gene labels a follow-up candidate; it does not demonstrate selection or adaptation.")  # State the supported inference boundary.
+
+# Plot observed annotation coverage and overlap counts from the saved analysis summary.
+fig, axes = plt.subplots(1, 2, figsize=(10, 4), constrained_layout=True)  # Separate per-window coverage from gene-count measures.
+axes[0].bar(["gene overlap", "no overlap"], [int(summary.loc[0, "windows_overlapping_gene"]), int(summary.loc[0, "windows_without_gene_overlap"])], color=["#567f9f", "#b8c2c9"])  # Show the number of ranked windows in each annotation category.
+axes[0].bar_label(axes[0].containers[0], fmt="%d", padding=3)  # Print each observed window count on its bar for direct comparison with the denominator.
+axes[0].set_ylabel(f"Windows (out of {len(ranked)})")  # State the count unit and denominator.
+axes[0].set_title("Top-window annotation coverage")  # Label the first panel's measure.
+axes[1].bar(["unique genes", "window–gene pairs"], [int(summary.loc[0, "unique_overlapping_genes"]), int(summary.loc[0, "window_gene_overlaps"])], color=["#d97941", "#8a6ca8"])  # Distinguish unique genes from repeated window–gene pairs.
+axes[1].bar_label(axes[1].containers[0], fmt="%d", padding=3)  # Label unique-gene counts above the bars.
+axes[1].set_ylabel("Count")  # State that the axis is a count.
+axes[1].set_title("Genes represented by ranked windows")  # Label the second panel's measure.
+fig.suptitle("Exploratory top-100 FST window overlap with TAIR10 genes")  # Connect the plot to the ranking and annotation operation.
+fig.savefig(OUT / "week14_gene_overlap_summary.png", dpi=180, bbox_inches="tight")  # Save the figure for the HTML lesson and notebook.
+plt.close(fig)  # Release figure memory after writing the PNG.
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+**Reusable checkpoint:** Sequential runs use Week 11’s 10-kb FST table. Independent runs accept the SHA-256-pinned table under `checkpoints/week11/`. This reuses one shared file and keeps Week 14’s local ranking exploratory. Public hosting remains pending.
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>annotation/GFF_final_with_annotation_corrected.tsv (TAIR10 transcript annotation)</span> <span class="status-pending">Official TAIR10 reconstruction verified locally; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_14.ipynb" download>Download week 14 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How stable are candidate-gene annotations when 50, 100 or 200 top differentiated windows are followed up?
+
+**Prediction before analysis.** Predict whether increasing the number of ranked windows adds many new genes or mostly expands already represented regions.
+
+**Inputs and checkpoints.** Full Week 11 windowed FST table and corrected TAIR10 transcript annotation; exploratory ranking only.
+
+**Parameters to change.** top 50/100/200 ranked windows; keep annotation fixed. Run the baseline and the stated alternative in separate `outputs/challenge_week14/` files; do not overwrite validated results.
+
+### Steps
+
+1. Rank finite mean-FST windows once.
+2. Annotate top 50, 100 and 200 by interval overlap.
+3. Count overlap rows and unique gene IDs.
+4. Keep the candidate ranking distinct from proof of selection/adaptation.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `top_windows_gene_overlap_sensitivity.tsv` and `top_windows_gene_overlap_sensitivity.png` under `outputs/challenge_week14/`.
+
+Validation and troubleshooting: Check the full ranking has at least 200 windows, coordinate convention and unique gene identifiers. If fewer, report available n and stop without padding.
+
+### Interpret the evidence
+
+Which genes are stable across cutoffs? Could large genes or linked regions generate more overlap?
+
+### Progressive hints
+
+1. Hint 1: window-gene overlap rows can exceed unique genes.
+2. Hint 2: inspect coordinates before interpreting candidate count.
+
+### Advanced investigation
+
+Normalize overlap summaries by gene length or use permutation only if an appropriate genomic null and callability map are available.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit cutoff counts, one annotated example, interpretation, alternative explanation and a replication criterion. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Re-rank the complete saved FST table at 50, 100 and 200 windows and report gene-overlap counts.
+import pandas as pd, re
+challenge_dir=OUT/"challenge_week14"; challenge_dir.mkdir(parents=True,exist_ok=True)
+fst_path=OUT/"week11_10kb.windowed.weir.fst"
+if not fst_path.is_file(): fst_path=pathlib.Path("checkpoints/week11/week11_10kb.windowed.weir.fst")  # Allow standalone participation from the pinned Week11 checkpoint.
+if not fst_path.is_file(): raise FileNotFoundError("Run Week11 or download checkpoints/week11/week11_10kb.windowed.weir.fst.")
+fst=pd.read_csv(fst_path,sep="\t").dropna(subset=["MEAN_FST"]).sort_values("MEAN_FST",ascending=False)
+ann=pd.read_csv(DATA/"annotation/GFF_final_with_annotation_corrected.tsv",sep="\t",dtype=str)
+trans=ann.loc[ann.V3.str.lower()=="mrna"].copy(); bounds={}
+for row in trans.itertuples():
+    attrs=str(row.V9); m=re.search(r"(?:^|;)Parent=([^;]+)",attrs)
+    chrom=re.sub(r"^Chr", "", str(row.V1), flags=re.I)  # Match TAIR10 names such as Chr1 to VCFtools numeric chromosome IDs.
+    if chrom not in {"1","2","3","4","5"} or m is None: continue
+    gid=m.group(1).split(",")[0].split(".")[0]  # Match the baseline's transcript-to-TAIR-locus normalization.
+    start,end=int(row.V4),int(row.V5)
+    if gid not in bounds: bounds[gid]=[chrom,start,end]  # Initialize a locus from its first transcript.
+    else:
+        if bounds[gid][0]!=chrom: raise ValueError(f"Gene {gid} occurs on multiple chromosomes.")
+        bounds[gid][1]=min(bounds[gid][1],start); bounds[gid][2]=max(bounds[gid][2],end)  # Merge every transcript isoform into one full gene span.
+rows=[]
+for topn in (50,100,200):
+    top=fst.head(topn); hits=0; genes=set()
+    for r in top.itertuples():
+        for gid,(chrom,start,end) in bounds.items():
+            if str(chrom)==str(r.CHROM) and start<=int(r.BIN_END) and end>=int(r.BIN_START): hits+=1; genes.add(gid)
+    rows.append({"top_windows":topn,"window_gene_overlap_rows":hits,"unique_genes":len(genes)})
+result=pd.DataFrame(rows); result.to_csv(challenge_dir/"top_windows_gene_overlap_sensitivity.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,ax=plt.subplots(figsize=(6,4)); ax.plot(result.top_windows,result.unique_genes,marker="o",label="Unique TAIR10 genes")
+ax.plot(result.top_windows,result.window_gene_overlap_rows,marker="s",label="Window–gene overlap rows")
+ax.set(xlabel="Top-ranked FST windows",ylabel="Count",title="Exploratory gene-overlap sensitivity"); ax.legend()
+fig.tight_layout(); fig.savefig(challenge_dir/"top_windows_gene_overlap_sensitivity.png",dpi=160); plt.close(fig); print(result)
+```

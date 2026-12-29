@@ -1,0 +1,553 @@
+---
+pagetitle: "Week 06 · Plant Genomics in Practice"
+description: "Week 06: How do genotype and site filters change results?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">February · Weeks 5–8 · Week 06</div>
+<h1 id="week-title">How do genotype and site filters change results?</h1>
+<p class="lead">Separate GT, DP, GQ, site QUAL and FILTER fields.</p>
+<div class="tag-row"><span class="tag">Variant filtering</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_06.ipynb" download>Download week 06 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will apply a population-VCF site QUAL threshold, distinguish site QUAL from FORMAT DP/GQ, and explain why an unchanged count does not validate upstream calls.
+
+## Biological question
+
+**Question:** How do genotype and site filters change results?
+
+**Working hypothesis/prediction:** A site-level QUAL≥30 filter is expected to remove some lower-confidence records if they are present; genotype-level depth/quality filtering would be a separate operation.
+
+**Prediction:** A site QUAL threshold can alter the population VCF independently of sample-level DP or GQ. Track retained sites and genotype missingness separately; the four-sample regional callset is a separate data track.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** Stricter site quality should remove some calls and may change downstream summaries.
+
+**Analysis and observed evidence:** The executed notebook applies site QUAL ≥30 to the 80-sample population VCF (2,029,639 records before and after). Weeks 4–5 use the separate four-sample regional FASTQ-derived call set; Week 6 switches to the supplied population VCF to prepare population-level filtering and inference. These are distinct tracks and the four-sample VCF is not being expanded into the 80-sample set.
+
+**Interpretation and scientific inference:** Filter sensitivity is technical evidence; it does not establish a biological difference or repair SNP ascertainment.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Apply a site-level QUAL threshold to a new file; do not overwrite the supplied source VCF. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Apply a site-level QUAL threshold to a new file; do not overwrite the supplied source VCF.
+# Load the software modules required by this chunk.
+import subprocess
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+# Set filtered_vcf from the stated inputs and parameters.
+filtered_vcf = OUT / "week06_siteQUAL30.vcf.gz"
+# QUAL is a site-level quality field. It is not FORMAT/GQ (per-genotype quality) or DP.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bcftools", "view", "-i", "QUAL>=30", "-Oz", "-o", str(filtered_vcf), str(source_vcf)], check=True)
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bcftools", "index", "-f", str(filtered_vcf)], check=True)
+# Process each `(label, path)` from the displayed collection.
+for label, path in [("input", source_vcf), ("QUAL >= 30", filtered_vcf)]:
+    # Set n from the stated inputs and parameters.
+    n = subprocess.check_output(["bcftools", "index", "-n", str(path)], text=True).strip()
+    # Report the validated value or result for the learner to inspect.
+    print(label, "sites", n)
+# Report the validated value or result for the learner to inspect.
+print("This comparison filters sites only. A FORMAT/GQ or FORMAT/DP genotype filter is a different decision and needs a separate output.")
+
+# Save the observed input/output site counts so Week 16 can summarize this filter.
+filter_summary = pd.DataFrame([
+    {"dataset": "independent 80-accession population VCF", "input_records": int(subprocess.check_output(["bcftools", "index", "-n", str(source_vcf)], text=True).strip()),
+     "retained_records": int(subprocess.check_output(["bcftools", "index", "-n", str(filtered_vcf)], text=True).strip()),
+     "filter": "site QUAL >= 30"}
+])
+filter_summary["retention_fraction"] = filter_summary["retained_records"] / filter_summary["input_records"]
+filter_summary.to_csv(OUT / "week06_filter_summary.tsv", sep="\t", index=False)
+print(filter_summary.to_string(index=False))
+```
+
+
+**What the code and output support:** This code applies the stated site QUAL cutoff without changing the source VCF. The plot is a filter-sensitivity check, not a truth set or evidence that all retained variants are valid.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-06.png" alt="Number of variant records before and after the site QUAL ≥30 filter. All 2,029,639 records are retained.">
+<figcaption><strong>Figure 1.</strong> Number of variant records before and after the site QUAL ≥30 filter. All 2,029,639 records are retained.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week06_filter_summary.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_06.R week06_filter_summary.tsv week06_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_06.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_06.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Add the retained-record fraction to the plot labels. Explain why a site QUAL filter can retain all records while still leaving genotype missingness unchanged.
+
+```r
+# Show how many population-VCF records remain after the site QUAL threshold.
+# Usage: Rscript plot_week_06.R week06_filter_summary.tsv week06_filter_counts.png
+args <- commandArgs(trailingOnly = TRUE) # Read the notebook summary and output image paths.
+if (length(args) != 2) stop("Supply filter-summary TSV and output PNG paths.") # Require both inputs.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import counts from the independent 80-accession population VCF.
+stopifnot(all(c("dataset", "input_records", "retained_records") %in% names(d))) # Confirm the record-count fields.
+l <- rbind(data.frame(stage="Before filter", records=d$input_records), data.frame(stage="After site QUAL ≥30", records=d$retained_records)) # Compare input and retained record counts.
+p <- ggplot2::ggplot(l, ggplot2::aes(stage, records, fill=stage)) + ggplot2::geom_col() + ggplot2::labs(x=NULL, y="Variant records (records)", title="Population-VCF site-quality filter") + ggplot2::theme_classic() + ggplot2::theme(legend.position="none") # Report records, not genotype-level missingness.
+ggplot2::ggsave(args[[2]], p, width=7, height=5, dpi=180) # Save the filter comparison.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** No records were removed by the site QUAL threshold in the 80-sample population VCF. This does not imply that individual genotypes have adequate depth or genotype quality.
+
+**Alternative explanation or limitation:** This does not show that every genotype has adequate DP or GQ. The VCF’s upstream caller and filtering provenance is incomplete, so the no-change result is not proof of high quality.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+
+
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Apply one documented threshold at a time; compare site and genotype missingness.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['bcftools=1.23.1']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz', 'population_vcf/pop1.txt']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Apply a site-level QUAL threshold to a new file; do not overwrite the supplied source VCF.
+
+```python
+# Apply a site-level QUAL threshold to a new file; do not overwrite the supplied source VCF.
+# Load the software modules required by this chunk.
+import subprocess
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+# Set filtered_vcf from the stated inputs and parameters.
+filtered_vcf = OUT / "week06_siteQUAL30.vcf.gz"
+# QUAL is a site-level quality field. It is not FORMAT/GQ (per-genotype quality) or DP.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bcftools", "view", "-i", "QUAL>=30", "-Oz", "-o", str(filtered_vcf), str(source_vcf)], check=True)
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bcftools", "index", "-f", str(filtered_vcf)], check=True)
+# Process each `(label, path)` from the displayed collection.
+for label, path in [("input", source_vcf), ("QUAL >= 30", filtered_vcf)]:
+    # Set n from the stated inputs and parameters.
+    n = subprocess.check_output(["bcftools", "index", "-n", str(path)], text=True).strip()
+    # Report the validated value or result for the learner to inspect.
+    print(label, "sites", n)
+# Report the validated value or result for the learner to inspect.
+print("This comparison filters sites only. A FORMAT/GQ or FORMAT/DP genotype filter is a different decision and needs a separate output.")
+
+# Save the observed input/output site counts so Week 16 can summarize this filter.
+filter_summary = pd.DataFrame([
+    {"dataset": "independent 80-accession population VCF", "input_records": int(subprocess.check_output(["bcftools", "index", "-n", str(source_vcf)], text=True).strip()),
+     "retained_records": int(subprocess.check_output(["bcftools", "index", "-n", str(filtered_vcf)], text=True).strip()),
+     "filter": "site QUAL >= 30"}
+])
+filter_summary["retention_fraction"] = filter_summary["retained_records"] / filter_summary["input_records"]
+filter_summary.to_csv(OUT / "week06_filter_summary.tsv", sep="\t", index=False)
+print(filter_summary.to_string(index=False))
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_06.ipynb" download>Download week 06 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How do site quality and missingness thresholds alter the 80-accession variant set?
+
+**Prediction before analysis.** Predict how stricter QUAL and maximum missingness criteria will change retained record count, and whether both populations are affected similarly.
+
+**Inputs and checkpoints.** Independent 80-accession population VCF plus BCFtools; do not mix it with the four-sample regional VCF.
+
+**Parameters to change.** QUAL 20/30/40 and maximum site missingness 0.20/0.40. Run the baseline and the stated alternative in separate `outputs/challenge_week06/` files; do not overwrite validated results.
+
+### Steps
+
+1. Check VCF header and baseline record count.
+2. Compare QUAL ≥20/30/40 with maximum missing fraction 0.20/0.40.
+3. Save every filtered VCF in a new challenge folder.
+4. Compare retained counts and sample missingness.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `filter_sensitivity.tsv` and `filter_sensitivity.png` under `outputs/challenge_week06/`; the starter streams record counts to avoid six redundant copies of the large VCF.
+
+Validation and troubleshooting: Check output indices and record counts. If the expression is unsupported by the installed BCFtools, inspect its version and use equivalent documented VCFtools options.
+
+### Interpret the evidence
+
+Which parameter drives the largest reduction? How can ascertainment alter later PCA, diversity or FST?
+
+### Progressive hints
+
+1. Hint 1: distinguish record count from called genotype count.
+2. Hint 2: changing both parameters makes effects hard to attribute.
+
+### Advanced investigation
+
+Add genotype-level DP masking as a separate analysis and track missingness after masking.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit a prediction, filter grid, exact commands, interpretation and explain site versus genotype-level filtering. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Compare QUAL and site missingness filters on the population VCF; preserve the input and outputs separately.
+import shutil, subprocess, pandas as pd
+challenge_dir=OUT/"challenge_week06"; challenge_dir.mkdir(parents=True,exist_ok=True)
+vcf=next((DATA/"population_vcf").glob("*80SwEs.vcf.recode.vcf.gz")); bcftools=shutil.which("bcftools")
+if not bcftools: raise FileNotFoundError("BCFtools is required for this filter comparison.")
+rows=[]
+for qual in (20,30,40):
+    for missing in (0.20,0.40):
+        expression=f"QUAL>={qual} && F_MISSING<={missing}"
+        # Stream filtered VCF records to a line counter instead of writing six duplicate large VCFs.
+        proc=subprocess.Popen([bcftools,"view","-H","-i",expression,str(vcf)],stdout=subprocess.PIPE,text=True)
+        n=sum(1 for line in proc.stdout if line)
+        code=proc.wait()
+        if code: raise RuntimeError(f"BCFtools filter failed for {expression}")
+        rows.append({"QUAL_min":qual,"maximum_missing_fraction":missing,"retained_records":n,"expression":expression})
+result=pd.DataFrame(rows); result.to_csv(challenge_dir/"filter_sensitivity.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,ax=plt.subplots(figsize=(7,4))
+for missing,group in result.groupby("maximum_missing_fraction"): ax.plot(group.QUAL_min,group.retained_records,marker="o",label=f"max missing {missing:.0%}")
+ax.set(xlabel="Minimum site QUAL",ylabel="Retained variant records",title="Variant retention under site filters")
+ax.legend(); fig.tight_layout(); fig.savefig(challenge_dir/"filter_sensitivity.png",dpi=160); plt.close(fig)
+print(result.to_string(index=False))
+```

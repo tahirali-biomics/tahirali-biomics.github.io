@@ -1,0 +1,474 @@
+---
+pagetitle: "Week 07 · Plant Genomics in Practice"
+description: "Week 07: Where do the 80 population VCF samples come from?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">February · Weeks 5–8 · Week 07</div>
+<h1 id="week-title">Where do the 80 population VCF samples come from?</h1>
+<p class="lead">Audit exact IDs and join to the VCF population key and climate summary.</p>
+<div class="tag-row"><span class="tag">Population metadata</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_07.ipynb" download>Download week 07 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will validate VCF-header IDs against the VCF-specific population key, join that key to the climate table, and audit the separate Day 1 metadata crosswalk independently.
+
+## Biological question
+
+**Question:** Where do the 80 population VCF samples come from?
+
+**Working hypothesis/prediction:** If accession identifiers and metadata keys are harmonized, all 80 VCF samples should resolve to coordinates and climate rows; predict a complete join only after auditing each source key.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** The population key should assign 40 ESP and 40 SWE accessions and match the population VCF exactly.
+
+**Analysis and observed evidence:** The VCF header contains 80 sample IDs and matches the 80-row VCF-specific population key exactly (40 ESP, 40 SWE). Joining the key to the climate table yields 80/80 `both` rows. The separate Day 1 accession metadata has 76 rows: 22 IDs overlap the population key, 58 population-key IDs are absent from Day 1, and 54 Day 1 IDs are absent from the population set.
+
+**Interpretation and scientific inference:** The VCF-header → population-key check and population-key → climate-table join both pass. The Day 1 table is a distinct teaching dataset with a different accession selection; its ID differences do not indicate failure of either population-VCF join.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 8
+
+**Purpose and inputs:** Compare the actual VCF header to its population key, then join that population dataset to its climate table. The Day 1 accession table is audited separately because it is a different sample design.
+
+```python
+# Compare the VCF header, population key and climate table; inspect Day 1 metadata separately.
+# Load the software modules required by this chunk.
+import pandas as pd
+import subprocess
+# Read the VCF-specific 80-sample population key and drop a copied header row if present.
+pop_key = pd.read_csv(DATA / "population_vcf/pop1.txt", sep=r"\s+", names=["sample", "pop"], comment="#")
+pop_key = pop_key[pop_key["sample"] != "sample"].copy()
+# Read the sample IDs stored in the exact population VCF header.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+vcf_header_ids = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()
+# Preserve sample identifiers as strings and require one row per population-key accession.
+pop_key["sample"] = pop_key["sample"].astype(str)
+assert pop_key["sample"].is_unique and len(vcf_header_ids) == 80
+assert set(vcf_header_ids) == set(pop_key["sample"]), "VCF header and population key must match exactly"
+# Load the 80-row climate table and separate 76-row Day 1 teaching crosswalk.
+climate = pd.read_csv(DATA / "climate/climate_data_summary.csv", dtype={"sample": str})
+day1 = pd.read_csv(DATA / "day1_metadata/Accesions.csv", dtype={"sample": str})
+assert climate["sample"].is_unique and len(climate) == 80
+# Join the population key to climate; this is the population dataset used for the map.
+joined = pop_key.merge(climate, on=["sample", "pop"], how="outer", indicator=True)
+print("VCF header ↔ population key: 80/80 IDs match; groups:", pop_key["pop"].value_counts().to_dict())
+print("Population key ↔ climate:", joined["_merge"].value_counts().to_dict())
+# Audit Day 1 metadata separately; its different selection is not a failed VCF-climate join.
+print("Separate Day 1 crosswalk:", {"rows": len(day1), "shared_IDs": len(set(pop_key["sample"]) & set(day1["sample"])), "population_IDs_absent_from_Day1": len(set(pop_key["sample"]) - set(day1["sample"])), "Day1_IDs_absent_from_population": len(set(day1["sample"]) - set(pop_key["sample"]))})
+assert (joined["_merge"] == "both").all() and len(joined) == 80
+joined.to_csv(OUT / "week07_join_audit.csv", index=False)
+
+# Plot the verified location coordinates; points can overlap because accessions share sites.
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set fig, ax from the stated inputs and parameters.
+fig, ax = plt.subplots(figsize=(7,5))
+# Process each `(label, group)` from the displayed collection.
+for label, group in joined.groupby("pop"):
+    # Call `ax.scatter` with the arguments shown to complete this analysis step.
+    ax.scatter(group["lon"], group["lat"], label=label, alpha=0.8)
+# Call `ax.set` with the arguments shown to complete this analysis step.
+ax.set(xlabel="Longitude (degrees east)", ylabel="Latitude (degrees north)", title="Locations of the 80 VCF accessions")
+# Call `ax.legend` with the arguments shown to complete this analysis step.
+ax.legend(title="Population label"); fig.tight_layout(); fig.savefig(OUT/"week07_sample_locations.png", dpi=160)
+```
+
+
+**What the code and output support:** The VCF header and population key match 80/80 IDs; the key-to-climate join has 80/80 matches. The separate Day 1 metadata comparison reports 22 shared IDs, 58 population IDs absent from Day 1 and 54 Day 1 IDs absent from the population set. This independent crosswalk is not used to invalidate the climate join. The map locates the 80 joined climate records; geographic clustering can still confound climate and ancestry.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-07.png" alt="Geographic locations of the 80 accessions in the population VCF (40 Spanish and 40 Swedish), matched to their climate records.">
+<figcaption><strong>Figure 1.</strong> Geographic locations of the 80 accessions in the population VCF (40 Spanish and 40 Swedish), matched to their climate records.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week07_join_audit.csv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_07.R week07_join_audit.csv week07_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_07.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_07.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the map point shape by population while retaining colour. Explain whether this improves group distinction without changing the join or sample count.
+
+```r
+# Map the 80 VCF accessions after the VCF-key-to-climate-table join.
+# Usage: Rscript plot_week_07.R week07_join_audit.csv week07_accession_map.png
+args <- commandArgs(trailingOnly = TRUE) # Read joined metadata and output image paths.
+if (length(args) != 2) stop("Supply joined metadata CSV and output PNG paths.") # Require exact source table.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.csv(args[[1]], stringsAsFactors = FALSE) # Import one row per joined VCF accession.
+stopifnot(all(c("sample", "pop", "lon", "lat") %in% names(d)), nrow(d)==80) # Verify coordinates, labels and the expected 80 rows.
+p <- ggplot2::ggplot(d, ggplot2::aes(lon, lat, colour=pop)) + ggplot2::geom_point(size=2.2, alpha=.85) + ggplot2::labs(x="Longitude (degrees)", y="Latitude (degrees)", colour="Population", title="Locations of the 80 population-VCF accessions") + ggplot2::theme_classic() # Plot joined coordinates and the population-key label.
+ggplot2::ggsave(args[[2]], p, width=7, height=5, dpi=180) # Save the location map.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The VCF sample header matches the population key 80/80, and the key joins to the climate table 80/80 on sample and population. The map therefore describes the intended population dataset.
+
+**Alternative explanation or limitation:** The separate Day 1 metadata table has a different 76-accession design and overlaps only 22 IDs. Do not treat it as the population VCF metadata or use it to imply that the VCF-to-climate join failed. The map remains descriptive and does not fit a genotype–climate association.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+## Sample-design teaching references
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-03.png" alt="Sampling design and selection of biologically relevant defence genes before examining genomic differentiation.">
+<figcaption><strong>Figure 2.</strong> Sampling design and selection of biologically relevant defence genes before examining genomic differentiation.</figcaption>
+</figure>
+
+
+
+
+
+## Choose and check sample groups
+
+Open the [Arabidopsis 1001 Genomes Climate Explorer](https://tahirali-biomics2.shinyapps.io/arabidopsis-1001-climate/) for accession locations and the [Climate Data Explorer](https://tahirali-biomics2.shinyapps.io/climate-explorer-app/) to compare climate variables at selected coordinates. The URLs are confirmed by the course website’s source QMD, but live reachability could not be checked here. Use the course accession-to-SRA mapping for real sample requests; the presentation’s IDs are illustrative.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Count unmatched and duplicate IDs, then map matched coordinates.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz', 'population_vcf/pop1.txt', 'climate/climate_data_summary.csv', 'day1_metadata/Accesions.csv']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Validate the VCF header against the population key, join that key to the climate table, and audit Day 1 metadata separately.
+
+```python
+# Compare the VCF header, population key and climate table; inspect Day 1 metadata separately.
+# Load the software modules required by this chunk.
+import pandas as pd
+import subprocess
+# Read the VCF-specific 80-sample population key and drop a copied header row if present.
+pop_key = pd.read_csv(DATA / "population_vcf/pop1.txt", sep=r"\s+", names=["sample", "pop"], comment="#")
+pop_key = pop_key[pop_key["sample"] != "sample"].copy()
+# Read the sample IDs stored in the exact population VCF header.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+vcf_header_ids = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()
+# Preserve sample identifiers as strings and require one row per population-key accession.
+pop_key["sample"] = pop_key["sample"].astype(str)
+assert pop_key["sample"].is_unique and len(vcf_header_ids) == 80
+assert set(vcf_header_ids) == set(pop_key["sample"]), "VCF header and population key must match exactly"
+# Load the 80-row climate table and separate 76-row Day 1 teaching crosswalk.
+climate = pd.read_csv(DATA / "climate/climate_data_summary.csv", dtype={"sample": str})
+day1 = pd.read_csv(DATA / "day1_metadata/Accesions.csv", dtype={"sample": str})
+assert climate["sample"].is_unique and len(climate) == 80
+# Join the population key to climate; this is the population dataset used for the map.
+joined = pop_key.merge(climate, on=["sample", "pop"], how="outer", indicator=True)
+print("VCF header ↔ population key: 80/80 IDs match; groups:", pop_key["pop"].value_counts().to_dict())
+print("Population key ↔ climate:", joined["_merge"].value_counts().to_dict())
+# Audit Day 1 metadata separately; its different selection is not a failed VCF-climate join.
+print("Separate Day 1 crosswalk:", {"rows": len(day1), "shared_IDs": len(set(pop_key["sample"]) & set(day1["sample"])), "population_IDs_absent_from_Day1": len(set(pop_key["sample"]) - set(day1["sample"])), "Day1_IDs_absent_from_population": len(set(day1["sample"]) - set(pop_key["sample"]))})
+assert (joined["_merge"] == "both").all() and len(joined) == 80
+joined.to_csv(OUT / "week07_join_audit.csv", index=False)
+
+# Plot the verified location coordinates; points can overlap because accessions share sites.
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set fig, ax from the stated inputs and parameters.
+fig, ax = plt.subplots(figsize=(7,5))
+# Process each `(label, group)` from the displayed collection.
+for label, group in joined.groupby("pop"):
+    # Call `ax.scatter` with the arguments shown to complete this analysis step.
+    ax.scatter(group["lon"], group["lat"], label=label, alpha=0.8)
+# Call `ax.set` with the arguments shown to complete this analysis step.
+ax.set(xlabel="Longitude (degrees east)", ylabel="Latitude (degrees north)", title="Locations of the 80 VCF accessions")
+# Call `ax.legend` with the arguments shown to complete this analysis step.
+ax.legend(title="Population label"); fig.tight_layout(); fig.savefig(OUT/"week07_sample_locations.png", dpi=160)
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>climate_data_summary.csv</span> <span class="status-pending">Official WorldClim reconstruction verified locally; hosted Colab check pending</span></li>
+<li><span>Accesions.csv</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_07.ipynb" download>Download week 07 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** Do the VCF header, population key and climate table describe the same 80 accessions?
+
+**Prediction before analysis.** Predict whether each population VCF ID has a population and climate record, and separately predict the overlap with the smaller Day 1 crosswalk.
+
+**Inputs and checkpoints.** VCF sample header, `population_vcf/pop1.txt`, `climate/climate_data_summary.csv`, and separate `day1_metadata/Accesions.csv`.
+
+**Parameters to change.** join key (sample only vs sample+population) as audit, never silently change canonical IDs. Run the baseline and the stated alternative in separate `outputs/challenge_week07/` files; do not overwrite validated results.
+
+### Steps
+
+1. Compare exact VCF-header IDs to population-key IDs.
+2. Join key to climate with sample and population.
+3. Report matched and unmatched counts.
+4. Audit Day 1 IDs separately; do not call this a failed population-climate join.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `join_counts.tsv` and a join audit under `outputs/challenge_week07/`.
+
+Validation and troubleshooting: Require no duplicate IDs in key/climate and preserve string IDs. Investigate leading zeros/whitespace before changing identifiers.
+
+### Interpret the evidence
+
+Which sampling units remain after each join? Could incomplete crosswalk overlap bias a later analysis?
+
+### Progressive hints
+
+1. Hint 1: there are three different comparisons.
+2. Hint 2: a different Day 1 sample design is not a VCF join failure.
+
+### Advanced investigation
+
+Compare complete-case results with an explicit inclusion table; do not impute missing records.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit each key, count table, one verified map or table, interpretation and the distinct role of Day 1 metadata. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Rebuild the two population-data joins and audit the separate Day 1 crosswalk.
+import pandas as pd, subprocess
+challenge_dir=OUT/"challenge_week07"; challenge_dir.mkdir(parents=True,exist_ok=True)
+key=pd.read_csv(DATA/"population_vcf/pop1.txt",sep=r"\s+",names=["sample","pop"],comment="#",dtype=str); key=key[key["sample"]!="sample"]
+climate=pd.read_csv(DATA/"climate/climate_data_summary.csv",dtype={"sample":str})
+day1=pd.read_csv(DATA/"day1_metadata/Accesions.csv",dtype={"sample":str})
+vcf=next((DATA/"population_vcf").glob("*80SwEs.vcf.recode.vcf.gz")); header=set(subprocess.check_output(["bcftools","query","-l",str(vcf)],text=True).splitlines())
+assert header==set(key["sample"])
+joined=key.merge(climate,on=["sample","pop"],how="outer",indicator=True); audit=joined["_merge"].value_counts().rename_axis("status").reset_index(name="n")
+sample_only=key.merge(climate,on="sample",how="outer",indicator=True,suffixes=("_key","_climate"))
+pd.DataFrame([{"join":"sample_and_population","matched":int((joined._merge=="both").sum()),"left_only":int((joined._merge=="left_only").sum()),"right_only":int((joined._merge=="right_only").sum())},{"join":"sample_only_audit","matched":int((sample_only._merge=="both").sum()),"left_only":int((sample_only._merge=="left_only").sum()),"right_only":int((sample_only._merge=="right_only").sum())}]).to_csv(challenge_dir/"join_key_sensitivity.tsv",sep="\t",index=False)
+audit.to_csv(challenge_dir/"join_counts.tsv",sep="\t",index=False)
+print("VCF/key exact IDs:",len(header),"; key/climate:",audit.to_dict("records"),"; distinct Day1 IDs:",day1["sample"].nunique())
+```

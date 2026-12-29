@@ -1,0 +1,642 @@
+---
+pagetitle: "Week 05 · Plant Genomics in Practice"
+description: "Week 05: Which apparent differences have enough read evidence?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">February · Weeks 5–8 · Week 05</div>
+<h1 id="week-title">Which apparent differences have enough read evidence?</h1>
+<p class="lead">Jointly call the four read samples using BCFtools.</p>
+<div class="tag-row"><span class="tag">Joint variant calling</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_05.ipynb" download>Download week 05 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will inspect BCFtools joint calls, read genotype depth and quality fields, and distinguish a supported genotype from a low-read or missing call.
+
+## Biological question
+
+**Question:** Which apparent differences have enough read evidence?
+
+**Working hypothesis/prediction:** Among four accessions, predict that read-supported non-reference genotype counts will differ with depth and biological variation; a site in the joint VCF is not automatically a reliable genotype in every sample.
+
+**Prediction:** A credible genotype should agree with read depth and allele-depth support. This four-sample regional callset is separate from the 80-accession population VCF.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** A credible genotype should have read support and mapping quality consistent with the call.
+
+**Analysis and observed evidence:** BCFtools generated the four-sample regional VCF; 3,081 variant rows were recorded in the verified output.
+
+**Interpretation and scientific inference:** A small-region callset demonstrates the evidence chain but is not the 80-accession population VCF used in later analyses.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Jointly call all four BAMs together; the four names come from week 4 read groups. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Jointly call all four BAMs together; the four names come from week 4 read groups.
+# This creates a regional demonstration VCF, not the separate 80-accession population VCF.
+# Load the software modules required by this chunk.
+import subprocess
+# Set reference from the stated inputs and parameters.
+reference = DATA / "reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta"
+# Set bam_dir from the stated inputs and parameters.
+bam_dir = OUT / "alignment"
+# Set bam_paths from the stated inputs and parameters.
+bam_paths = [bam_dir / f"{sample}.sorted.bam" for sample in ["1254", "1552", "6971", "9520"]]
+# Choose the appropriate branch using the stated condition.
+if not all(path.exists() for path in bam_paths):
+    # The release checkpoint folder uses the exact sorted BAM names recorded in the manifest.
+    checkpoint_roots = [Path("checkpoints/week04/alignment")]
+    checkpoint = next((folder for folder in checkpoint_roots if all((folder / f"{sample}.sorted.bam").is_file() for sample in ["1254", "1552", "6971", "9520"])), None)
+    if checkpoint is None:
+        raise FileNotFoundError("Run Week 4 sequentially or provide all four SHA-256-verified Week 4 sorted BAM checkpoints under checkpoints/week04/alignment/.")
+    bam_paths = [checkpoint / f"{sample}.sorted.bam" for sample in ["1254", "1552", "6971", "9520"]]
+# Verify the four sorted BAM inputs even when they came from the sequential Week 4 output folder.
+for bam_path in bam_paths:
+    verify_manifest_file(bam_path, f"checkpoints/week04/alignment/{bam_path.name}")
+
+# Set output_vcf from the stated inputs and parameters.
+output_vcf = OUT / "week05_four_sample_calls.vcf.gz"
+# BCFtools mpileup -q is minimum mapping quality; -Q is minimum base quality.
+# FORMAT/DP and FORMAT/AD retain read-depth and allele-depth evidence per genotype.
+# Set mpileup from the stated inputs and parameters.
+mpileup = ["bcftools", "mpileup", "-f", str(reference), "-q", "20", "-Q", "20",
+           "-a", "FORMAT/DP,FORMAT/AD", "-Ou", *map(str, bam_paths)]
+# Set caller from the stated inputs and parameters.
+caller = ["bcftools", "call", "-m", "-v", "-Oz", "-o", str(output_vcf)]
+# Use the displayed resource/context for the following operations.
+with subprocess.Popen(mpileup, stdout=subprocess.PIPE) as pileup:
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(caller, stdin=pileup.stdout, check=True)
+    # Call `pileup.stdout.close` with the arguments shown to complete this analysis step.
+    pileup.stdout.close()
+    # Choose the appropriate branch using the stated condition.
+    if pileup.wait() != 0:
+        # Stop with an explicit error because a required assumption failed.
+        raise RuntimeError("bcftools mpileup failed; check the reference and BAM indexes.")
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bcftools", "index", "-f", str(output_vcf)], check=True)
+# Report the validated value or result for the learner to inspect.
+print("Joint-called sample names:", subprocess.check_output(["bcftools", "query", "-l", str(output_vcf)], text=True).splitlines())
+# Report the validated value or result for the learner to inspect.
+print("Variant records:", subprocess.check_output(["bcftools", "index", "-n", str(output_vcf)], text=True).strip())
+```
+
+
+**What the code and output support:** The commands call variants jointly for the four local BAMs. The displayed support plot counts called non-reference genotypes; it is not the 80-accession population VCF.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-05.png" alt="Non-reference genotype counts for four accessions in the regional joint VCF. Compare these counts with depth and genotype support before interpreting genetic differences.">
+<figcaption><strong>Figure 1.</strong> Non-reference genotype counts for four accessions in the regional joint VCF. Compare these counts with depth and genotype support before interpreting genetic differences.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week05_gt_dp_ad_example.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_05.R week05_gt_dp_ad_example.tsv week05_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_05.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_05.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Switch the read-depth bars to a log scale, then explain which low-support calls become easier to distinguish and why GT alone is insufficient.
+
+```r
+# Display genotype and read support for the verified four-sample regional VCF record.
+# Usage: Rscript plot_week_05.R week05_gt_dp_ad_example.tsv week05_read_support.png
+args <- commandArgs(trailingOnly = TRUE) # Read input and output paths from the command line.
+if (length(args) != 2) stop("Supply GT/DP/AD TSV and output PNG paths.") # Require the notebook's record table.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import the regional record's GT, DP and AD fields.
+stopifnot(all(c("sample", "GT", "DP", "AD") %in% names(d))) # Verify genotype and read-depth columns.
+ad <- do.call(rbind, strsplit(d$AD, ",", fixed=TRUE)) # Split REF,ALT read counts into two numeric columns.
+d$REF_reads <- as.numeric(ad[,1]); d$ALT_reads <- as.numeric(ad[,2]) # Convert allele depths for plotting.
+l <- rbind(data.frame(sample=d$sample, allele="REF", reads=d$REF_reads), data.frame(sample=d$sample, allele="ALT", reads=d$ALT_reads)) # Reshape counts while preserving sample and allele identity.
+p <- ggplot2::ggplot(l, ggplot2::aes(sample, reads, fill=allele)) + ggplot2::geom_col() + ggplot2::labs(x="Accession", y="Read depth (reads)", fill="Allele", title="Read support at one regional variant") + ggplot2::theme_classic() # Show read support; GT remains available in the table for interpretation.
+ggplot2::ggsave(args[[2]], p, width=7, height=5, dpi=180) # Save the labelled read-support plot.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The four samples have different non-reference genotype counts (1254: 1,594; 1552: 1,523; 6971: 2,177; 9520: 2,199), showing that the joint call set does not give identical evidence per accession.
+
+**Alternative explanation or limitation:** These are counts from a small, selected Chr4 region and depend on mapping, genotype likelihoods, and call settings; they are not genome-wide diversity estimates.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+
+
+
+## Verified genotype and read-support example
+
+The first record in the actual four-sample regional BCFtools VCF is `4:30 A>G`. `GT` is the called genotype, `DP` is total read depth, and `AD` is reference,alternate read depth. The table is from the local VCF output (BCFtools 1.15.1); it is an example of read support, not a population-wide estimate.
+
+| Sample | GT | DP (reads) | AD (REF, ALT reads) |
+|---|---:|---:|---:|
+| 1254 | 0/0 | 9 | 9,0 |
+| 1552 | 0/0 | 2 | 2,0 |
+| 6971 | 1/1 | 3 | 0,3 |
+| 9520 | 0/1 | 2 | 1,1 |
+
+The low depths for three samples make these calls uncertain even though GT is present. AD exposes the evidence behind the genotype; this single site does not validate all calls or imply a population difference. The notebook writes the same fields to `week05_gt_dp_ad_example.tsv`.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Inspect one genotype and its read support; keep FASTQ track separate from the 80-sample VCF.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['bwa=0.7.17', 'samtools=1.23', 'bcftools=1.23.1']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** Print the installed conventional tool versions before using them. A missing executable is a blocker; do not silently switch methods.
+
+```python
+# Print the installed conventional tool versions before using them.
+# A missing executable is a blocker; do not silently switch methods.
+# Process each `(tool, args)` from the displayed collection.
+for tool, args in [("bwa", []), ("samtools", ["--version"]), ("bcftools", ["--version"])]:
+    # Set result from the stated inputs and parameters.
+    result = subprocess.run([tool, *args], capture_output=True, text=True)
+    # Report the validated value or result for the learner to inspect.
+    print(tool, "exit", result.returncode, (result.stdout or result.stderr).splitlines()[:2])
+    # Set tool_text from the stated inputs and parameters.
+    tool_text = result.stdout + result.stderr
+    # BWA prints its version banner and returns status 1 when invoked without an input; recognize that as available.
+    # Set available from the stated inputs and parameters.
+    available = result.returncode == 0 or (tool == "bwa" and "Version:" in tool_text)
+    # Choose the appropriate branch using the stated condition.
+    if not available:
+        # Report the validated value or result for the learner to inspect.
+        print("BLOCKED: install and pin this tool before continuing.")
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Jointly call all four BAMs together; the four names come from week 4 read groups. This creates a regional demonstration VCF, not the separate 80-accession population VCF.
+
+```python
+# Jointly call all four BAMs together; the four names come from week 4 read groups.
+# This creates a regional demonstration VCF, not the separate 80-accession population VCF.
+# Load the software modules required by this chunk.
+import subprocess
+# Set reference from the stated inputs and parameters.
+reference = DATA / "reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta"
+# Set bam_dir from the stated inputs and parameters.
+bam_dir = OUT / "alignment"
+# Set bam_paths from the stated inputs and parameters.
+bam_paths = [bam_dir / f"{sample}.sorted.bam" for sample in ["1254", "1552", "6971", "9520"]]
+# Choose the appropriate branch using the stated condition.
+if not all(path.exists() for path in bam_paths):
+    # The release checkpoint folder uses the exact sorted BAM names recorded in the manifest.
+    checkpoint_roots = [Path("checkpoints/week04/alignment")]
+    checkpoint = next((folder for folder in checkpoint_roots if all((folder / f"{sample}.sorted.bam").is_file() for sample in ["1254", "1552", "6971", "9520"])), None)
+    if checkpoint is None:
+        raise FileNotFoundError("Run Week 4 sequentially or provide all four SHA-256-verified Week 4 sorted BAM checkpoints under checkpoints/week04/alignment/.")
+    bam_paths = [checkpoint / f"{sample}.sorted.bam" for sample in ["1254", "1552", "6971", "9520"]]
+# Verify the four sorted BAM inputs even when they came from the sequential Week 4 output folder.
+for bam_path in bam_paths:
+    verify_manifest_file(bam_path, f"checkpoints/week04/alignment/{bam_path.name}")
+
+# Set output_vcf from the stated inputs and parameters.
+output_vcf = OUT / "week05_four_sample_calls.vcf.gz"
+# BCFtools mpileup -q is minimum mapping quality; -Q is minimum base quality.
+# FORMAT/DP and FORMAT/AD retain read-depth and allele-depth evidence per genotype.
+# Set mpileup from the stated inputs and parameters.
+mpileup = ["bcftools", "mpileup", "-f", str(reference), "-q", "20", "-Q", "20",
+           "-a", "FORMAT/DP,FORMAT/AD", "-Ou", *map(str, bam_paths)]
+# Set caller from the stated inputs and parameters.
+caller = ["bcftools", "call", "-m", "-v", "-Oz", "-o", str(output_vcf)]
+# Use the displayed resource/context for the following operations.
+with subprocess.Popen(mpileup, stdout=subprocess.PIPE) as pileup:
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(caller, stdin=pileup.stdout, check=True)
+    # Call `pileup.stdout.close` with the arguments shown to complete this analysis step.
+    pileup.stdout.close()
+    # Choose the appropriate branch using the stated condition.
+    if pileup.wait() != 0:
+        # Stop with an explicit error because a required assumption failed.
+        raise RuntimeError("bcftools mpileup failed; check the reference and BAM indexes.")
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bcftools", "index", "-f", str(output_vcf)], check=True)
+# Report the validated value or result for the learner to inspect.
+print("Joint-called sample names:", subprocess.check_output(["bcftools", "query", "-l", str(output_vcf)], text=True).splitlines())
+# Report the validated value or result for the learner to inspect.
+print("Variant records:", subprocess.check_output(["bcftools", "index", "-n", str(output_vcf)], text=True).strip())
+```
+
+
+### Notebook code cell 7
+
+**Purpose:** Inspect one real VCF record without printing the entire file.
+
+```python
+# Parse the first real four-sample VCF record into genotype and read-support fields.
+import pandas as pd
+
+# Ask BCFtools for the first VCF record; this preserves the original FORMAT/sample fields.
+record = subprocess.check_output(["bcftools", "view", "-H", str(output_vcf)], text=True).splitlines()[0]
+fields = record.split("\t")
+format_names = fields[8].split(":")
+
+# Confirm the three evidence fields were retained by mpileup/call.
+required = {"GT", "DP", "AD"}
+if not required.issubset(format_names):
+    raise ValueError(f"Required FORMAT fields missing: {required - set(format_names)}")
+
+# Map each sample's colon-separated FORMAT values by its VCF header sample name.
+sample_names = subprocess.check_output(["bcftools", "query", "-l", str(output_vcf)], text=True).splitlines()
+rows = []
+for sample_name, sample_text in zip(sample_names, fields[9:]):
+    values = dict(zip(format_names, sample_text.split(":")))
+    rows.append({"sample": sample_name, "GT": values["GT"], "DP": int(values["DP"]), "AD": values["AD"]})
+example = pd.DataFrame(rows)
+example.insert(0, "record", f"{fields[0]}:{fields[1]} {fields[3]}>{fields[4]}")
+example.to_csv(OUT / "week05_gt_dp_ad_example.tsv", sep="\t", index=False)
+print("Verified first joint-called variant; GT is genotype, DP is total depth, AD is REF,ALT read counts.")
+print(example.to_string(index=False))
+```
+
+
+### Notebook code cell 8
+
+**Purpose:** Inspect one real VCF record without printing the entire file.
+
+```python
+# Check that the generated evidence table has four samples and nonnegative read depths.
+example = pd.read_csv(OUT / "week05_gt_dp_ad_example.tsv", sep="\t")
+assert len(example) == 4 and example["sample"].is_unique
+assert example["DP"].ge(0).all()
+assert example["AD"].str.fullmatch(r"\d+,\d+").all()
+print("PASS: four unique samples; GT, total DP, and REF,ALT AD fields are present.")
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+**Reusable checkpoint:** Sequential runs use Week 4’s `outputs/alignment/`. A standalone Week 5 can use the four sorted BAMs under `checkpoints/week04/alignment/`, with checksums in the shared manifest. These BAMs are derived from the four-sample regional FASTQ track, not the 80-accession population VCF. Public checkpoint URLs remain **In preparation**.
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_05.ipynb" download>Download week 05 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** Do genotype, DP and AD jointly support the calls at selected regional sites?
+
+**Prediction before analysis.** Predict whether high-DP calls will usually have stronger allele-depth support and identify where a heterozygous label may be uncertain.
+
+**Inputs and checkpoints.** Week 5 four-sample joint-call VCF from the four-FASTQ regional track; FORMAT GT/DP/AD.
+
+**Parameters to change.** site count (up to 500) and minimum DP for review only. Run the baseline and the stated alternative in separate `outputs/challenge_week05/` files; do not overwrite validated results.
+
+### Steps
+
+1. Inspect at most the first 500 variant records.
+2. Extract GT, DP and AD for all four samples.
+3. Select three sites with contrasting support.
+4. State a call/no-call rationale without reclassifying the full VCF.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `gt_dp_ad_review.tsv` under `outputs/challenge_week05/` plus a selected-site table.
+
+Validation and troubleshooting: Require four sample columns and nonnegative DP/AD; check AD sum against DP cautiously because caller conventions and missing alleles can differ.
+
+### Interpret the evidence
+
+Do genotype labels agree with read support? Could mapping bias, low depth or allele balance explain discordance?
+
+### Progressive hints
+
+1. Hint 1: GT is the genotype representation, DP is depth, AD is allele-specific support.
+2. Hint 2: do not infer confidence from GT alone.
+
+### Advanced investigation
+
+Compare allelic balance across all called heterozygotes and stratify by depth.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit the selected records, prediction, evidence table, decisions, limitation of the small regional data and one alternative. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Inspect FORMAT GT, DP and AD for up to 500 regional variants and retain contrasting examples.
+import gzip, pandas as pd
+challenge_dir=OUT/"challenge_week05"; challenge_dir.mkdir(parents=True,exist_ok=True)
+vcf=OUT/"week05_four_sample_calls.vcf.gz"
+if not vcf.is_file(): raise FileNotFoundError("Run Week 5 joint calling or provide its verified four-sample VCF checkpoint.")
+rows=[]
+with gzip.open(vcf,"rt") as handle:
+    for line in handle:
+        if line.startswith("#CHROM"):
+            samples=line.rstrip().split("\t")[9:]; continue
+        if line.startswith("#"): continue
+        fields=line.rstrip().split("\t"); fmt=fields[8].split(":")
+        if not {"GT","DP","AD"}.issubset(fmt): continue
+        for sample,raw in zip(samples,fields[9:]):
+            value=dict(zip(fmt,raw.split(":")))
+            rows.append({"CHROM":fields[0],"POS":fields[1],"QUAL":fields[5],"sample":sample,"GT":value.get("GT"),"DP":value.get("DP"),"AD":value.get("AD")})
+        if len(rows)>=2000: break
+out=pd.DataFrame(rows); out.to_csv(challenge_dir/"gt_dp_ad_review.tsv",sep="\t",index=False)
+# Compare two declared record limits while keeping the VCF, samples and field definitions fixed.
+site_n=out[["CHROM","POS"]].drop_duplicates().shape[0]
+checks=[]
+for limit in (min(250,site_n),min(500,site_n)):
+    view=out[out.POS.astype(int).isin(out[["CHROM","POS"]].drop_duplicates().head(limit).POS.astype(int))]
+    checks.append({"site_limit":limit,"sample_site_rows":len(view),"heterozygous_calls":int(view.GT.isin(["0/1","1/0","0|1","1|0"]).sum()),"median_DP":pd.to_numeric(view.DP,errors="coerce").median()})
+pd.DataFrame(checks).to_csv(challenge_dir/"site_limit_support_sensitivity.tsv",sep="\t",index=False)
+assert set(["GT","DP","AD"]).issubset(out.columns) and out["sample"].nunique()==4
+print("Rows:",len(out),"; GT classes:",out.GT.value_counts(dropna=False).to_dict())
+```

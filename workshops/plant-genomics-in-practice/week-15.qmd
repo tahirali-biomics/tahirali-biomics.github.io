@@ -1,0 +1,4077 @@
+---
+pagetitle: "Week 15 · Plant Genomics in Practice"
+description: "Week 15: Do enriched functions improve the interpretation?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">April · Weeks 13–16 · Week 15</div>
+<h1 id="week-title">Do enriched functions improve the interpretation?</h1>
+<p class="lead">Test GO enrichment with a defined tested-gene universe.</p>
+<div class="tag-row"><span class="tag">Functional context</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_15.ipynb" download>Download week 15 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will audit the TAIR10 gene universe and GO mapping, compare Fisher top-set enrichment with full-ranking KS, and diagnose gene-score/annotation biases.
+
+## Biological question
+
+**Question:** Do enriched functions improve the interpretation?
+
+**Working hypothesis/prediction:** If high gene-level differentiation is associated with shared functions, GO terms should shift toward larger STACKS maximum SNP FST scores relative to genes eligible for annotation. This is a genome-wide exploratory follow-up, not the primary prespecified defence-window test.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** This is a distinct genome-wide functional follow-up, not a test of the original defence-window hypothesis. The PDF compares top-5% Fisher enrichment with a full-ranking KS test.
+
+**Analysis and observed evidence:** STACKS AMOVA FST was aggregated to 22,914 TAIR10 genes; 21,804 were GO-BP feasible. Fisher: 0/2,412 BH-significant; full-ranking KS: 17/2,412 BH-significant.
+
+**Interpretation and scientific inference:** The KS terms generate hypotheses about function; they do not prove adaptation. Maximum-FST/SNP-count correlation (rho=0.4581), LD, annotation and clustering are limitations.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Biological question: which genes contain differentiated SNPs, and what functions associate with those scores? The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Biological question: which genes contain differentiated SNPs, and what functions associate with those scores?
+# This reproduces the QBIO305 Part 2 distinction: genome-wide gene ranking is exploratory functional follow-up,
+# separate from the primary defence-window versus background mean-FST hypothesis tested in Week 12/13.
+# Load the software modules required by this chunk.
+import math, re, shutil, subprocess
+# Load the software modules required by this chunk.
+import pandas as pd
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"  # Fixed filtered VCF used by this week's gene scan.
+# Set popmap_source from the stated inputs and parameters.
+popmap_source = DATA / "population_vcf/pop1.txt"  # Use the 80-sample VCF-specific population key.
+# Set annotation from the stated inputs and parameters.
+annotation = DATA / "annotation/GFF_final_with_annotation_corrected.tsv"  # Corrected TAIR10 transcript annotation used for gene spans.
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(popmap_source, sep="\t", dtype=str)  # Read sample IDs and their ESP/SWE labels without numeric conversion.
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP": 40, "SWE": 40}  # Require 40 unique samples per group.
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()  # Read the exact VCF sample list.
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"])  # Require exact sample-key agreement before population statistics.
+# Set popmap from the stated inputs and parameters.
+popmap = OUT / "week15_stacks_popmap.tsv"  # Stacks expects a headerless two-column population map.
+# Call `meta[['sample', 'pop']].to_csv` with the arguments shown to complete this analysis step.
+meta[["sample", "pop"]].to_csv(popmap, sep="\t", index=False, header=False)  # Write the validated Stacks population map.
+# Set populations from the stated inputs and parameters.
+populations = shutil.which("populations")  # Find the STACKS populations executable.
+# Choose the appropriate branch using the stated condition.
+if not populations: raise FileNotFoundError("STACKS populations is required; skipped software is not an analysis.")  # Fail explicitly instead of substituting or silently skipping.
+# Set version_run from the stated inputs and parameters.
+version_run = subprocess.run([populations, "--version"], capture_output=True, text=True, check=False)  # Capture Stacks version text even though --version may return nonzero.
+# Set stacks_version from the stated inputs and parameters.
+stacks_version = (version_run.stdout + version_run.stderr).strip()  # Combine stdout/stderr because this informational option writes to either stream.
+# Validate this input or result condition before proceeding.
+assert "2.67" in stacks_version, f"This tested workflow expects STACKS 2.67, found {stacks_version}"  # Match the locally executed version.
+# Set stacks_out from the stated inputs and parameters.
+stacks_out = OUT / "week15_stacks"  # Keep the large Stacks outputs in the session output folder.
+# Call `stacks_out.mkdir` with the arguments shown to complete this analysis step.
+stacks_out.mkdir(parents=True, exist_ok=True)  # Create that folder when running from a fresh Colab session.
+# Set command from the stated inputs and parameters.
+command = [populations, "-V", str(source_vcf), "-M", str(popmap), "-O", str(stacks_out), "--fstats", "-p", "2", "-t", "8"]  # Request unsmoothed SNP AMOVA FST for loci represented in both populations.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(command, check=True)  # Run Stacks and stop on a nonzero exit status.
+# Set stacks_file from the stated inputs and parameters.
+stacks_file = next(stacks_out.glob("*.fst_SWE-ESP.tsv"))  # Find the pairwise F-statistics table for SWE and ESP.
+# Use the displayed resource/context for the following operations.
+with stacks_file.open() as handle: stacks_header = handle.readline().lstrip("# ").rstrip().split("\t")  # Parse the comment-prefixed Stacks header.
+# Set stacks from the stated inputs and parameters.
+stacks = pd.read_csv(stacks_file, sep="\t", comment="#", names=stacks_header)  # Load site-level STACKS estimates.
+# Set stacks from the stated inputs and parameters.
+stacks = stacks.rename(columns={"Chr":"CHROM", "BP":"POS", "AMOVA Fst":"STACKS_AMOVA_FST"})[["CHROM", "POS", "STACKS_AMOVA_FST"]]  # Use the unsmoothed AMOVA FST field and exact site coordinates.
+# Set the requested value from the stated inputs and parameters.
+stacks["STACKS_AMOVA_FST"] = pd.to_numeric(stacks["STACKS_AMOVA_FST"], errors="coerce")  # Convert numeric text and represent non-estimates as missing.
+# Set stacks from the stated inputs and parameters.
+stacks = stacks[stacks["STACKS_AMOVA_FST"].map(math.isfinite)].copy()  # Keep only finite FST values for gene scoring.
+# Set site_bed from the stated inputs and parameters.
+site_bed = OUT / "week15_stacks_fst_sites.bed"  # BED coordinates are 0-based, half-open; VCF positions are 1-based.
+# Use the displayed resource/context for the following operations.
+with site_bed.open("w") as handle:  # Write four BED columns: chromosome, start, end, and FST score.
+    # Process each `row` from the displayed collection.
+    for row in stacks.itertuples(index=False):  # Iterate over each finite STACKS FST site.
+        # Set chromosome from the stated inputs and parameters.
+        chromosome = str(int(float(row.CHROM)))  # Normalize numeric chromosome labels to 1–5.
+        # Choose the appropriate branch using the stated condition.
+        if chromosome not in {"1", "2", "3", "4", "5"}: continue  # Exclude non-nuclear/non-TAIR10 contigs from this defined analysis.
+        # Set position from the stated inputs and parameters.
+        position = int(row.POS)  # Keep the VCF 1-based position as an integer.
+        # Call `handle.write` with the arguments shown to complete this analysis step.
+        handle.write(f"{chromosome}\t{position-1}\t{position}\t{row.STACKS_AMOVA_FST:.10g}\n")  # Convert POS to 0-based BED and write FST.
+# Set annotation_table from the stated inputs and parameters.
+annotation_table = pd.read_csv(annotation, sep="\t", dtype=str)  # Read the full corrected TAIR10 transcript table.
+# Set transcripts from the stated inputs and parameters.
+transcripts = annotation_table.loc[annotation_table["V3"].str.lower() == "mrna"]  # Restrict the gene-span build to transcript rows.
+# Set gene_bounds from the stated inputs and parameters.
+gene_bounds = {}  # Store the outer transcript coordinates for each TAIR locus.
+# Process each `row` from the displayed collection.
+for row in transcripts.itertuples(index=False):  # Merge transcript isoforms to one locus interval.
+    # Set chromosome from the stated inputs and parameters.
+    chromosome = re.sub(r"^Chr", "", row.V1, flags=re.I)  # Normalize reference names such as Chr1 to 1.
+    # Set parent from the stated inputs and parameters.
+    parent = re.search(r"(?:^|;)Parent=([^;]+)", row.V9)  # Extract the TAIR locus from the GFF Parent attribute.
+    # Choose the appropriate branch using the stated condition.
+    if chromosome not in {"1", "2", "3", "4", "5"} or not parent: continue  # Keep only parseable nuclear TAIR10 genes.
+    # Set gene_id from the stated inputs and parameters.
+    gene_id = parent.group(1).split(",")[0].split(".")[0]  # Remove transcript suffixes to retain the TAIR locus ID.
+    # Set start, end from the stated inputs and parameters.
+    start, end = int(row.V4), int(row.V5)  # Read the 1-based inclusive transcript coordinates.
+    # Choose the appropriate branch using the stated condition.
+    if gene_id not in gene_bounds: gene_bounds[gene_id] = [chromosome, start, end]  # Initialize the gene's outer interval.
+    else:  # Expand the locus span to include all transcript isoforms.
+        # Validate this input or result condition before proceeding.
+        assert gene_bounds[gene_id][0] == chromosome  # A single TAIR locus must not cross chromosomes.
+        # Set the requested value from the stated inputs and parameters.
+        gene_bounds[gene_id][1] = min(gene_bounds[gene_id][1], start)  # Retain the smallest transcript start.
+        # Set the requested value from the stated inputs and parameters.
+        gene_bounds[gene_id][2] = max(gene_bounds[gene_id][2], end)  # Retain the largest transcript end.
+# Set gene_bed from the stated inputs and parameters.
+gene_bed = OUT / "week15_TAIR10_gene_spans.bed"  # Name the merged gene intervals for BEDtools.
+# Use the displayed resource/context for the following operations.
+with gene_bed.open("w") as handle:  # Write chromosome, 0-based start, half-open end, and TAIR gene ID.
+    # Process each `(gene_id, (chromosome, start, end))` from the displayed collection.
+    for gene_id, (chromosome, start, end) in sorted(gene_bounds.items(), key=lambda item: (int(item[1][0]), item[1][1])):  # Sort by chromosome and start.
+        # Call `handle.write` with the arguments shown to complete this analysis step.
+        handle.write(f"{chromosome}\t{start-1}\t{end}\t{gene_id}\n")  # Convert 1-based inclusive GFF start to 0-based BED start.
+# Set overlap from the stated inputs and parameters.
+overlap = OUT / "week15_stacks_fst_gene_overlaps.tsv"  # Save exact SNP-to-gene overlap rows for audit.
+# Use the displayed resource/context for the following operations.
+with overlap.open("w") as handle:  # Route BEDtools output into the named table.
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(["bedtools", "intersect", "-a", str(site_bed), "-b", str(gene_bed), "-wa", "-wb"], stdout=handle, check=True)  # Intersect SNP points with merged TAIR10 gene spans.
+# Set columns from the stated inputs and parameters.
+columns = ["snp_chr", "snp_start0", "snp_end0", "STACKS_AMOVA_FST", "gene_chr", "gene_start0", "gene_end0", "gene_id"]  # Name all BEDtools columns explicitly.
+# Set links from the stated inputs and parameters.
+links = pd.read_csv(overlap, sep="\t", names=columns)  # Read one row for every FST SNP overlapping a gene.
+# Set gene_summary from the stated inputs and parameters.
+gene_summary = links.groupby("gene_id")["STACKS_AMOVA_FST"].agg(n_fst_snps="count", max_FST="max", mean_FST="mean", median_FST="median").reset_index()  # Calculate SNP count and four gene-level summaries.
+# Set gene_summary_path from the stated inputs and parameters.
+gene_summary_path = OUT / "week15_stacks_gene_fst_summary.tsv"  # Use the exact input path for the R enrichment analysis.
+# Call `gene_summary.to_csv` with the arguments shown to complete this analysis step.
+gene_summary.to_csv(gene_summary_path, sep="\t", index=False)  # Save all tested gene scores for student inspection.
+
+# The following R source is embedded directly so the downloaded Colab notebook is self-contained and reviewable.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""suppressPackageStartupMessages(library(topGO)) # Load topGO for ontology-aware Fisher and Kolmogorov-Smirnov tests.
+suppressPackageStartupMessages(library(org.At.tair.db)) # Load the Arabidopsis TAIR gene-to-GO annotation database.
+suppressPackageStartupMessages(library(AnnotationDbi)) # Load identifier and annotation-query functions.
+suppressPackageStartupMessages(library(GO.db)) # Load GO IDs and their human-readable term names.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for saved, reproducible result figures.
+
+args <- commandArgs(trailingOnly = TRUE) # Read the gene-score TSV path and output-directory path passed to Rscript.
+if (length(args) != 2L) stop("Usage: Rscript embedded_week15_go.R GENE_FST_TSV OUTPUT_DIR") # Require exactly the gene-level STACKS FST table and an output directory.
+gene_path <- args[[1L]] # Use the first command-line argument as the input gene-score table.
+out_dir <- args[[2L]] # Use the second command-line argument as the output folder.
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE) # Create the output folder, including missing parent folders, if needed.
+
+genes <- read.delim(gene_path, stringsAsFactors = FALSE, check.names = FALSE) # Read one gene row per TAIR locus without modifying column names.
+required <- c("gene_id", "n_fst_snps", "max_FST", "mean_FST", "median_FST") # Define the required identifier, SNP-count, and gene-level FST columns.
+stopifnot(all(required %in% names(genes)), !anyDuplicated(genes$gene_id), # Validate the required fields, unique gene IDs, finite scores, and positive SNP counts.
+          all(is.finite(genes$max_FST)), all(genes$n_fst_snps > 0L)) # Require finite max-FST values and at least one overlapping SNP per gene.
+
+db <- org.At.tair.db::org.At.tair.db # Select the Arabidopsis TAIR annotation database used in the tested workflow.
+keys <- intersect(genes$gene_id, AnnotationDbi::keys(db, keytype = "TAIR")) # Retain score genes whose IDs can be queried as TAIR keys.
+ann <- suppressMessages(AnnotationDbi::select( # Query GO and ontology fields for eligible TAIR gene IDs.
+  db, keys = keys, keytype = "TAIR", columns = c("GO", "ONTOLOGY") # Set the TAIR annotation database, key names, and GO/ontology columns for this query.
+)) # Close the AnnotationDbi query and return the annotation table.
+ann <- unique(ann[!is.na(ann$GO) & ann$ONTOLOGY == "BP", c("TAIR", "GO")]) # Keep unique nonmissing GO biological-process mappings only.
+gene2go <- split(ann$GO, ann$TAIR) # Build the gene-to-GO list required by topGO annFUN.gene2GO.
+universe <- genes[genes$gene_id %in% names(gene2go), , drop = FALSE] # Define the analysis universe as scored genes with at least one GO-BP mapping.
+stopifnot(nrow(universe) > 100L, length(unique(universe$max_FST)) > 1L) # Require a substantial annotated universe and nonconstant gene scores.
+
+quantile_cut <- 0.95 # Set the prespecified upper-tail cutoff to the top five percent.
+threshold <- unname(stats::quantile(universe$max_FST, quantile_cut, na.rm = TRUE)) # Calculate the observed 95th percentile of gene maximum STACKS FST.
+selected <- universe$max_FST >= threshold # Mark genes at or above the top-five-percent maximum-FST threshold.
+names(selected) <- universe$gene_id # Attach TAIR gene IDs so foreground membership remains traceable.
+gene_score <- setNames(-universe$max_FST, universe$gene_id) # Negate FST so the upper tail is ordered as the lower end for topGO KS.
+stopifnot(any(selected), any(!selected)) # Ensure the top-tail foreground includes both selected and unselected genes.
+
+go_data <- methods::new( # Build a topGO BP object from the scored, GO-mapped gene universe.
+  "topGOdata", ontology = "BP", allGenes = gene_score, # Supply BP ontology and the named gene-score vector to topGO.
+  geneSel = function(x) x <= -threshold, nodeSize = 10L, # Select the upper-FST tail and require at least 10 genes per GO node.
+  annot = topGO::annFUN.gene2GO, gene2GO = gene2go, # Supply the explicit per-gene GO mapping function and map.
+  description = "Upper-tail per-gene maximum STACKS AMOVA FST" # Describe the input gene score and STACKS estimator.
+) # Close the topGOdata constructor.
+feasible_ids <- topGO::genes(go_data) # Retrieve genes retained after topGO graph/node-size feasibility rules.
+selected_ids <- topGO::sigGenes(go_data) # Retrieve foreground genes after topGO applies its selection function.
+stopifnot(length(feasible_ids) > 100L, length(selected_ids) > 0L, # Verify topGO retained a usable universe and selected foreground.
+          all(selected_ids %in% feasible_ids)) # Require selected genes to be members of the feasible topGO gene set.
+
+# Fisher tests whether the top 5% foreground is overrepresented; this does not use all score ranks.
+fisher <- topGO::runTest(go_data, algorithm = "elim", statistic = "fisher") # Use the source tutorial's elim algorithm and Fisher's exact statistic.
+p <- topGO::score(fisher) # Extract raw Fisher p-values for every tested BP term.
+p <- p[is.finite(p)] # Retain only finite term-level p-values.
+q <- stats::p.adjust(p, method = "BH") # Apply Benjamini-Hochberg correction across all Fisher-tested terms.
+ids <- names(p) # Preserve GO IDs so labels and term counts align by ID.
+term_stats <- topGO::termStat(go_data, ids) # Get annotated and selected gene counts for each Fisher term.
+
+# KS tests whether the full ranked max-FST gene list shifts within each GO term.
+ks_result <- topGO::runTest(go_data, algorithm = "elim", statistic = "ks", scoreOrder = "increasing") # Follow QBIO305: elim algorithm, KS statistic, increasing order for negative max-FST scores.
+ks_p <- topGO::score(ks_result) # Extract raw KS p-values for the same GO graph.
+ks_p <- ks_p[is.finite(ks_p)] # Retain finite KS results.
+ks_q <- stats::p.adjust(ks_p, method = "BH") # Correct the KS family separately across its tested terms.
+ks_ids <- names(ks_p) # Store GO IDs for aligning names and counts.
+ks_stats <- topGO::termStat(go_data, ks_ids) # Retrieve gene counts for each KS term.
+ks_labels <- suppressMessages(AnnotationDbi::select(GO.db::GO.db, keys = ks_ids, keytype = "GOID", columns = "TERM")) # Resolve GO IDs to human-readable term labels.
+ks_labels <- ks_labels[!duplicated(ks_labels$GOID), , drop = FALSE] # Keep one label per GO ID.
+ks_results <- data.frame(GO_ID = ks_ids, term = ks_labels$TERM[match(ks_ids, ks_labels$GOID)], ontology = "BP", annotated_gene_count = as.integer(ks_stats[ks_ids, "Annotated"]), selected_top5pct_gene_count = as.integer(ks_stats[ks_ids, "Significant"]), ks_p = as.numeric(ks_p), BH_q = as.numeric(ks_q), stringsAsFactors = FALSE) # Assemble full-ranking KS statistics and descriptive foreground counts.
+ks_results <- ks_results[order(ks_results$ks_p, ks_results$GO_ID), , drop = FALSE] # Sort terms by raw KS p-value for readable output.
+write.table(ks_results, file.path(out_dir, "week15_go_ks_terms.tsv"), sep = "\t", row.names = FALSE, quote = FALSE, na = "NA") # Save all KS terms and adjusted values.
+term_labels <- suppressMessages(AnnotationDbi::select( # Resolve tested Fisher GO IDs to readable term names.
+  GO.db::GO.db, keys = ids, keytype = "GOID", columns = "TERM" # Resolve tested GO identifiers through the GO database and request term names.
+)) # Close the AnnotationDbi query and return the annotation table.
+term_labels <- term_labels[!duplicated(term_labels$GOID), , drop = FALSE] # Retain a single label row per GO identifier.
+term_names <- term_labels$TERM[match(ids, term_labels$GOID)] # Align readable names to the Fisher GO ID order.
+term_n <- term_stats[ids, "Annotated"] # Extract genes annotated to each tested term.
+term_selected <- term_stats[ids, "Significant"] # Extract selected upper-tail genes in each term.
+expected <- term_n * length(selected_ids) / length(feasible_ids) # Calculate the foreground count expected from universe proportions.
+results <- data.frame( # Assemble Fisher term counts, enrichment ratios, raw P values, and BH q values.
+  GO_ID = ids, term = term_names, ontology = "BP", # Store each GO ID, readable label, and BP ontology.
+  annotated_gene_count = as.integer(term_n), selected_gene_count = as.integer(term_selected), # Record annotated and foreground gene counts for each term.
+  expected_selected_count = as.numeric(expected), # Store the foreground count expected from the tested-universe proportion.
+  enrichment_ratio = as.numeric(term_selected / expected), # Calculate the observed-to-expected enrichment ratio.
+  fisher_elim_p = as.numeric(p), BH_q = as.numeric(q), # Store Fisher raw P-values and Benjamini-Hochberg adjusted q-values.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+) # Close the topGOdata constructor.
+results <- results[order(results$fisher_elim_p, results$GO_ID), , drop = FALSE] # Order Fisher results by nominal P then stable GO identifier.
+write.table(results, file.path(out_dir, "week15_go_bp_terms.tsv"), sep = "\t", # Export the full set of Fisher terms as a tab-separated table.
+            row.names = FALSE, quote = FALSE, na = "NA") # Export the complete Fisher term results without row names or quotes.
+
+universe_out <- universe # Copy the scored genes for a transparent universe audit table.
+universe_out$GO_BP_annotated <- TRUE # Mark every row as GO-BP annotated by universe construction.
+universe_out$topGO_feasible <- universe_out$gene_id %in% feasible_ids # Record which genes survived topGO term/node-size feasibility.
+universe_out$top5pct_max_FST <- universe_out$gene_id %in% selected_ids # Record upper-tail membership for every universe gene.
+write.table(universe_out, file.path(out_dir, "week15_go_gene_universe.tsv"), sep = "\t", # Save every scored GO-BP gene and its annotation/foreground flags.
+            row.names = FALSE, quote = FALSE) # Export gene-level universe flags without row names or quotes.
+
+summary <- data.frame( # Assemble the analysis provenance and denominator summary.
+  metric = c("genes_with_finite_FST", "genes_with_GO_BP", "topGO_feasible_genes", # Name each tested-gene, threshold, significance, version, and provenance metric.
+             "selected_upper_tail_genes", "FST_threshold_max_gene", "tested_BP_terms", # Continue the summary metric names for tests, annotation, and input provenance.
+             "Fisher_terms_BH_q_below_0.05", "KS_terms_BH_q_below_0.05", "org.At.tair.db_version", "GO_mapping_source_date", # Continue the summary metric names for tool versions and estimator.
+             "topGO_version", "FST_estimator", "FST_input_sites", "TAIR10_gene_annotation"), # Provide observed counts, threshold, tested terms, and significant-test counts.
+  value = c(nrow(genes), nrow(universe), length(feasible_ids), length(selected_ids), # Provide the numeric max-FST cutoff and both multiple-testing result counts.
+            format(threshold, digits = 9), length(p), sum(q < 0.05), sum(ks_q < 0.05), # Record the annotation database version and mapping snapshot date.
+            as.character(packageVersion("org.At.tair.db")), "2023-Sep12", # Record topGO version and STACKS estimator.
+            as.character(packageVersion("topGO")), "STACKS 2.67 unsmoothed SNP AMOVA FST", # Record filtered SNP input and finite STACKS FST site denominator.
+            "2,029,639-record filtered SNP VCF; 648,916 finite site estimates", # Record the source TAIR10 annotation and transcript-span merge rule.
+            "GFF_final_with_annotation_corrected.tsv; transcript spans merged by TAIR locus Parent"), # Record the annotation file and the transcript-to-locus coordinate rule.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+) # Close the topGOdata constructor.
+summary <- rbind(summary, data.frame( # Add an explicit gene-score/SNP-count bias diagnostic.
+  metric = "spearman_rho_max_FST_vs_gene_SNP_count", # Add a score/SNP-count bias diagnostic metric.
+  value = format(stats::cor(genes$n_fst_snps, genes$max_FST, method = "spearman"), digits = 9), # Calculate the Spearman rank association between per-gene FST and SNP count.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+)) # Close the AnnotationDbi query and return the annotation table.
+write.table(summary, file.path(out_dir, "week15_go_summary.tsv"), sep = "\t", # Save run versions, denominators, cutoff, test counts, and estimator.
+            row.names = FALSE, quote = FALSE) # Export gene-level universe flags without row names or quotes.
+
+# Plot the ten terms with the smallest raw KS p-values; the plot is exploratory and q-values remain in the table.
+ks_plot_data <- head(ks_results[order(ks_results$ks_p, ks_results$GO_ID), , drop = FALSE], 10L) # Select top raw KS terms for display.
+ks_plot_data$term_label <- factor(paste0(ks_plot_data$term, " (", ks_plot_data$GO_ID, ")"), levels = rev(paste0(ks_plot_data$term, " (", ks_plot_data$GO_ID, ")"))) # Keep term names and GO IDs readable.
+ks_plot_data$neglog10p <- -log10(pmax(ks_plot_data$ks_p, .Machine$double.xmin)) # Transform raw p-values for a logarithmic evidence axis.
+ks_plot <- ggplot(ks_plot_data, aes(x = neglog10p, y = term_label, size = annotated_gene_count, colour = BH_q < 0.05)) + geom_point() + scale_colour_manual(values = c("FALSE" = "#2676B8", "TRUE" = "#D7191C"), name = "BH q < 0.05") + scale_size_continuous(name = "Annotated genes") + labs(title = "GO biological processes associated with the full FST ranking", subtitle = sprintf("%d GO-annotated genes; %d KS terms pass BH q < 0.05", nrow(universe), sum(ks_q < 0.05)), x = expression(-log[10]("KS P")), y = NULL, caption = "topGO elim KS; gene score is negative maximum STACKS AMOVA FST and scores are ordered increasingly.") + theme_minimal(base_size = 10) + theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold"), plot.background = element_rect(fill = "white", colour = NA)) # Plot top raw KS terms and mark BH-significant terms.
+ggsave(file.path(out_dir, "week-15-go-ks.png"), ks_plot, width = 10, height = 6, dpi = 180, bg = "white") # Save the full-ranked-list KS figure as an opaque PNG.
+
+plot_data <- head(results[order(results$fisher_elim_p, results$GO_ID), , drop = FALSE], 10L) # Select the ten smallest raw Fisher P-values for display only.
+plot_data$term_label <- factor( # Format readable Fisher terms as ordered plotting labels.
+  paste0(plot_data$term, " (", plot_data$GO_ID, ")"), # Keep the diagnostic value as text in the mixed-value summary.
+  levels = rev(paste0(plot_data$term, " (", plot_data$GO_ID, ")")) # Write the provenance and result summary table.
+) # Close the topGOdata constructor.
+plot_data$neglog10p <- -log10(pmax(plot_data$fisher_elim_p, .Machine$double.xmin)) # Transform raw Fisher P-values to a readable logarithmic axis.
+p <- ggplot(plot_data, aes(x = neglog10p, y = term_label, size = selected_gene_count, # Map Fisher evidence, term, foreground size, and enrichment ratio to the plot.
+                           colour = enrichment_ratio)) + # Combine GO term names with stable IDs for the y-axis labels.
+  geom_point() + # Order labels so the strongest nominal evidence is displayed at the top.
+  scale_colour_viridis_c(option = "C", name = "Observed / expected") + # Map enrichment ratio to point colour.
+  scale_size_continuous(name = "Selected genes") + # Draw one point per nominally ranked GO term.
+  labs(title = "TopGO biological-process terms by nominal Fisher P", # Use a perceptually ordered continuous enrichment scale.
+       subtitle = sprintf("%d GO-annotated genes; %d selected at max FST >= %.4f; %d terms have BH q < 0.05", # Scale point size by the selected foreground gene count.
+                          nrow(universe), length(selected_ids), threshold, sum(q < 0.05)), # Set a title and explain nominal Fisher evidence in the subtitle.
+       x = expression(-log[10](P)), y = NULL, # Report universe size, foreground size, cutoff, and BH-significant term count.
+       caption = paste("STACKS 2.67 unsmoothed SNP AMOVA FST; topGO elim Fisher.", # Supply the observed values inserted into the plot subtitle.
+                       "Exploratory: gene length, SNP ascertainment, LD and genomic clustering may bias ranks.")) + # Label the x-axis as negative log10 P and omit a redundant y-axis title.
+  theme_minimal(base_size = 10) + # Identify the tested estimator, algorithm, and statistic in the caption.
+  theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold")) # State that gene length, SNP ascertainment, LD, and clustering can bias ranks.
+ggsave(file.path(out_dir, "week-15-go-enrichment.png"), p, width = 10, height = 6, dpi = 180) # Save the top-five-percent Fisher figure as a PNG.
+
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print input, universe, cutoff, Fisher and KS BH counts, versions and estimator.
+cat("KS terms passing BH q < 0.05:", sum(ks_q < 0.05), "of", length(ks_q), "\n") # State the full-ranking result separately from top-5% Fisher enrichment."""  # Keep the complete annotated R analysis in this notebook cell.
+# Set r_script_path from the stated inputs and parameters.
+r_script_path = OUT / "week15_go_analysis.R"  # Name the temporary R file created from embedded notebook source.
+# Call `r_script_path.write_text` with the arguments shown to complete this analysis step.
+r_script_path.write_text(R_SCRIPT)  # Write the embedded code for Rscript execution without depending on a repository sidecar.
+# Set go_output from the stated inputs and parameters.
+go_output = OUT / "week15_go"  # Place Fisher, KS, universe, summary and figure outputs in a dedicated folder.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_script_path), str(gene_summary_path), str(go_output)], check=True)  # Run both GO analyses with the Stacks-derived gene scores.
+# Set go_summary from the stated inputs and parameters.
+go_summary = pd.read_csv(go_output / "week15_go_summary.tsv", sep="\t")  # Load the R-generated counts, versions and FST estimator.
+# Report the validated value or result for the learner to inspect.
+print("STACKS version:", stacks_version)  # Record the actual Stacks executable version.
+# Report the validated value or result for the learner to inspect.
+print(f"Finite STACKS SNP estimates: {len(stacks):,}; genes with >=1 overlapping FST SNP: {len(gene_summary):,}.")  # State the SNP and gene denominators.
+# Report the validated value or result for the learner to inspect.
+print(go_summary.to_string(index=False))  # Display tested genes, annotation coverage, foreground size, Fisher and KS results.
+# Validate this input or result condition before proceeding.
+assert (go_output / "week15_go_bp_terms.tsv").is_file() and (go_output / "week15_go_ks_terms.tsv").is_file()  # Require both enrichment result tables.
+# Validate this input or result condition before proceeding.
+assert (go_output / "week-15-go-enrichment.png").is_file() and (go_output / "week-15-go-ks.png").is_file()  # Require both actual result figures.
+```
+
+
+**What the code and output support:** The embedded R code uses a stated tested-gene universe and separates top-5% Fisher from full-ranking KS. GO is exploratory functional follow-up; enrichment does not establish adaptation and is sensitive to mapping, gene length and clustering.
+
+## Results
+
+### Annotation and tested-universe checks
+
+The current run scored 22,914 TAIR10 genes; 21,804 had eligible GO biological-process mappings and formed the tested universe. The Fisher foreground contained 1,091 upper-5% genes. The complete GO results contain 2,412 terms. These denominators define the enrichment tests.
+
+### Gene-score bias audit
+
+The maximum per-gene SNP FST is associated with the number of scored SNPs (Spearman ρ=0.4581 in the saved audit). Genes with more SNPs have more opportunities to attain a large maximum; linked SNPs and genomic clustering further reduce the independence of gene-level evidence. Treat all GO findings as exploratory.
+
+### Fisher top-5% result
+
+<figure class="week-result">
+<img src="figures/week-15-go-fisher.png" alt="Top ten GO biological processes from the Fisher test of the highest-ranked 5% of genes. None of the 2,412 terms passes Benjamini–Hochberg correction.">
+<figcaption><strong>Figure 1.</strong> Top ten GO biological processes from the Fisher test of the highest-ranked 5% of genes. None of the 2,412 terms passes Benjamini–Hochberg correction.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+
+
+The notebook writes <code>week15_go_bp_terms.tsv</code> and <code>week15_go_ks_terms.tsv</code> in its GO output folder. Download both, then run <code>Rscript r/plot_week_15.R outputs/week15_go/week15_go_bp_terms.tsv outputs/week15_go/week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</code>. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_15.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_15.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the number of nominal terms shown or the point-size range. Keep BH q-values visible and explain why a nominal rank does not change the multiple-testing result.
+
+```r
+# Replot the distinct Fisher and full-ranking KS GO result tables from Week 15.
+# Usage: Rscript plot_week_15.R week15_go_bp_terms.tsv week15_go_ks_terms.tsv week15_fisher.png week15_ks.png
+args <- commandArgs(trailingOnly = TRUE) # Read the two complete test tables and two output paths.
+if (length(args) != 4) stop("Supply Fisher TSV, KS TSV, Fisher PNG path, and KS PNG path.") # Keep each test's result table separate.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+f <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import the top-5-percent foreground Fisher results.
+k <- read.delim(args[[2]], stringsAsFactors = FALSE) # Import the full-ranked-list KS results.
+stopifnot(all(c("term", "fisher_elim_p", "BH_q", "enrichment_ratio", "selected_gene_count") %in% names(f)), all(c("term", "ks_p", "BH_q", "annotated_gene_count") %in% names(k))) # Verify test-specific values and denominators.
+f <- head(f[order(f$fisher_elim_p),], 10) # Select ten nominal Fisher leads for display, not a significance threshold.
+f$label <- factor(f$term, levels=rev(f$term)) # Order terms for readable y-axis labels.
+pf <- ggplot2::ggplot(f, ggplot2::aes(enrichment_ratio, label, colour=BH_q < .05, size=selected_gene_count)) + ggplot2::geom_point() + ggplot2::labs(x="Observed / expected foreground genes (fold)", y="GO biological-process term", colour="BH q < 0.05", size="Selected genes", title="TopGO Fisher elim: top-5% foreground") + ggplot2::theme_classic() # Preserve the selected-set test and show its corrected significance separately.
+ggplot2::ggsave(args[[3]], pf, width=10, height=6, dpi=180) # Save the Fisher result figure.
+k <- head(k[order(k$ks_p),], 10) # Select ten nominal KS leads for display, not a significance threshold.
+k$label <- factor(k$term, levels=rev(k$term)) # Order full-ranking terms for the y-axis.
+pk <- ggplot2::ggplot(k, ggplot2::aes(-log10(pmax(ks_p,.Machine$double.xmin)), label, colour=BH_q < .05, size=annotated_gene_count)) + ggplot2::geom_point() + ggplot2::labs(x="−log10(raw KS P) (unitless)", y="GO biological-process term", colour="BH q < 0.05", size="Annotated genes", title="TopGO KS: full gene ranking") + ggplot2::theme_classic() # Preserve the full-ranked-list test and its multiple-testing result.
+ggplot2::ggsave(args[[4]], pk, width=10, height=6, dpi=180) # Save the KS result figure.
+```
+
+</details>
+
+### Full-ranking KS result
+
+<figure class="week-result">
+<img src="figures/week-15-go-ks.png" alt="Top ten GO biological processes from the full-ranking KS test. Seventeen of 2,412 terms pass Benjamini–Hochberg correction.">
+<figcaption><strong>Figure 2.</strong> Top ten GO biological processes from the full-ranking KS test. Seventeen of 2,412 terms pass Benjamini–Hochberg correction.</figcaption>
+</figure>
+
+### Interpretation and limitations
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The top-5% Fisher test found no term after BH correction, while the full-ranking KS analysis returned 17 terms with q&lt;0.05. As in the QBIO305 framework, these methods answer different questions: a cutoff foreground versus a ranked-list shift. They suggest follow-up functions and do not establish adaptation or support the primary defence-window hypothesis.
+
+**Alternative explanation or limitation:** The tested universe is genes with a finite gene score and a GO-BP mapping (21,804 of 22,914 scored TAIR10 genes). Gene length, SNP density, SNP ascertainment, LD, genomic clustering and annotation coverage can influence maximum-FST scores and enrichment. The mapping is org.At.tair.db 3.18.0 (source date recorded as 2023-Sep12); this is exploratory annotation, not independent functional validation.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+::: {.callout-note collapse="true" title="Supplementary annotation diagnostics and reference plots"}
+
+### Combined dashboard from the original QBIO305 Part 2 plotting code
+
+This supplementary dashboard was regenerated by running the original Part 2 `go-plots` chunk against the Week 15 saved Fisher, KS and enrichment-ratio result tables. It is a plot-only reproduction: gene scores and GO tests were not recalculated here. The component result tables exactly match the historical Part 2 summary for the 2,412 tested GO terms, apart from floating-point rounding in p-values. Its tall panel arrangement and original plotting conventions are retained.
+
+```r
+# Stack the original Fisher, full-ranking KS, and enrichment-magnitude plots vertically.
+p_dashboard <- gridExtra::arrangeGrob(
+  p_fisher, p_ks, p_combined,
+  ncol = 1,                         # Keep one full-width plot per row.
+  heights = c(1, 1, 1.2),          # Give the enrichment magnitude panel extra height.
+  top = grid::textGrob(
+    paste0("GO enrichment analysis of gene-level FST\n", paste(pop_labels, collapse = " vs ")),
+    gp = grid::gpar(fontsize = 19, fontface = "bold") # Match the Part 2 dashboard title styling.
+  )
+)
+# Save the composed dashboard at the original 14-by-24 inch, 300 dpi settings.
+ggsave(file.path(OUT, "10_GO_dashboard.png"), p_dashboard,
+       width = 14, height = 24, dpi = 300, bg = "white")
+```
+
+**What this code does:** It combines the three already-created ggplot objects without changing their data or statistical definitions, then writes a high-resolution PNG. The result is a convenient vertically stacked teaching view; the separate Week 15 figures and their interpretations remain the primary current notebook outputs.
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/10_GO_dashboard_reproduced.png" alt="Fisher, full-ranking KS and enrichment-magnitude summaries plotted from the Week 15 result tables. They show complementary aspects of functional enrichment.">
+<figcaption><strong>Figure 3.</strong> Fisher, full-ranking KS and enrichment-magnitude summaries plotted from the Week 15 result tables. They show complementary aspects of functional enrichment.</figcaption>
+</figure>
+
+## Annotation-input audit from an earlier programme run
+
+This saved plot is an **annotation-record diagnostic**, not a GO enrichment result and not an output from the current Week 15 notebook. It was generated from a prior Week 15 annotation audit; the original plotting code and its complete input file were not retained locally, so this figure is preserved for its teaching point only.
+
+<figure class="week-result">
+<img src="figures/week-15.png" alt="Annotation example: 614 transcript records correspond to 479 unique parent genes. Count unique gene identifiers when constructing an enrichment universe.">
+<figcaption><strong>Figure 4.</strong> Annotation example: 614 transcript records correspond to 479 unique parent genes. Count unique gene identifiers when constructing an enrichment universe.</figcaption>
+</figure>
+
+**Interpretation and limit:** The difference between transcript-record and unique-parent counts illustrates why annotation records must be collapsed to gene identifiers before defining an enrichment universe. The old note that the GO mapping was absent describes that earlier audit stage only; Week 15’s current notebook has a separately documented GO analysis. The saved plotting code/input are missing, so this figure is not counted as reproduced.
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-18.png" alt="Worked example: the GO universe includes 21,804 eligible genes, of which 1,091 form the highest-ranked 5% foreground.">
+<figcaption><strong>Figure 5.</strong> Worked example: the GO universe includes 21,804 eligible genes, of which 1,091 form the highest-ranked 5% foreground.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-19.png" alt="Worked example: oxidative stress response has 11 observed foreground genes versus 3.50 expected (3.14-fold enrichment), with an adjusted P value of 0.616.">
+<figcaption><strong>Figure 6.</strong> Worked example: oxidative stress response has 11 observed foreground genes versus 3.50 expected (3.14-fold enrichment), with an adjusted P value of 0.616.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-20.png" alt="Worked example: Fisher enrichment among the highest-ranked 5% of genes. No GO term passes multiple-testing correction.">
+<figcaption><strong>Figure 7.</strong> Worked example: Fisher enrichment among the highest-ranked 5% of genes. No GO term passes multiple-testing correction.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-21.png" alt="Worked example: observed-to-expected enrichment ratios show the magnitude of representation. Interpret magnitude alongside term size and adjusted significance.">
+<figcaption><strong>Figure 8.</strong> Worked example: observed-to-expected enrichment ratios show the magnitude of representation. Interpret magnitude alongside term size and adjusted significance.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-22.png" alt="Worked example: the full-ranking KS test identifies 17 GO biological processes after multiple-testing correction.">
+<figcaption><strong>Figure 9.</strong> Worked example: the full-ranking KS test identifies 17 GO biological processes after multiple-testing correction.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-23.png" alt="Fisher tests a selected gene set, whereas KS examines shifts across the full ranked list. The worked example yields zero and 17 adjusted-significant terms, respectively.">
+<figcaption><strong>Figure 10.</strong> Fisher tests a selected gene set, whereas KS examines shifts across the full ranked list. The worked example yields zero and 17 adjusted-significant terms, respectively.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-24.png" alt="Worked example: GO processes identified by the full-ranking KS analysis, with significance and annotated gene counts indicated.">
+<figcaption><strong>Figure 11.</strong> Worked example: GO processes identified by the full-ranking KS analysis, with significance and annotated gene counts indicated.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-18.png" alt="Worked example: GO enrichment summarises functions associated with highly differentiated genes across the genome.">
+<figcaption><strong>Figure 12.</strong> Worked example: GO enrichment summarises functions associated with highly differentiated genes across the genome.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Protein-coding gene density across TAIR10 chromosomes
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/07_annotation_density.png" alt="Worked example: density of annotated protein-coding genes per megabase across the five chromosomes.">
+<figcaption><strong>Figure 13.</strong> Worked example: density of annotated protein-coding genes per megabase across the five chromosomes.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Annotation density provides context for gene overlap and discovery opportunities; it is not evidence of functional enrichment.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Protein-coding gene density across TAIR10 chromosomes. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: full-annotation
+
+# Locate the configured file; accept a full path or an exact filename.
+stopifnot(full_annotation_format %in% c("course_gff", "gff"))
+annotation_candidates <- unique(unlist(lapply(
+  c("At_gff", "vcf", "GO_Enrichment_Analysis"), function(d) {
+    f <- list.files(file.path(DATA, d), recursive = TRUE, full.names = TRUE)
+    f[basename(f) == full_annotation_name]
+  })))
+if (file.exists(path.expand(full_annotation_name)) &&
+    grepl("/", full_annotation_name, fixed = TRUE)) {
+  annotation_candidates <- path.expand(full_annotation_name)
+}
+if (length(annotation_candidates) > 1L) {
+  hashes <- tools::md5sum(annotation_candidates)
+  if (!anyNA(hashes) && length(unique(hashes)) == 1L)
+    annotation_candidates <- annotation_candidates[1L]
+}
+if (length(annotation_candidates) != 1L)
+  stop("Set full_annotation_name to one exact annotation path. Matches: ",
+       paste(annotation_candidates, collapse = ", "))
+full_annotation <- normalizePath(annotation_candidates, mustWork = TRUE)
+stopifnot(file.info(full_annotation)$size > 0,
+          full_annotation != normalizePath(candidate_file, mustWork = TRUE))
+
+# Read a plain-text or gzipped annotation; remove comments and FASTA.
+read_annotation_table <- function(path) {
+  con <- if (grepl("\\.gz$", path, ignore.case = TRUE)) gzfile(path, "rt") else file(path, "rt")
+  on.exit(close(con), add = TRUE)
+  lines <- readLines(con, warn = FALSE)
+  fa <- which(startsWith(lines, "##FASTA"))
+  if (length(fa)) lines <- head(lines, fa[1L] - 1L)
+  lines <- lines[!grepl("^\\s*(#|$)", lines, perl = TRUE)]
+  stopifnot(length(lines) > 0L)
+  read.delim(text = paste(lines, collapse = "\n"), header = FALSE,
+             sep = "\t", quote = "", comment.char = "", fill = TRUE,
+             colClasses = "character", stringsAsFactors = FALSE)
+}
+annot <- read_annotation_table(full_annotation)
+cat("Annotation:", full_annotation, "\nRecords:", nrow(annot),
+    "; columns:", ncol(annot), "\n")
+
+# Extract a nuclear TAIR locus ID; remove transcript suffixes.
+tair_id <- function(x) {
+  x <- toupper(as.character(x))
+  has_id <- !is.na(x) & grepl("AT[1-5]G[0-9]{5}", x)
+  ans <- rep(NA_character_, length(x))
+  ans[has_id] <- sub(".*?(AT[1-5]G[0-9]{5}).*", "\\1", x[has_id], perl = TRUE)
+  ans
+}
+
+# Extract an explicit GFF3 ID attribute, rather than a random TAIR ID
+# appearing in a description or cross-reference. Gene IDs must be TAIR IDs.
+gff_id <- function(x) {
+  has <- !is.na(x) & grepl("(^|;)ID=", x)
+  result <- rep(NA_character_, length(x))
+  result[has] <- sub("^.*?(?:^|;)ID=([^;]+).*$", "\\1", x[has], perl = TRUE)
+  tair_id(result)
+}
+
+# Audit the three ID columns used in the original Day 6 course table.
+# Retain column 1 as the coordinate-associated primary identifier.
+if (full_annotation_format == "course_gff") {
+  stopifnot(ncol(annot) >= 6L)
+  id_columns <- intersect(c(1L, 10L, 11L), seq_len(ncol(annot)))
+  id_primary <- tair_id(annot[[1L]])
+  annotation_id_check <- dplyr::bind_rows(lapply(id_columns, function(i) {
+    ids <- tair_id(annot[[i]])
+    both <- !is.na(ids) & !is.na(id_primary)
+    data.frame(Column = i,
+      Valid_ID_records = sum(!is.na(ids)),
+      Unique_TAIR_genes = length(unique(ids[!is.na(ids)])),
+      Additional_unique_IDs = length(setdiff(na.omit(ids), na.omit(id_primary))),
+      Primary_ID_missing = sum(is.na(id_primary) & !is.na(ids)),
+      Conflicting_ID_records = sum(ids[both] != id_primary[both]))
+  }))
+  print(as.data.frame(annotation_id_check), row.names = FALSE)
+  save_table(annotation_id_check, "07_annotation_id_diagnostic")
+  if (any(annotation_id_check$Conflicting_ID_records > 0 |
+          annotation_id_check$Primary_ID_missing > 0 |
+          annotation_id_check$Additional_unique_IDs > 0))
+    stop("Annotation ID columns disagree. Resolve their provenance before assigning coordinates.")
+}
+
+# Convert annotation records to one range per gene.
+# For a conventional GFF3, use explicit gene-like records only if present;
+# if none exist, use transcript records with a recognizable TAIR ID.
+# The course table retains the original Day 6 feature-envelope method.
+build_gene_ranges <- function(a, format) {
+  if (format == "course_gff") {
+    stopifnot(ncol(a) >= 6L)
+    raw <- data.frame(gene_id = tair_id(a[[1L]]), Chr = chr_name(a[[2L]]),
+      feature = tolower(trimws(a[[4L]])), start_raw = a[[5L]], end_raw = a[[6L]])
+    allowed <- c("gene", "mrna", "transcript", "cds", "exon", "five_prime_utr", "three_prime_utr")
+  } else {
+    stopifnot(ncol(a) == 9L)
+    raw <- data.frame(gene_id = gff_id(a[[9L]]), Chr = chr_name(a[[1L]]),
+      feature = tolower(trimws(a[[3L]])), start_raw = a[[4L]], end_raw = a[[5L]])
+    gene_types <- c("gene", "pseudogene", "transposable_element_gene", "ncrna_gene")
+    allowed <- if (any(raw$feature %in% gene_types)) gene_types else c("mrna", "transcript")
+  }
+  raw$annotation_row <- seq_len(nrow(raw))
+  raw$Chr <- as.character(raw$Chr)
+  print(sort(table(raw$feature), decreasing = TRUE))
+  raw <- raw %>% dplyr::filter(Chr %in% nuclear_chr, !is.na(gene_id), feature %in% allowed)
+  stopifnot(nrow(raw) > 0L)
+  # Filter irrelevant/header rows before coordinate conversion.
+  raw$start <- suppressWarnings(as.numeric(raw$start_raw))
+  raw$end <- suppressWarnings(as.numeric(raw$end_raw))
+  bad <- !is.finite(raw$start) | !is.finite(raw$end) |
+    raw$start != floor(raw$start) | raw$end != floor(raw$end) |
+    raw$start < 1 | raw$end < raw$start | raw$end > chr_lengths[raw$Chr] |
+    substr(raw$gene_id, 3, 3) != raw$Chr
+  bad[is.na(bad)] <- TRUE
+  if (any(bad)) {
+    print(head(raw[bad, , drop = FALSE], 20))
+    save_table(raw[bad, , drop = FALSE], "07_invalid_annotation_coordinates")
+    stop("Invalid coordinates or chromosome-ID mismatch in retained annotation records.")
+  }
+  raw$start <- as.integer(raw$start); raw$end <- as.integer(raw$end)
+  raw$explicit <- raw$feature %in% c("gene", "pseudogene", "transposable_element_gene", "ncrna_gene")
+  # Prefer explicit gene boundaries where available.
+  ranges <- raw %>% dplyr::group_by(gene_id, Chr) %>%
+    dplyr::summarise(
+      start = min(if (any(explicit)) start[explicit] else start),
+      end = max(if (any(explicit)) end[explicit] else end),
+      Explicit_gene_feature = any(explicit), Annotated_features = dplyr::n(),
+      .groups = "drop") %>%
+    dplyr::mutate(Gene_length_bp = end - start + 1L)
+  stopifnot(!anyDuplicated(ranges$gene_id), nrow(ranges) >= 10000L,
+            setequal(unique(ranges$Chr), nuclear_chr), all(ranges$Gene_length_bp > 0))
+  list(raw = raw, ranges = ranges)
+}
+annotation_result <- build_gene_ranges(annot, full_annotation_format)
+raw_genes <- annotation_result$raw
+gene_ranges <- annotation_result$ranges
+
+# Preserve the order of the range table for SNP-to-gene overlap indices.
+gene_gr <- GenomicRanges::GRanges(gene_ranges$Chr,
+  IRanges::IRanges(gene_ranges$start, gene_ranges$end))
+gene_ranges$Candidate_region <- IRanges::overlapsAny(gene_gr, selected, ignore.strand = TRUE)
+stopifnot(length(gene_gr) == nrow(gene_ranges), !anyNA(gene_ranges$Candidate_region))
+
+# Audit coverage by chromosome, including gene density per Mb.
+annotation_summary <- gene_ranges %>% dplyr::group_by(Chr) %>%
+  dplyr::summarise(Total_genes = dplyr::n(), Candidate_region_genes = sum(Candidate_region),
+    Other_genes = sum(!Candidate_region), Explicit_gene_features = sum(Explicit_gene_feature),
+    Reconstructed_gene_intervals = sum(!Explicit_gene_feature),
+    Median_gene_length_bp = median(Gene_length_bp), .groups = "drop") %>%
+  dplyr::mutate(Chromosome_Mb = unname(chr_lengths[Chr]) / 1e6,
+    Genes_per_Mb = Total_genes / Chromosome_Mb)
+annotation_qc <- data.frame(Annotation_file = full_annotation,
+  MD5 = unname(tools::md5sum(full_annotation)), Annotation_format = full_annotation_format,
+  Imported_records = nrow(annot), Relevant_gene_features = nrow(raw_genes),
+  Excluded_records = nrow(annot) - nrow(raw_genes), Invalid_coordinates = 0L,
+  Unique_nuclear_genes = nrow(gene_ranges), Explicit_gene_intervals = sum(gene_ranges$Explicit_gene_feature),
+  Reconstructed_gene_intervals = sum(!gene_ranges$Explicit_gene_feature),
+  Candidate_region_genes = sum(gene_ranges$Candidate_region))
+print(annotation_qc, row.names = FALSE)
+print(as.data.frame(annotation_summary), row.names = FALSE)
+print(summary(gene_ranges$Gene_length_bp))
+save_table(gene_ranges, "06_full_gene_ranges") # original filename
+save_table(gene_ranges, "07_full_gene_annotation")
+save_table(dplyr::filter(gene_ranges, Candidate_region), "07_candidate_region_gene_annotation")
+save_table(annotation_summary, "07_annotation_chromosome_summary")
+save_table(annotation_qc, "07_annotation_QC")
+
+# Coverage diagnostic; chromosome densities are descriptive, not a completeness test.
+p_annotation_density <- ggplot(annotation_summary, aes(factor(Chr, levels = nuclear_chr), Genes_per_Mb)) +
+  geom_col(fill = "#2676B8", width = .7) +
+  geom_text(aes(label = format(Total_genes, big.mark = ",")), vjust = -.35, size = 3.6) +
+  scale_y_continuous(expand = expansion(mult = c(0, .15))) + course_theme +
+  labs(title = "Coverage of the course-provided gene annotation",
+       subtitle = "Labels show the number of unique annotated loci", x = "Chromosome", y = "Annotated genes per Mb",
+       caption = "Coverage varies among chromosomes; comparison with a reference annotation is needed.")
+save_plot(p_annotation_density, "07_annotation_density", 9, 5)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Protein-coding gene counts in course annotation and Araport11
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/07_protein_coding_annotation_gene_counts.png" alt="Worked example: comparison of protein-coding gene counts between annotation sources.">
+<figcaption><strong>Figure 14.</strong> Worked example: comparison of protein-coding gene counts between annotation sources.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Differences expose annotation coverage and identifier compatibility that affect the tested universe.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Protein-coding gene counts in course annotation and Araport11. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: optional-reference-annotation-audit
+#| eval: false
+#| fig-width: 12
+#| fig-height: 6
+
+# ============================================================
+# QBio305 — Population Genetics Project Part 2
+#
+# OPTIONAL: Compare protein-coding gene annotations
+#
+# Objectives:
+#   1. Verify the independent Araport11 reference annotation.
+#   2. Compare equivalent protein-coding gene sets.
+#   3. Identify shared and annotation-specific loci.
+#   4. Compare genomic boundaries of shared genes.
+#   5. Visualize annotation coverage across chromosomes.
+#
+# This audit does NOT modify the primary course annotation,
+# candidate intervals or gene-level FST estimates.
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Configure the independent reference annotation
+# ------------------------------------------------------------
+
+# Version-pinned Araport11 annotation on the TAIR10
+# reference coordinate system.
+#
+# Source:
+# https://zenodo.org/records/15889110
+
+reference_gff_path <- file.path(
+  DATA,
+  "At_gff",
+  "Araport11_GFF3_genes_transposons.20240701.gff.gz"
+)
+
+reference_release <- "Araport11_20240701"
+
+reference_expected_md5 <-
+  "459b5436d325184c6e3fd01f70754e84"
+
+
+# ------------------------------------------------------------
+# 2. Verify required objects and annotation files
+# ------------------------------------------------------------
+
+stopifnot(
+  exists("gene_ranges"),
+  exists("full_annotation"),
+  exists("read_annotation_table"),
+  exists("reference_assembly"),
+  exists("chr_lengths"),
+  exists("nuclear_chr"),
+  exists("fst_theme"),
+  reference_assembly == "TAIR10",
+  nrow(gene_ranges) > 0L,
+  !anyDuplicated(gene_ranges$gene_id)
+)
+
+if (!file.exists(reference_gff_path)) {
+  stop(
+    "Independent reference annotation not found:\n",
+    reference_gff_path,
+    "\nDownload the reference file or skip this optional section."
+  )
+}
+
+ref_path <- normalizePath(
+  reference_gff_path,
+  mustWork = TRUE
+)
+
+course_path <- normalizePath(
+  full_annotation,
+  mustWork = TRUE
+)
+
+# Prevent comparison of the annotation against itself.
+
+stopifnot(!identical(ref_path, course_path))
+
+course_md5 <- unname(
+  tools::md5sum(course_path)
+)
+
+reference_md5 <- unname(
+  tools::md5sum(ref_path)
+)
+
+stopifnot(
+  !is.na(course_md5),
+  !is.na(reference_md5),
+  course_md5 != reference_md5,
+  reference_md5 == reference_expected_md5
+)
+
+cat("\n===== REFERENCE ANNOTATION AUDIT =====\n")
+
+cat("Course annotation:", course_path, "\n")
+cat("Reference annotation:", ref_path, "\n")
+cat("Reference release:", reference_release, "\n")
+cat("Reference coordinate system:", reference_assembly, "\n")
+cat("Reference MD5:", reference_md5, "\n")
+
+
+# ------------------------------------------------------------
+# 3. Verify the protein-coding scope of the course annotation
+# ------------------------------------------------------------
+
+# The corrected course annotation has 15 columns:
+#
+# Column 1  = Model_name
+# Column 2  = Chromosome
+# Column 4  = Feature
+# Column 12 = Gene type
+#
+# Confirm that the primary annotation contains the expected
+# nuclear protein-coding mRNA records.
+
+stopifnot(full_annotation_format == "course_gff")
+
+course_audit_table <- read_annotation_table(
+  course_path
+)
+
+stopifnot(ncol(course_audit_table) == 15L)
+
+course_nuclear <- course_audit_table[
+  chr_name(course_audit_table[[2]]) %in% nuclear_chr &
+    tolower(course_audit_table[[4]]) %in% "mrna",
+  ,
+  drop = FALSE
+]
+
+stopifnot(nrow(course_nuclear) > 0L)
+
+cat("\n===== COURSE ANNOTATION BIOTYPES =====\n")
+
+print(
+  table(
+    course_nuclear[[12]],
+    useNA = "ifany"
+  )
+)
+
+stopifnot(
+  !anyNA(course_nuclear[[12]]),
+  all(course_nuclear[[12]] == "protein_coding")
+)
+
+# Recover locus IDs from transcript IDs.
+
+course_model_ids <- as.character(
+  course_nuclear[[1]]
+)
+
+stopifnot(
+  all(grepl(
+    "^AT[1-5]G[0-9]{5}\\.[0-9]+$",
+    course_model_ids
+  ))
+)
+
+course_verified_ids <- unique(
+  sub("\\.[0-9]+$", "", course_model_ids)
+)
+
+# Confirm that the verified protein-coding loci correspond
+# exactly to the primary gene_ranges object.
+
+stopifnot(
+  setequal(
+    course_verified_ids,
+    gene_ranges$gene_id
+  )
+)
+
+cat(
+  "Verified course protein-coding loci:",
+  length(course_verified_ids),
+  "\n"
+)
+
+# Release temporary course annotation tables.
+
+rm(course_audit_table, course_nuclear)
+
+
+# ------------------------------------------------------------
+# 4. Import the independent Araport11 GFF3 annotation
+# ------------------------------------------------------------
+
+# The existing helper supports compressed GFF3 files.
+
+ref_annotation <- read_annotation_table(
+  ref_path
+)
+
+stopifnot(ncol(ref_annotation) == 9L)
+
+cat("\n===== REFERENCE FILE STRUCTURE =====\n")
+
+cat("Annotation records:", nrow(ref_annotation), "\n")
+cat("Annotation columns:", ncol(ref_annotation), "\n")
+
+
+# ------------------------------------------------------------
+# 5. Extract exact GFF3 attributes
+# ------------------------------------------------------------
+
+# Extract individual attributes without searching the
+# functional-description text for arbitrary TAIR IDs.
+#
+# Examples:
+# ID=AT1G01010
+# locus_type=protein_coding
+
+get_reference_attribute <- function(x, key) {
+
+  x <- as.character(x)
+  x[is.na(x)] <- ""
+
+  pattern <- paste0(
+    "(?:^|;)", key, "=([^;]*)"
+  )
+
+  matches <- regexpr(
+    pattern,
+    x,
+    perl = TRUE
+  )
+
+  result <- rep(
+    NA_character_,
+    length(x)
+  )
+
+  present <- matches > 0L
+
+  result[present] <- sub(
+    "^[^=]*=",
+    "",
+    regmatches(x, matches)
+  )
+
+  result
+}
+
+
+# ------------------------------------------------------------
+# 6. Extract explicit nuclear reference gene features
+# ------------------------------------------------------------
+
+# Unlike the course annotation, Araport11 provides
+# explicit gene-level genomic boundaries.
+
+reference_gene_rows <- ref_annotation[
+  tolower(ref_annotation[[3]]) %in% "gene" &
+    chr_name(ref_annotation[[1]]) %in% nuclear_chr,
+  ,
+  drop = FALSE
+]
+
+stopifnot(nrow(reference_gene_rows) > 0L)
+
+reference_loci <- data.frame(
+
+  gene_id = get_reference_attribute(
+    reference_gene_rows[[9]],
+    "ID"
+  ),
+
+  Chr = as.character(
+    chr_name(reference_gene_rows[[1]])
+  ),
+
+  start = suppressWarnings(
+    as.numeric(reference_gene_rows[[4]])
+  ),
+
+  end = suppressWarnings(
+    as.numeric(reference_gene_rows[[5]])
+  ),
+
+  Biotype = get_reference_attribute(
+    reference_gene_rows[[9]],
+    "locus_type"
+  ),
+
+  Explicit_gene_feature = TRUE,
+
+  stringsAsFactors = FALSE
+)
+
+cat("\n===== REFERENCE GENE BIOTYPES =====\n")
+
+print(
+  sort(
+    table(
+      reference_loci$Biotype,
+      useNA = "ifany"
+    ),
+    decreasing = TRUE
+  )
+)
+
+cat(
+  "Explicit gene features without a locus_type:",
+  sum(is.na(reference_loci$Biotype)),
+  "\n"
+)
+
+
+# ------------------------------------------------------------
+# 7. Restrict the reference to protein-coding genes
+# ------------------------------------------------------------
+
+# This ensures a comparable gene-biotype scope between
+# the corrected course annotation and Araport11.
+
+reference_genes <- reference_loci %>%
+  dplyr::filter(
+    Biotype == "protein_coding"
+  ) %>%
+  dplyr::arrange(
+    Chr,
+    start,
+    end
+  )
+
+# Validate locus identifiers and genomic coordinates.
+
+stopifnot(
+  nrow(reference_genes) > 0L,
+
+  !anyNA(reference_genes$gene_id),
+
+  !anyDuplicated(reference_genes$gene_id),
+
+  all(grepl(
+    "^AT[1-5]G[0-9]{5}$",
+    reference_genes$gene_id
+  )),
+
+  setequal(
+    unique(reference_genes$Chr),
+    nuclear_chr
+  ),
+
+  all(
+    substr(reference_genes$gene_id, 3, 3) ==
+      reference_genes$Chr
+  ),
+
+  all(is.finite(reference_genes$start)),
+
+  all(is.finite(reference_genes$end)),
+
+  all(
+    reference_genes$start ==
+      floor(reference_genes$start)
+  ),
+
+  all(
+    reference_genes$end ==
+      floor(reference_genes$end)
+  ),
+
+  all(reference_genes$start >= 1),
+
+  all(
+    reference_genes$end >=
+      reference_genes$start
+  ),
+
+  all(
+    reference_genes$end <=
+      chr_lengths[reference_genes$Chr]
+  )
+)
+
+reference_genes$start <- as.integer(
+  reference_genes$start
+)
+
+reference_genes$end <- as.integer(
+  reference_genes$end
+)
+
+reference_genes$Gene_length_bp <-
+  reference_genes$end -
+  reference_genes$start + 1L
+
+cat("\n===== VALIDATED REFERENCE ANNOTATION =====\n")
+
+cat(
+  "Explicit nuclear gene features:",
+  nrow(reference_loci),
+  "\n"
+)
+
+cat(
+  "Reference protein-coding genes:",
+  nrow(reference_genes),
+  "\n"
+)
+
+cat(
+  "Excluded non-protein-coding or unclassified features:",
+  nrow(reference_loci) - nrow(reference_genes),
+  "\n"
+)
+
+cat("\nReference protein-coding genes per chromosome:\n")
+
+print(table(reference_genes$Chr))
+
+
+# ------------------------------------------------------------
+# 8. Compare gene identifiers between annotations
+# ------------------------------------------------------------
+
+course_ids <- unique(
+  gene_ranges$gene_id
+)
+
+reference_ids <- unique(
+  reference_genes$gene_id
+)
+
+shared_ids <- intersect(
+  course_ids,
+  reference_ids
+)
+
+reference_only_ids <- setdiff(
+  reference_ids,
+  course_ids
+)
+
+course_only_ids <- setdiff(
+  course_ids,
+  reference_ids
+)
+
+stopifnot(
+  length(shared_ids) > 0L,
+
+  length(shared_ids) +
+    length(course_only_ids) == length(course_ids),
+
+  length(shared_ids) +
+    length(reference_only_ids) == length(reference_ids)
+)
+
+coverage_summary <- data.frame(
+
+  Course_genes =
+    length(course_ids),
+
+  Reference_genes =
+    length(reference_ids),
+
+  Shared_genes =
+    length(shared_ids),
+
+  Reference_only_genes =
+    length(reference_only_ids),
+
+  Course_only_genes =
+    length(course_only_ids),
+
+  Reference_loci_represented_percent =
+    100 * length(shared_ids) /
+    length(reference_ids),
+
+  Course_loci_found_in_reference_percent =
+    100 * length(shared_ids) /
+    length(course_ids),
+
+  Jaccard_similarity =
+    length(shared_ids) /
+    length(union(course_ids, reference_ids))
+)
+
+cat("\n===== OVERALL PROTEIN-CODING COVERAGE =====\n")
+
+print(
+  data.frame(
+    Statistic = names(coverage_summary),
+    Value = as.numeric(
+      unlist(coverage_summary)
+    )
+  ),
+  row.names = FALSE
+)
+
+
+# ------------------------------------------------------------
+# 9. Compare gene coverage by chromosome
+# ------------------------------------------------------------
+
+coverage_comparison <- dplyr::bind_rows(
+
+  lapply(nuclear_chr, function(ch) {
+
+    a <- gene_ranges$gene_id[
+      gene_ranges$Chr == ch
+    ]
+
+    b <- reference_genes$gene_id[
+      reference_genes$Chr == ch
+    ]
+
+    shared_ch <- intersect(a, b)
+
+    data.frame(
+
+      Chr = ch,
+
+      Course = length(a),
+
+      Reference = length(b),
+
+      Shared = length(shared_ch),
+
+      Reference_only =
+        length(setdiff(b, a)),
+
+      Course_only =
+        length(setdiff(a, b)),
+
+      Reference_coverage_percent =
+        100 * length(shared_ch) / length(b),
+
+      Course_coverage_percent =
+        100 * length(shared_ch) / length(a)
+    )
+  })
+)
+
+stopifnot(
+  sum(coverage_comparison$Course) ==
+    length(course_ids),
+
+  sum(coverage_comparison$Reference) ==
+    length(reference_ids),
+
+  sum(coverage_comparison$Shared) ==
+    length(shared_ids)
+)
+
+cat("\n===== PROTEIN-CODING COVERAGE BY CHROMOSOME =====\n")
+
+print(
+  as.data.frame(coverage_comparison),
+  row.names = FALSE
+)
+
+
+# ------------------------------------------------------------
+# 10. Identify annotation-specific genes
+# ------------------------------------------------------------
+
+# These are annotation-specific IDs, not necessarily
+# biologically absent genes.
+
+reference_only_genes <- reference_genes %>%
+  dplyr::filter(
+    gene_id %in% reference_only_ids
+  )
+
+course_only_genes <- gene_ranges %>%
+  dplyr::filter(
+    gene_id %in% course_only_ids
+  )
+
+
+# ------------------------------------------------------------
+# 11. Compare genomic boundaries of shared genes
+# ------------------------------------------------------------
+
+# Transcript-derived course boundaries may differ from
+# explicit Araport11 gene boundaries.
+
+shared <- dplyr::inner_join(
+
+  gene_ranges[, c(
+    "gene_id", "Chr", "start", "end"
+  )],
+
+  reference_genes[, c(
+    "gene_id", "Chr", "start", "end"
+  )],
+
+  by = "gene_id",
+
+  suffix = c(
+    "_course",
+    "_reference"
+  )
+)
+
+stopifnot(
+  nrow(shared) == length(shared_ids)
+)
+
+shared$Same_chromosome <- with(
+  shared,
+  Chr_course == Chr_reference
+)
+
+shared$Same_bounds <- with(
+
+  shared,
+
+  Same_chromosome &
+    start_course == start_reference &
+    end_course == end_reference
+)
+
+# Signed coordinate differences:
+# positive values indicate higher genomic coordinates
+# in the course annotation.
+
+shared$Start_difference_bp <-
+  shared$start_course -
+  shared$start_reference
+
+shared$End_difference_bp <-
+  shared$end_course -
+  shared$end_reference
+
+# Determine whether the gene intervals overlap.
+
+shared$Intervals_overlap <- with(
+
+  shared,
+
+  Same_chromosome &
+    start_course <= end_reference &
+    end_course >= start_reference
+)
+
+boundary_summary <- data.frame(
+
+  Shared_genes =
+    nrow(shared),
+
+  Identical_boundaries =
+    sum(shared$Same_bounds),
+
+  Different_boundaries =
+    sum(!shared$Same_bounds),
+
+  Overlapping_intervals =
+    sum(shared$Intervals_overlap),
+
+  Nonoverlapping_intervals =
+    sum(!shared$Intervals_overlap),
+
+  Chromosome_mismatches =
+    sum(!shared$Same_chromosome),
+
+  Identical_boundaries_percent =
+    100 * mean(shared$Same_bounds),
+
+  Overlapping_intervals_percent =
+    100 * mean(shared$Intervals_overlap)
+)
+
+cat("\n===== GENE BOUNDARY COMPARISON =====\n")
+
+print(
+  as.data.frame(boundary_summary),
+  row.names = FALSE
+)
+
+
+# ------------------------------------------------------------
+# 12. Save annotation coverage and provenance
+# ------------------------------------------------------------
+
+# Protein-coding-specific filenames prevent accidental
+# overwriting of the earlier broad annotation audit.
+
+save_table(
+  coverage_summary,
+  "07_protein_coding_annotation_summary"
+)
+
+save_table(
+  coverage_comparison,
+  "07_protein_coding_annotation_coverage"
+)
+
+save_table(
+  reference_only_genes,
+  "07_protein_coding_reference_only_genes"
+)
+
+save_table(
+  course_only_genes,
+  "07_protein_coding_course_only_genes"
+)
+
+save_table(
+  shared,
+  "07_protein_coding_shared_gene_boundaries"
+)
+
+save_table(
+  boundary_summary,
+  "07_protein_coding_boundary_summary"
+)
+
+save_table(
+
+  data.frame(
+
+    Annotation = c(
+      "Corrected TAIR10",
+      "Araport11"
+    ),
+
+    Scope = "Nuclear protein-coding genes",
+
+    Release = c(
+      "Corrected course TAIR10",
+      reference_release
+    ),
+
+    Path = c(
+      course_path,
+      ref_path
+    ),
+
+    MD5 = c(
+      course_md5,
+      reference_md5
+    ),
+
+    Reference_coordinate_system = reference_assembly
+  ),
+
+  "07_protein_coding_annotation_provenance"
+)
+
+
+# ------------------------------------------------------------
+# 13. Prepare annotation coverage for plotting
+# ------------------------------------------------------------
+
+coverage_long <- dplyr::bind_rows(
+
+  coverage_comparison %>%
+
+    dplyr::transmute(
+      Chr,
+      Annotation = "Corrected TAIR10",
+      Genes = Course
+    ),
+
+  coverage_comparison %>%
+
+    dplyr::transmute(
+      Chr,
+      Annotation = "Araport11",
+      Genes = Reference
+    )
+)
+
+coverage_long$Chr <- factor(
+  coverage_long$Chr,
+  levels = nuclear_chr
+)
+
+coverage_long$Annotation <- factor(
+
+  coverage_long$Annotation,
+
+  levels = c(
+    "Corrected TAIR10",
+    "Araport11"
+  )
+)
+
+coverage_long$Genes_per_Mb <-
+
+  coverage_long$Genes /
+
+  (
+    chr_lengths[
+      as.character(coverage_long$Chr)
+    ] / 1e6
+  )
+
+
+# ------------------------------------------------------------
+# 14. Figure A: Compare protein-coding gene counts
+# ------------------------------------------------------------
+
+p_reference_counts <- ggplot(
+
+  coverage_long,
+
+  aes(
+    x = Chr,
+    y = Genes,
+    fill = Annotation
+  )
+
+) +
+
+  geom_col(
+    position = position_dodge(width = 0.8),
+    width = 0.7
+  ) +
+
+  geom_text(
+
+    aes(
+      label = format(
+        Genes,
+        big.mark = ","
+      )
+    ),
+
+    position = position_dodge(width = 0.8),
+
+    vjust = -0.3,
+
+    size = 3.5
+  ) +
+
+  scale_fill_manual(
+
+    values = c(
+      "Corrected TAIR10" = "#2676B8",
+      "Araport11" = "#009E73"
+    )
+  ) +
+
+  scale_y_continuous(
+
+    labels = function(x) {
+      format(
+        x,
+        big.mark = ",",
+        scientific = FALSE
+      )
+    },
+
+    expand = expansion(
+      mult = c(0, 0.15)
+    )
+  ) +
+
+  labs(
+
+    title = "Protein-coding gene annotation across chromosomes",
+
+    subtitle = sprintf(
+      "Corrected TAIR10: %s genes | Araport11: %s genes",
+      format(length(course_ids), big.mark = ","),
+      format(length(reference_ids), big.mark = ",")
+    ),
+
+    x = "Chromosome",
+
+    y = "Number of protein-coding genes",
+
+    fill = NULL,
+
+    caption = paste(
+      "Comparison restricted to nuclear protein-coding loci.",
+      "\nDifferences may reflect annotation revisions and gene classification."
+    )
+  ) +
+
+  fst_theme
+
+save_plot(
+
+  p_reference_counts,
+
+  "07_protein_coding_annotation_gene_counts",
+
+  width = 12,
+
+  height = 6
+)
+
+
+# ------------------------------------------------------------
+# 15. Figure B: Reference protein-coding gene representation
+# ------------------------------------------------------------
+
+coverage_comparison$Chr <- factor(
+  coverage_comparison$Chr,
+  levels = nuclear_chr
+)
+
+overall_coverage <-
+  coverage_summary$Reference_loci_represented_percent
+
+p_reference_coverage <- ggplot(
+
+  coverage_comparison,
+
+  aes(
+    x = Chr,
+    y = Reference_coverage_percent
+  )
+
+) +
+
+  geom_col(
+    fill = "#2676B8",
+    width = 0.65
+  ) +
+
+  geom_hline(
+    yintercept = overall_coverage,
+    linetype = "dashed",
+    colour = "#D7191C",
+    linewidth = 0.8
+  ) +
+
+  geom_text(
+
+    aes(
+      label = sprintf(
+        "%.1f%%",
+        Reference_coverage_percent
+      )
+    ),
+
+    vjust = -0.4,
+
+    size = 4
+  ) +
+
+  scale_y_continuous(
+
+    breaks = seq(0, 100, by = 20),
+
+    limits = c(0, 110),
+
+    labels = function(x) {
+      paste0(x, "%")
+    },
+
+    expand = expansion(
+      mult = c(0, 0)
+    )
+  ) +
+
+  labs(
+
+    title = "Representation of reference protein-coding genes",
+
+    subtitle = sprintf(
+      "Overall Araport11 representation: %.1f%%",
+      overall_coverage
+    ),
+
+    x = "Chromosome",
+
+    y = "Reference protein-coding genes represented (%)",
+
+    caption = paste(
+      "Comparison based on shared TAIR locus identifiers.",
+      "\nRed dashed line: overall representation across the five chromosomes."
+    )
+  ) +
+
+  fst_theme
+
+save_plot(
+
+  p_reference_coverage,
+
+  "07_protein_coding_annotation_coverage_plot",
+
+  width = 12,
+
+  height = 6
+)
+
+
+# ------------------------------------------------------------
+# 16. Final annotation audit summary
+# ------------------------------------------------------------
+
+cat("\n===== PROTEIN-CODING ANNOTATION AUDIT COMPLETED =====\n")
+
+cat(
+  "Corrected TAIR10 protein-coding genes:",
+  length(course_ids),
+  "\n"
+)
+
+cat(
+  "Araport11 protein-coding genes:",
+  length(reference_ids),
+  "\n"
+)
+
+cat(
+  "Shared genes:",
+  length(shared_ids),
+  "\n"
+)
+
+cat(
+  "Araport11-only genes:",
+  length(reference_only_ids),
+  "\n"
+)
+
+cat(
+  "TAIR10-only genes:",
+  length(course_only_ids),
+  "\n"
+)
+
+cat(
+  "Reference protein-coding genes represented:",
+  round(overall_coverage, 2),
+  "%\n"
+)
+
+cat(
+  "Course genes found in the reference protein-coding set:",
+  round(
+    coverage_summary$Course_loci_found_in_reference_percent,
+    2
+  ),
+  "%\n"
+)
+
+cat(
+  "Shared loci with identical boundaries:",
+  sum(shared$Same_bounds),
+  "of",
+  nrow(shared),
+  "\n"
+)
+
+cat(
+  "Shared loci with overlapping genomic intervals:",
+  sum(shared$Intervals_overlap),
+  "of",
+  nrow(shared),
+  "\n"
+)
+
+cat(
+  "Jaccard similarity:",
+  round(
+    coverage_summary$Jaccard_similarity,
+    4
+  ),
+  "\n"
+)
+
+cat(
+  "\nThe primary course annotation, candidate intervals",
+  "and FST estimates remain unchanged.\n"
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Coverage of Araport11 protein-coding loci by course annotation
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/07_protein_coding_annotation_coverage_plot.png" alt="Worked example: chromosome-specific representation of Araport11 protein-coding loci in the course annotation.">
+<figcaption><strong>Figure 15.</strong> Worked example: chromosome-specific representation of Araport11 protein-coding loci in the course annotation.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Uneven mapping coverage can bias gene-level candidate and enrichment results; the tested universe must be restricted to eligible mapped genes.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Number of tested SNPs per annotated gene
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_snps_per_gene.png" alt="Worked example: distribution of the number of tested SNPs per gene. SNP counts vary among genes.">
+<figcaption><strong>Figure 16.</strong> Worked example: distribution of the number of tested SNPs per gene. SNP counts vary among genes.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Unequal SNP counts affect gene-level maxima and opportunities to enter upper-tail lists.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Number of tested SNPs per annotated gene. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: snp-to-gene
+
+stopifnot(nrow(fst_data) > 0, all(is.finite(fst_data$FST)),
+          !anyDuplicated(fst_data[,c("Chr","BP")]), length(gene_gr) == nrow(gene_ranges),
+          gene_quantile > 0, gene_quantile < 1)
+# Reconstruct SNP ranges from the current row order; avoids stale objects.
+fst_gr <- GenomicRanges::GRanges(fst_data$Chr, IRanges::IRanges(fst_data$BP, fst_data$BP))
+hits <- GenomicRanges::findOverlaps(fst_gr, gene_gr, ignore.strand = TRUE)
+qi <- S4Vectors::queryHits(hits); si <- S4Vectors::subjectHits(hits)
+snp_gene_map <- data.frame(gene_id = gene_ranges$gene_id[si], Chr = fst_data$Chr[qi],
+  BP = fst_data$BP[qi], FST = fst_data$FST[qi])
+stopifnot(nrow(snp_gene_map) > 0L, !anyDuplicated(snp_gene_map[,c("gene_id","Chr","BP")]))
+
+gene_fst_summary <- snp_gene_map %>% dplyr::group_by(gene_id) %>%
+  dplyr::summarise(max_FST = max(FST), mean_FST = mean(FST), median_FST = median(FST),
+    nsnp = dplyr::n(), .groups = "drop") %>% dplyr::left_join(gene_ranges, by = "gene_id")
+stopifnot(!anyDuplicated(gene_fst_summary$gene_id), all(gene_fst_summary$nsnp >= 1L),
+          sum(gene_fst_summary$nsnp) == nrow(snp_gene_map),
+          all(is.finite(gene_fst_summary$max_FST)), all(is.finite(gene_fst_summary$mean_FST)),
+          all(gene_fst_summary$max_FST >= gene_fst_summary$mean_FST - 1e-12))
+
+# Primary gene-level threshold: keep the original Day 6 definition.
+# The percentile uses all genes with valid FST before GO annotation filtering.
+genome_gene_threshold <- unname(quantile(gene_fst_summary$max_FST, gene_quantile, type = 7))
+genome_high_genes <- gene_fst_summary %>% dplyr::filter(max_FST >= genome_gene_threshold) %>%
+  dplyr::arrange(dplyr::desc(max_FST), gene_id)
+# Sensitivity gene set: same percentile and same tested universe, but mean FST.
+genome_gene_threshold_mean <- unname(quantile(gene_fst_summary$mean_FST, gene_quantile, type = 7))
+genome_high_genes_mean <- gene_fst_summary %>% dplyr::filter(mean_FST >= genome_gene_threshold_mean) %>%
+  dplyr::arrange(dplyr::desc(mean_FST), gene_id)
+stopifnot(nrow(genome_high_genes) > 0, nrow(genome_high_genes) < nrow(gene_fst_summary),
+          nrow(genome_high_genes_mean) > 0, nrow(genome_high_genes_mean) < nrow(gene_fst_summary))
+
+# Report annotation coverage and SNP-to-gene mapping multiplicity.
+untested_genes <- dplyr::filter(gene_ranges, !gene_id %in% gene_fst_summary$gene_id)
+gene_mapping_qc <- data.frame(Annotated_genes = nrow(gene_ranges), Tested_genes = nrow(gene_fst_summary),
+  Untested_genes = nrow(untested_genes), SNP_gene_pairs = nrow(snp_gene_map),
+  Unique_mapped_SNPs = length(unique(qi)), SNPs_overlapping_multiple_genes = sum(table(qi) > 1L),
+  Total_FST_SNPs = nrow(fst_data), Max_FST_cutoff = genome_gene_threshold,
+  Mean_FST_cutoff = genome_gene_threshold_mean, High_max_FST_genes = nrow(genome_high_genes),
+  High_mean_FST_genes = nrow(genome_high_genes_mean))
+print(gene_mapping_qc, row.names = FALSE)
+print(as.data.frame(head(genome_high_genes, 10)), row.names = FALSE)
+save_table(gene_fst_summary, "08_genome_gene_scores")
+save_table(genome_high_genes, "08_genome_high_fst_genes")
+save_table(genome_high_genes_mean, "08_genome_high_mean_fst_genes")
+save_table(untested_genes, "08_genes_without_valid_fst")
+save_table(gene_mapping_qc, "08_gene_mapping_QC")
+
+# Plot the full SNP-count distribution and a zoom of the same bins.
+# coord_cartesian zooms without discarding genes before binning.
+count_q <- quantile(gene_fst_summary$nsnp, c(.25,.5,.75))
+comma_counts <- function(x) format(x, big.mark = ",", scientific = FALSE, trim = TRUE)
+p_snp_gene <- ggplot(gene_fst_summary, aes(nsnp)) +
+  geom_histogram(binwidth = 5, boundary = .5, fill = "#2676B8", colour = "white", linewidth = .25) +
+  geom_vline(xintercept = count_q[2], colour = "#D7191C", linetype = "dashed", linewidth = .7) +
+  scale_y_continuous(labels = comma_counts) + course_theme +
+  labs(title = "Number of tested SNPs per gene",
+    subtitle = sprintf("%s tested genes | Median = %.0f | IQR = %.0f–%.0f", comma_counts(nrow(gene_fst_summary)), count_q[2], count_q[1], count_q[3]),
+    x = "Number of valid SNP FST estimates per gene", y = "Number of genes",
+    caption = "Red dashed line: median SNP count. Untested genes are excluded.")
+save_plot(p_snp_gene, "08_snps_per_gene", 10, 5)
+p_snp_gene_zoom <- p_snp_gene + coord_cartesian(xlim = c(0,100)) +
+  labs(title = "Number of tested SNPs per gene (zoom: 1–100)",
+    caption = sprintf("%s genes with >100 SNPs lie outside the view; bins and counts are unchanged.", comma_counts(sum(gene_fst_summary$nsnp > 100))))
+save_plot(p_snp_gene_zoom, "08_snps_per_gene_zoom", 10, 5)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Zoomed distribution of genes with 1–100 tested SNPs
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_snps_per_gene_zoom.png" alt="Worked example: the low-SNP-count portion (1–100 SNPs per gene) of the tested-gene distribution.">
+<figcaption><strong>Figure 17.</strong> Worked example: the low-SNP-count portion (1–100 SNPs per gene) of the tested-gene distribution.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The zoom makes the low-count portion visible but omits higher-count genes; compare it with the full distribution.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Gene-level maximum and mean FST by SNP-count category
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_gene_fst_snp_count_bias.png" alt="Worked example: maximum and mean gene-level FST across SNP-count categories. Compare their sensitivity to the number of tested SNPs.">
+<figcaption><strong>Figure 18.</strong> Worked example: maximum and mean gene-level FST across SNP-count categories. Compare their sensitivity to the number of tested SNPs.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The contrast diagnoses a potential SNP-count bias in maxima; it motivates sensitivity checks and careful ranking interpretation.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Gene-level maximum and mean FST by SNP-count category. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: gene-fst-snp-count-bias
+#| fig-width: 12
+#| fig-height: 6
+
+stopifnot(all(c("gene_id","max_FST","mean_FST","median_FST","nsnp") %in% names(gene_fst_summary)))
+# Descriptive Spearman correlations; no independence-based p-values.
+gene_bias_summary <- data.frame(Statistic = c("Maximum SNP FST", "Mean SNP FST", "Median SNP FST"),
+  Spearman_rho = vapply(c("max_FST","mean_FST","median_FST"), function(nm)
+    suppressWarnings(cor(gene_fst_summary$nsnp, gene_fst_summary[[nm]], method = "spearman")), numeric(1)))
+print(gene_bias_summary, row.names = FALSE)
+save_table(gene_bias_summary, "08_gene_fst_snp_count_correlation")
+
+# Keep SNP-count groups fixed across the two ranking methods.
+gene_bias_data <- gene_fst_summary %>% dplyr::mutate(
+  SNP_category = cut(nsnp, breaks = c(0,5,10,20,50,100,Inf),
+    labels = c("1–5","6–10","11–20","21–50","51–100",">100")),
+  High_FST = max_FST >= genome_gene_threshold,
+  High_mean_FST = mean_FST >= genome_gene_threshold_mean)
+stopifnot(!anyNA(gene_bias_data$SNP_category), sum(gene_bias_data$High_FST) == nrow(genome_high_genes),
+          sum(gene_bias_data$High_mean_FST) == nrow(genome_high_genes_mean))
+gene_bias_by_category <- gene_bias_data %>% dplyr::group_by(SNP_category) %>%
+  dplyr::summarise(Genes = dplyr::n(), High_FST_genes = sum(High_FST),
+    Percent_high_FST = 100 * mean(High_FST), High_mean_FST_genes = sum(High_mean_FST),
+    Percent_high_mean_FST = 100 * mean(High_mean_FST), Median_max_FST = median(max_FST),
+    Median_mean_FST = median(mean_FST), .groups = "drop")
+print(as.data.frame(gene_bias_by_category), row.names = FALSE)
+save_table(gene_bias_by_category, "08_gene_fst_bias_by_snp_count")
+
+# A. Compare maximum and mean distributions on the same y-axis.
+gene_bias_long <- dplyr::bind_rows(
+  dplyr::transmute(gene_bias_data, SNP_category, FST = max_FST, Statistic = "Maximum SNP FST"),
+  dplyr::transmute(gene_bias_data, SNP_category, FST = mean_FST, Statistic = "Mean SNP FST"))
+gene_bias_long$Statistic <- factor(gene_bias_long$Statistic, levels = c("Maximum SNP FST","Mean SNP FST"))
+stat_cols <- c("Maximum SNP FST" = "#2676B8", "Mean SNP FST" = "#009E73")
+p_gene_bias <- ggplot(gene_bias_long, aes(SNP_category, FST, fill = Statistic)) +
+  geom_boxplot(width = .7, outlier.alpha = .12, outlier.size = .65) +
+  facet_wrap(~Statistic, nrow = 1, scales = "fixed") + scale_fill_manual(values = stat_cols) + course_theme +
+  theme(legend.position = "none", plot.title = element_text(face = "bold")) +
+  labs(title = "Dependence of gene-level FST on tested SNP count",
+    subtitle = sprintf("%s tested genes | Spearman rho: maximum = %.3f; mean = %.3f", comma_counts(nrow(gene_fst_summary)), gene_bias_summary$Spearman_rho[1], gene_bias_summary$Spearman_rho[2]),
+    x = "Number of tested SNPs per gene", y = "Gene-level FST",
+    caption = "Identical y-axis scales; boxplots summarize the observed distributions, not independent samples.")
+save_plot(p_gene_bias, "08_gene_fst_snp_count_bias", 12, 6)
+
+# B. Compare high-FST representation for both statistics.
+# The reference line is the actual pooled proportion selected by each
+# threshold (ties can make it differ from the nominal upper-tail fraction).
+bias_rates <- dplyr::bind_rows(
+  dplyr::transmute(gene_bias_by_category, SNP_category, Genes, High_genes = High_FST_genes,
+    Percentage = Percent_high_FST, Statistic = "Maximum SNP FST"),
+  dplyr::transmute(gene_bias_by_category, SNP_category, Genes, High_genes = High_mean_FST_genes,
+    Percentage = Percent_high_mean_FST, Statistic = "Mean SNP FST"))
+bias_rates$Statistic <- factor(bias_rates$Statistic, levels = names(stat_cols))
+rate_reference <- data.frame(Statistic = factor(names(stat_cols), levels = names(stat_cols)),
+  Overall = 100 * c(mean(gene_bias_data$High_FST), mean(gene_bias_data$High_mean_FST)))
+p_high_gene_bias <- ggplot(bias_rates, aes(SNP_category, Percentage, fill = Statistic)) +
+  geom_col(width = .72) + geom_hline(data = rate_reference, aes(yintercept = Overall),
+    inherit.aes = FALSE, colour = "#D7191C", linetype = "dashed", linewidth = .65) +
+  geom_text(aes(label = sprintf("%.1f%%\n(%d/%d)", Percentage, High_genes, Genes)), vjust = -.25, size = 3.0) +
+  facet_wrap(~Statistic, nrow = 1, scales = "fixed") + scale_fill_manual(values = stat_cols) +
+  scale_y_continuous(expand = expansion(mult = c(0,.27)), labels = function(x) paste0(x,"%")) +
+  course_theme + theme(legend.position = "none", plot.title = element_text(face = "bold")) +
+  labs(title = "High-FST gene representation by tested SNP count",
+    subtitle = sprintf("Each statistic uses its own upper %.0f%% gene threshold", 100 * (1-gene_quantile)),
+    x = "Number of tested SNPs per gene", y = "High-FST genes (%)",
+    caption = "Labels: selected genes / tested genes per category. Red dashed lines: actual pooled selection proportions.")
+save_plot(p_high_gene_bias, "08_high_fst_gene_snp_count_bias", 13, 6)
+
+# C. Measure agreement between the two upper-tail gene sets.
+max_ids <- genome_high_genes$gene_id
+mean_ids <- genome_high_genes_mean$gene_id
+gene_rank_comparison <- gene_bias_data %>% dplyr::mutate(
+  Selection = dplyr::case_when(High_FST & High_mean_FST ~ "Both", High_FST ~ "Maximum only",
+    High_mean_FST ~ "Mean only", TRUE ~ "Neither"))
+rank_overlap <- data.frame(Tested_genes = nrow(gene_fst_summary),
+  Max_selected = length(max_ids), Mean_selected = length(mean_ids),
+  Shared = length(intersect(max_ids, mean_ids)), Max_only = length(setdiff(max_ids, mean_ids)),
+  Mean_only = length(setdiff(mean_ids, max_ids)),
+  Neither = sum(!gene_bias_data$High_FST & !gene_bias_data$High_mean_FST),
+  Jaccard = length(intersect(max_ids,mean_ids)) / length(union(max_ids,mean_ids)))
+stopifnot(with(rank_overlap, Shared + Max_only + Mean_only + Neither == Tested_genes))
+print(rank_overlap, row.names = FALSE)
+save_table(rank_overlap, "08_max_mean_high_gene_overlap")
+save_table(gene_rank_comparison, "08_gene_ranking_sensitivity")
+rank_plot_data <- data.frame(Selection = factor(c("Maximum only","Both","Mean only"), levels = c("Maximum only","Both","Mean only")),
+  Genes = c(rank_overlap$Max_only, rank_overlap$Shared, rank_overlap$Mean_only))
+p_rank_overlap <- ggplot(rank_plot_data, aes(Selection, Genes, fill = Selection)) + geom_col(width = .65) +
+  geom_text(aes(label = comma_counts(Genes)), vjust = -.3) + scale_fill_manual(values = c("Maximum only" = "#2676B8", "Both" = "#756BB1", "Mean only" = "#009E73")) +
+  scale_y_continuous(labels = comma_counts, expand = expansion(mult = c(0,.17))) + course_theme +
+  theme(legend.position = "none") + labs(title = "Agreement between maximum- and mean-FST gene rankings",
+    subtitle = sprintf("Jaccard overlap = %.3f", rank_overlap$Jaccard), x = NULL, y = "Number of upper-tail genes",
+    caption = "Both rankings use the same tested-gene universe, before GO annotation filtering.")
+save_plot(p_rank_overlap, "08_max_mean_high_gene_overlap", 8, 5)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### High-FST gene proportions by SNP-count category
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_high_fst_gene_snp_count_bias.png" alt="Worked example: percentage of genes selected as high-FST candidates across SNP-count categories under maximum and mean scoring.">
+<figcaption><strong>Figure 19.</strong> Worked example: percentage of genes selected as high-FST candidates across SNP-count categories under maximum and mean scoring.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Different selection rates by SNP count warn that candidate ranking may depend on the gene statistic and SNP opportunity.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Overlap of upper-tail genes under maximum and mean FST
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/08_max_mean_high_gene_overlap.png" alt="Worked example: overlap between high-FST genes selected using maximum and mean SNP-based FST scores.">
+<figcaption><strong>Figure 20.</strong> Worked example: overlap between high-FST genes selected using maximum and mean SNP-based FST scores.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The overlap shows that maximum and mean FST rank different gene sets; the two summaries answer different questions.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Fisher top-set GO enrichment example
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/10_GO_fisher.png" alt="Worked example: GO enrichment ratios for the Fisher-selected foreground, with bubble size showing annotated foreground counts.">
+<figcaption><strong>Figure 21.</strong> Worked example: GO enrichment ratios for the Fisher-selected foreground, with bubble size showing annotated foreground counts.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The Fisher test uses a thresholded foreground and eligible annotated universe. Multiple-testing correction and term size matter; enrichment is exploratory follow-up.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Fisher top-set GO enrichment example. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: go-plots
+#| fig-width: 13
+#| fig-height: 8
+
+# ============================================================
+# QBio305 - Population Genetics Project Part 2
+#
+# Visualization of GO enrichment results
+#
+# Figure A: Fisher's exact test
+# Figure B: Kolmogorov-Smirnov test
+# Figure C: Magnitude of GO overrepresentation
+# Figure D: All KS terms passing BH screening
+#
+# This section uses existing GO enrichment results.
+# No statistical tests are repeated.
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Configuration
+# ------------------------------------------------------------
+
+raw_alpha <- 0.05
+bh_alpha <- 0.05
+
+# Number of terms displayed in the main figures.
+
+n_test_terms <- go_top_terms
+n_ratio_terms <- 15L
+
+# Gene statistic used in Section 6.1.
+#
+# Update this label if an alternative gene-level
+# statistic is used in a subsequent sensitivity analysis.
+
+go_score_label <- "Maximum SNP FST per gene"
+
+# Display all KS terms passing BH screening
+# in an additional figure.
+
+plot_all_significant_ks <- TRUE
+
+# Save a combined dashboard.
+
+save_go_dashboard <- TRUE
+
+
+# ------------------------------------------------------------
+# 2. Validate the existing GO enrichment results
+# ------------------------------------------------------------
+
+required_columns <- c(
+  "GO.ID",
+  "Term",
+  "Annotated",
+  "Significant",
+  "Expected",
+  "Enrichment_ratio",
+  "Fisher_p_value",
+  "KS_p_value",
+  "Fisher_FDR",
+  "KS_FDR"
+)
+
+stopifnot(
+  exists("go_enrichment"),
+  exists("selected_ids"),
+  exists("feasible"),
+  exists("go_algorithm"),
+  exists("go_top_terms"),
+  all(required_columns %in% names(go_enrichment)),
+  nrow(go_enrichment) > 0L,
+  !anyNA(go_enrichment$GO.ID),
+  !anyDuplicated(go_enrichment$GO.ID),
+  n_test_terms >= 1L,
+  n_ratio_terms >= 1L
+)
+
+# Verify that all available p-values are numeric
+# and within their valid range.
+
+p_columns <- c(
+  "Fisher_p_value",
+  "KS_p_value",
+  "Fisher_FDR",
+  "KS_FDR"
+)
+
+for (column in p_columns) {
+
+  values <- go_enrichment[[column]]
+
+  stopifnot(
+    is.numeric(values),
+    all(
+      is.na(values) |
+        (is.finite(values) & values >= 0 & values <= 1)
+    )
+  )
+}
+
+
+# ------------------------------------------------------------
+# 3. Summarize statistical screening results
+# ------------------------------------------------------------
+
+go_significance_summary <- data.frame(
+
+  Test = c("Fisher", "KS"),
+
+  Gene_statistic = go_score_label,
+
+  Tested_terms = c(
+    sum(is.finite(go_enrichment$Fisher_p_value)),
+    sum(is.finite(go_enrichment$KS_p_value))
+  ),
+
+  Nominal_p_below_005 = c(
+    sum(go_enrichment$Fisher_p_value < raw_alpha,
+        na.rm = TRUE),
+    sum(go_enrichment$KS_p_value < raw_alpha,
+        na.rm = TRUE)
+  ),
+
+  BH_below_005 = c(
+    sum(go_enrichment$Fisher_FDR < bh_alpha,
+        na.rm = TRUE),
+    sum(go_enrichment$KS_FDR < bh_alpha,
+        na.rm = TRUE)
+  )
+)
+
+go_significance_summary$BH_pass_percent <-
+  100 * go_significance_summary$BH_below_005 /
+  go_significance_summary$Tested_terms
+
+cat("\n===== GO ENRICHMENT SCREENING SUMMARY =====\n")
+
+print(
+  go_significance_summary,
+  row.names = FALSE
+)
+
+cat(
+  "\nFeasible GO genes:",
+  length(feasible), "\n"
+)
+
+cat(
+  "Selected high-FST genes:",
+  length(selected_ids), "\n"
+)
+
+cat(
+  "Selected proportion:",
+  round(
+    100 * length(selected_ids) / length(feasible),
+    2
+  ),
+  "%\n"
+)
+
+save_table(
+  go_significance_summary,
+  "10_GO_significance_summary"
+)
+
+
+# ------------------------------------------------------------
+# 4. Extract all terms passing BH screening
+# ------------------------------------------------------------
+
+significant_fisher <- go_enrichment %>%
+  dplyr::filter(
+    is.finite(Fisher_FDR),
+    Fisher_FDR < bh_alpha
+  ) %>%
+  dplyr::arrange(
+    Fisher_FDR,
+    Fisher_p_value,
+    GO.ID
+  )
+
+significant_ks <- go_enrichment %>%
+  dplyr::filter(
+    is.finite(KS_FDR),
+    KS_FDR < bh_alpha
+  ) %>%
+  dplyr::arrange(
+    KS_FDR,
+    KS_p_value,
+    GO.ID
+  )
+
+cat(
+  "\nFisher terms passing BH screening:",
+  nrow(significant_fisher), "\n"
+)
+
+cat(
+  "KS terms passing BH screening:",
+  nrow(significant_ks), "\n"
+)
+
+# Save the complete results, including empty tables
+# when no GO terms pass the screening threshold.
+
+save_table(
+  significant_fisher,
+  "10_GO_Fisher_BH_significant"
+)
+
+save_table(
+  significant_ks,
+  "10_GO_KS_BH_significant"
+)
+
+if (nrow(significant_fisher) == 0L) {
+
+  message(
+    "No Fisher GO terms pass the BH-adjusted ",
+    "screening threshold."
+  )
+}
+
+if (nrow(significant_ks) > 0L) {
+
+  cat("\n===== KS TERMS PASSING BH SCREENING =====\n")
+
+  print(
+    as.data.frame(
+      significant_ks %>%
+        dplyr::select(
+          GO.ID,
+          Term,
+          Annotated,
+          KS_p_value,
+          KS_FDR
+        )
+    ),
+    row.names = FALSE
+  )
+}
+
+
+# ------------------------------------------------------------
+# 5. Define statistical screening categories
+# ------------------------------------------------------------
+
+go_significance_colours <- c(
+  "BH-adjusted p < 0.05" = "#B2182B",
+  "Raw p < 0.05 only" = "#799AB9",
+  "Raw p >= 0.05" = "#BDBDBD"
+)
+
+# Red  : passes BH-adjusted screening.
+# Blue : nominal statistical support only.
+# Grey : does not pass the nominal threshold.
+#
+# The categories are descriptive screening criteria.
+# They do not establish adaptive evolution.
+
+
+# ------------------------------------------------------------
+# 6. Define a common plotting theme
+# ------------------------------------------------------------
+
+go_theme <- course_theme +
+  theme(
+
+    plot.title = element_text(
+      size = 17,
+      face = "bold",
+      hjust = 0
+    ),
+
+    plot.subtitle = element_text(
+      size = 11,
+      colour = "grey25"
+    ),
+
+    axis.text.y = element_text(
+      size = 10.5,
+      colour = "grey20"
+    ),
+
+    axis.text.x = element_text(
+      size = 11
+    ),
+
+    axis.title.x = element_text(
+      size = 12
+    ),
+
+    legend.position = "bottom",
+
+    legend.box = "vertical",
+
+    legend.title = element_text(
+      size = 10
+    ),
+
+    legend.text = element_text(
+      size = 10
+    ),
+
+    panel.grid.minor = element_blank(),
+
+    panel.grid.major.y = element_line(
+      colour = "grey93"
+    ),
+
+    plot.caption = element_text(
+      size = 9.5,
+      hjust = 0,
+      colour = "grey25"
+    ),
+
+    plot.margin = margin(
+      12, 24, 12, 12
+    )
+  )
+
+
+# ------------------------------------------------------------
+# 7. Prepare GO enrichment results for visualization
+# ------------------------------------------------------------
+
+prepare_go_plot_data <- function(
+
+    p_col,
+
+    bh_col,
+
+    n = go_top_terms,
+
+    significant_only = FALSE,
+
+    require_ratio = FALSE
+
+) {
+
+  # Retain terms with valid raw and adjusted p-values.
+
+  z <- go_enrichment %>%
+
+    dplyr::filter(
+      is.finite(.data[[p_col]]),
+      is.finite(.data[[bh_col]])
+    )
+
+  # Restrict to BH-screened terms when requested.
+
+  if (significant_only) {
+
+    z <- z %>%
+      dplyr::filter(
+        .data[[bh_col]] < bh_alpha
+      )
+  }
+
+  # Fisher and ratio plots require a valid
+  # observed/expected enrichment ratio.
+
+  if (require_ratio) {
+
+    z <- z %>%
+      dplyr::filter(
+        is.finite(Enrichment_ratio),
+        is.finite(Expected),
+        Expected > 0,
+        is.finite(Significant),
+        Enrichment_ratio >= 0
+      )
+  }
+
+  # Rank terms according to the test-specific raw p-value.
+  # Use GO ID to resolve ties reproducibly.
+
+  z <- z %>%
+    dplyr::arrange(
+      .data[[p_col]],
+      GO.ID
+    )
+
+  if (is.finite(n)) {
+
+    z <- head(z, as.integer(n))
+  }
+
+  # Retain full GO term names and unique GO identifiers.
+
+  term_name <- ifelse(
+    is.na(z$Term) | !nzchar(as.character(z$Term)),
+    "Unnamed GO term",
+    as.character(z$Term)
+  )
+
+  labels <- paste0(
+    term_name,
+    " [", z$GO.ID, "]"
+  )
+
+  # Wrap long labels rather than truncating GO terms.
+
+  labels <- vapply(
+
+    labels,
+
+    function(x) {
+      paste(
+        strwrap(x, width = 48),
+        collapse = "\n"
+      )
+    },
+
+    character(1)
+  )
+
+  z$Label <- factor(
+    labels,
+    levels = rev(unique(labels))
+  )
+
+  # Transform raw p-values for visualization.
+  #
+  # The numerical lower bound prevents log10(0).
+  # Stored raw p-values remain unchanged.
+
+  z$LogP <- -log10(
+    pmax(
+      z[[p_col]],
+      .Machine$double.xmin
+    )
+  )
+
+  z$BH <- z[[bh_col]]
+
+  # Classify statistical screening results.
+
+  z$Screening <- dplyr::case_when(
+
+    z$BH < bh_alpha ~
+      "BH-adjusted p < 0.05",
+
+    z[[p_col]] < raw_alpha ~
+      "Raw p < 0.05 only",
+
+    TRUE ~
+      "Raw p >= 0.05"
+  )
+
+  z$Screening <- factor(
+    z$Screening,
+    levels = names(go_significance_colours)
+  )
+
+  # Counts are based on original GO-term memberships.
+  #
+  # Display expected counts to two decimal places.
+  # The stored enrichment ratio is retained unchanged.
+
+  z$Counts <- sprintf(
+    "%d / %.2f",
+    as.integer(z$Significant),
+    z$Expected
+  )
+
+  z$Ratio_label <- sprintf(
+    "%.2fx",
+    z$Enrichment_ratio
+  )
+
+  z$Annotated_label <- paste0(
+
+    "n = ",
+
+    format(
+      z$Annotated,
+      big.mark = ",",
+      trim = TRUE
+    )
+  )
+
+  z
+}
+
+
+# Prepare the data for each figure.
+
+fisher_plot_data <- prepare_go_plot_data(
+  p_col = "Fisher_p_value",
+  bh_col = "Fisher_FDR",
+  n = n_test_terms,
+  require_ratio = TRUE
+)
+
+ks_plot_data <- prepare_go_plot_data(
+  p_col = "KS_p_value",
+  bh_col = "KS_FDR",
+  n = n_test_terms
+)
+
+ratio_data <- prepare_go_plot_data(
+  p_col = "Fisher_p_value",
+  bh_col = "Fisher_FDR",
+  n = n_ratio_terms,
+  require_ratio = TRUE
+)
+
+ks_all_significant_data <- prepare_go_plot_data(
+  p_col = "KS_p_value",
+  bh_col = "KS_FDR",
+  n = Inf,
+  significant_only = TRUE
+)
+
+stopifnot(
+  nrow(fisher_plot_data) > 0L,
+  nrow(ks_plot_data) > 0L,
+  nrow(ratio_data) > 0L,
+  all(ks_plot_data$Annotated > 0),
+  all(ks_all_significant_data$Annotated > 0)
+)
+
+
+# ------------------------------------------------------------
+# 8. Define a reusable colour scale
+# ------------------------------------------------------------
+
+# Display only significance categories represented
+# in each figure.
+#
+# Colours remain consistent across all figures.
+
+go_colour_scale <- function() {
+
+  scale_colour_manual(
+
+    values = go_significance_colours,
+
+    drop = TRUE,
+
+    name = "Statistical screening"
+  )
+}
+
+
+# ------------------------------------------------------------
+# 9. Figure A: Fisher's exact test
+# ------------------------------------------------------------
+
+# Biological question:
+#
+# Are genes selected from the upper FST tail
+# overrepresented in particular GO terms?
+#
+# Bubble size represents the enrichment ratio.
+# Labels show observed and expected selected gene counts.
+
+fisher_offset <- 0.07 * max(
+  -log10(raw_alpha),
+  fisher_plot_data$LogP
+)
+
+p_fisher <- ggplot(
+
+  fisher_plot_data,
+
+  aes(
+    x = LogP,
+    y = Label
+  )
+
+) +
+
+  geom_vline(
+    xintercept = -log10(raw_alpha),
+    colour = "grey45",
+    linetype = "dashed",
+    linewidth = 0.6
+  ) +
+
+  geom_point(
+    aes(
+      size = Enrichment_ratio,
+      colour = Screening
+    ),
+    alpha = 0.9
+  ) +
+
+  geom_text(
+    aes(
+      x = LogP + fisher_offset,
+      label = Counts
+    ),
+    hjust = 0,
+    size = 3.3,
+    colour = "grey20"
+  ) +
+
+  scale_size_continuous(
+    range = c(3, 10),
+    name = "Observed / expected"
+  ) +
+
+  go_colour_scale() +
+
+  expand_limits(x = 0) +
+
+  scale_x_continuous(
+    expand = expansion(
+      mult = c(0.02, 0.28)
+    )
+  ) +
+
+  labs(
+
+    title = "GO overrepresentation: Fisher's exact test",
+
+    subtitle = sprintf(
+
+      "%s | topGO %s\n%d of %d tested terms displayed | %d pass BH < 0.05",
+
+      go_score_label,
+      go_algorithm,
+      nrow(fisher_plot_data),
+      go_significance_summary$Tested_terms[1],
+      go_significance_summary$BH_below_005[1]
+    ),
+
+    x = expression(-log[10]("raw p-value")),
+
+    y = NULL,
+
+    caption = paste0(
+
+      "Labels show observed / expected selected genes.\n",
+
+      "Dashed line: nominal p = 0.05.\n",
+
+      "Counts and enrichment ratios describe original GO memberships; ",
+      "they are not conditioned by the elim algorithm."
+    )
+  ) +
+
+  guides(
+
+    colour = guide_legend(
+      order = 1,
+      override.aes = list(size = 4)
+    ),
+
+    size = guide_legend(
+      order = 2
+    )
+  ) +
+
+  go_theme
+
+save_plot(
+  p_fisher,
+  "10_GO_fisher",
+  width = 13,
+  height = max(8, 3 + 0.42 * nrow(fisher_plot_data))
+)
+
+
+# ------------------------------------------------------------
+# 10. Define a reusable KS plotting function
+# ------------------------------------------------------------
+
+# Biological question:
+#
+# Are genes associated with a GO term concentrated
+# towards higher gene-level FST scores?
+#
+# The KS test uses continuous gene scores.
+#
+# Bubble size represents the original number of
+# annotated feasible genes, NOT the KS effect size.
+
+make_ks_plot <- function(
+    plot_data,
+    plot_title
+) {
+
+  ks_offset <- 0.07 * max(
+    -log10(raw_alpha),
+    plot_data$LogP
+  )
+
+  ggplot(
+
+    plot_data,
+
+    aes(
+      x = LogP,
+      y = Label
+    )
+
+  ) +
+
+    geom_vline(
+      xintercept = -log10(raw_alpha),
+      colour = "grey45",
+      linetype = "dashed",
+      linewidth = 0.6
+    ) +
+
+    geom_point(
+      aes(
+        size = Annotated,
+        colour = Screening
+      ),
+      alpha = 0.9
+    ) +
+
+    geom_text(
+      aes(
+        x = LogP + ks_offset,
+        label = Annotated_label
+      ),
+      hjust = 0,
+      size = 3.3,
+      colour = "grey20"
+    ) +
+
+    scale_size_continuous(
+      trans = "log10",
+      range = c(3, 10),
+      name = "Annotated genes (log scale)"
+    ) +
+
+    go_colour_scale() +
+
+    expand_limits(x = 0) +
+
+    scale_x_continuous(
+      expand = expansion(
+        mult = c(0.02, 0.28)
+      )
+    ) +
+
+    labs(
+
+      title = plot_title,
+
+      subtitle = sprintf(
+
+        "%s | topGO %s\n%d of %d tested terms displayed | %d pass BH < 0.05",
+
+        go_score_label,
+        go_algorithm,
+        nrow(plot_data),
+        go_significance_summary$Tested_terms[2],
+        go_significance_summary$BH_below_005[2]
+      ),
+
+      x = expression(-log[10]("raw p-value")),
+
+      y = NULL,
+
+      caption = paste0(
+
+        "Bubble size and labels show original GO-term membership.\n",
+
+        "The KS test uses continuous gene scores; ",
+        "bubble size does not represent the KS effect size.\n",
+
+        "Dashed line: nominal p = 0.05."
+      )
+    ) +
+
+    guides(
+
+      colour = guide_legend(
+        order = 1,
+        override.aes = list(size = 4)
+      ),
+
+      size = guide_legend(
+        order = 2
+      )
+    ) +
+
+    go_theme
+}
+
+
+# ------------------------------------------------------------
+# 11. Figure B: Top KS-ranked GO terms
+# ------------------------------------------------------------
+
+p_ks <- make_ks_plot(
+
+  plot_data = ks_plot_data,
+
+  plot_title =
+    "GO gene-ranking analysis: Kolmogorov-Smirnov test"
+)
+
+save_plot(
+  p_ks,
+  "10_GO_ks",
+  width = 13,
+  height = max(8, 3 + 0.42 * nrow(ks_plot_data))
+)
+
+
+# ------------------------------------------------------------
+# 12. Figure C: Magnitude of GO overrepresentation
+# ------------------------------------------------------------
+
+# Enrichment ratio = observed / expected.
+#
+# Ratio > 1 indicates descriptive overrepresentation.
+# Ratio = 1 indicates expected representation.
+# Ratio < 1 indicates descriptive underrepresentation.
+#
+# A high enrichment ratio does not necessarily mean
+# strong statistical support.
+#
+# Terms remain ordered by Fisher's raw p-value,
+# rather than by their enrichment ratios.
+
+ratio_offset <- 0.04 * max(
+  1,
+  ratio_data$Enrichment_ratio
+)
+
+p_combined <- ggplot(
+
+  ratio_data,
+
+  aes(
+    x = Enrichment_ratio,
+    y = Label,
+    colour = Screening
+  )
+
+) +
+
+  geom_vline(
+    xintercept = 1,
+    colour = "grey45",
+    linetype = "dashed",
+    linewidth = 0.7
+  ) +
+
+  geom_segment(
+    aes(
+      x = 1,
+      xend = Enrichment_ratio,
+      yend = Label
+    ),
+    linewidth = 0.9,
+    alpha = 0.75,
+    show.legend = FALSE
+  ) +
+
+  geom_point(
+    size = 4,
+    alpha = 0.95
+  ) +
+
+  geom_text(
+    aes(
+      x = Enrichment_ratio + ratio_offset,
+      label = paste0(
+        Ratio_label,
+        " (", Counts, ")"
+      )
+    ),
+    hjust = 0,
+    size = 3.2,
+    colour = "grey20"
+  ) +
+
+  go_colour_scale() +
+
+  expand_limits(x = 0) +
+
+  scale_x_continuous(
+    expand = expansion(
+      mult = c(0.02, 0.35)
+    )
+  ) +
+
+  labs(
+
+    title = "Magnitude of GO overrepresentation",
+
+    subtitle = sprintf(
+
+      "%s\n%s high-FST genes among %s feasible genes | Top terms by Fisher p-value",
+
+      go_score_label,
+
+      format(
+        length(selected_ids),
+        big.mark = ","
+      ),
+
+      format(
+        length(feasible),
+        big.mark = ","
+      )
+    ),
+
+    x = "Enrichment ratio (observed / expected)",
+
+    y = NULL,
+
+    caption = paste0(
+
+      "Labels show enrichment ratio (observed / expected counts).\n",
+
+      "Dashed line: expected representation, ratio = 1.\n",
+
+      "The enrichment ratio is descriptive and is not equivalent ",
+      "to statistical significance."
+    )
+  ) +
+
+  guides(
+    colour = guide_legend(
+      override.aes = list(size = 4)
+    )
+  ) +
+
+  go_theme
+
+save_plot(
+  p_combined,
+  "10_GO_enrichment_ratio",
+  width = 13,
+  height = max(9, 3 + 0.42 * nrow(ratio_data))
+)
+
+
+# ------------------------------------------------------------
+# 13. Figure D: All KS terms passing BH screening
+# ------------------------------------------------------------
+
+# The main KS figure displays the top 10 terms.
+#
+# This additional figure displays every term passing
+# the BH-adjusted screening threshold.
+#
+# Increase the figure height automatically according
+# to the number of GO terms.
+
+p_ks_all <- NULL
+
+if (
+  plot_all_significant_ks &&
+  nrow(ks_all_significant_data) > 0L
+) {
+
+  p_ks_all <- make_ks_plot(
+
+    plot_data = ks_all_significant_data,
+
+    plot_title =
+      "GO gene-ranking analysis: all BH-screened KS terms"
+  )
+
+  save_plot(
+
+    p_ks_all,
+
+    "10_GO_ks_all_BH_significant",
+
+    width = 13,
+
+    height = max(
+      8,
+      3 + 0.45 * nrow(ks_all_significant_data)
+    )
+  )
+
+} else {
+
+  message(
+
+    "Additional KS figure skipped: either disabled ",
+
+    "or no terms pass the BH screening threshold."
+  )
+}
+
+
+# ------------------------------------------------------------
+# 14. Save the exact data displayed in the figures
+# ------------------------------------------------------------
+
+save_table(
+  fisher_plot_data,
+  "10_GO_fisher_plot_data"
+)
+
+save_table(
+  ks_plot_data,
+  "10_GO_ks_plot_data"
+)
+
+save_table(
+  ratio_data,
+  "10_GO_enrichment_ratio_plot_data"
+)
+
+save_table(
+  ks_all_significant_data,
+  "10_GO_ks_all_BH_plot_data"
+)
+
+
+# ------------------------------------------------------------
+# 15. Optional combined GO enrichment dashboard
+# ------------------------------------------------------------
+
+# Combine the three principal figures.
+#
+# Keep the vertical layout to provide sufficient space
+# for complete GO-term names and figure legends.
+#
+# The additional all-significant KS figure remains
+# a separate output.
+
+if (save_go_dashboard) {
+
+  if (requireNamespace("gridExtra", quietly = TRUE)) {
+
+    p_dashboard <- gridExtra::arrangeGrob(
+
+      p_fisher,
+
+      p_ks,
+
+      p_combined,
+
+      ncol = 1,
+
+      heights = c(1, 1, 1.2),
+
+      top = grid::textGrob(
+
+        paste0(
+
+          "GO enrichment analysis of gene-level FST\n",
+
+          paste(
+            pop_labels,
+            collapse = " vs "
+          )
+        ),
+
+        gp = grid::gpar(
+          fontsize = 19,
+          fontface = "bold"
+        )
+      )
+    )
+
+    ggsave(
+
+      file.path(
+        OUT,
+        "10_GO_dashboard.png"
+      ),
+
+      p_dashboard,
+
+      width = 14,
+
+      height = 24,
+
+      dpi = 300,
+
+      bg = "white"
+    )
+
+    ggsave(
+
+      file.path(
+        OUT,
+        "10_GO_dashboard.pdf"
+      ),
+
+      p_dashboard,
+
+      width = 14,
+
+      height = 24,
+
+      device = if (capabilities("cairo")) {
+
+        grDevices::cairo_pdf
+
+      } else {
+
+        grDevices::pdf
+      }
+    )
+
+  } else {
+
+    message(
+      "gridExtra is unavailable. ",
+      "Individual GO figures have still been saved."
+    )
+  }
+}
+
+
+# ------------------------------------------------------------
+# 16. Final summary
+# ------------------------------------------------------------
+
+cat("\n===== GO VISUALIZATION COMPLETED =====\n")
+
+cat(
+  "Gene-level statistic:",
+  go_score_label,
+  "\n"
+)
+
+cat(
+  "GO algorithm:",
+  go_algorithm,
+  "\n"
+)
+
+cat(
+  "Feasible GO genes:",
+  length(feasible),
+  "\n"
+)
+
+cat(
+  "Selected high-FST genes:",
+  length(selected_ids),
+  "\n"
+)
+
+cat(
+  "Fisher terms passing BH < 0.05:",
+  nrow(significant_fisher),
+  "\n"
+)
+
+cat(
+  "KS terms passing BH < 0.05:",
+  nrow(significant_ks),
+  "\n"
+)
+
+cat(
+  "\nAll visualization results have been saved to:\n",
+  OUT,
+  "\n"
+)
+
+cat(
+  "\nNo gene scores, GO tests or adjusted ",
+  "p-values were recalculated.\n"
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Full-ranking GO KS enrichment example
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/10_GO_ks.png" alt="Worked example: full-ranking KS scores for GO biological processes, with annotated gene counts.">
+<figcaption><strong>Figure 22.</strong> Worked example: full-ranking KS scores for GO biological processes, with annotated gene counts.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The full-ranking KS test asks whether gene scores are distributed differently across term members; it differs from thresholded Fisher enrichment.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### Observed/expected ratios for Fisher-ranked GO terms
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/10_GO_enrichment_ratio.png" alt="Worked example: overrepresentation ratios for GO terms. A ratio of one marks expected representation.">
+<figcaption><strong>Figure 23.</strong> Worked example: overrepresentation ratios for GO terms. A ratio of one marks expected representation.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Magnitude alone is not statistical evidence. Interpret together with adjusted p-values, term counts and the tested universe.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+### GO terms passing the reference KS BH screen
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/10_GO_ks_all_BH_significant.png" alt="Worked example: GO biological processes passing the Benjamini–Hochberg screen in the KS analysis.">
+<figcaption><strong>Figure 24.</strong> Worked example: GO biological processes passing the Benjamini–Hochberg screen in the KS analysis.</figcaption>
+</figure>
+
+**Observed pattern and inference:** These are exploratory functional associations under the stated ranking and annotation model, not proof of adaptation or causal mechanism.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+:::
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Check gene ID mapping, annotation assembly, and multiple-testing correction.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+The local STACKS SNP-wise AMOVA FST results were intersected with merged TAIR10 gene spans. topGO 2.54.0 and org.At.tair.db 3.18.0 mapped 21,804 of 22,914 scored genes to GO BP. Fisher `elim` on the upper 5% returned 0/2,412 terms at BH q&lt;0.05; full-ranking `elim` KS returned 17/2,412. Treat KS terms as exploratory follow-up and discuss gene-length/SNP-count bias (Spearman rho between max FST and SNP count=0.4581).
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Use a dedicated tool prefix only in an actual Colab runtime; never alter a local or RAMSES environment.
+
+```python
+# Use a dedicated tool prefix only in an actual Colab runtime; never alter a local or RAMSES environment.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ["vcftools=0.1.17", "bedtools=2.31.1", "stacks=2.67", "r-base=4.3", "r-ggplot2",
+                  "bioconductor-topgo=2.54.0", "bioconductor-org.at.tair.db=3.18.0",
+                  "bioconductor-annotationdbi=1.64.1", "bioconductor-go.db=3.18.0"]
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB=True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB=False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Set micromamba from the stated inputs and parameters.
+    micromamba=Path("/content/bin/micromamba")
+    # Choose the appropriate branch using the stated condition.
+    if not micromamba.is_file():
+        # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+        micromamba.parent.mkdir(parents=True,exist_ok=True)
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(["bash","-lc","curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"],check=True)
+    # Set tool_prefix from the stated inputs and parameters.
+    tool_prefix="/content/plant-genomics-week15-tools"
+    # Choose the appropriate branch using the stated condition.
+    if not (Path(tool_prefix)/"bin"/"Rscript").is_file():
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run([str(micromamba),"create","--yes","--prefix",tool_prefix,"--channel","conda-forge","--channel","bioconda","--strict-channel-priority",*COLAB_PACKAGES],check=True)
+    # Set the requested value from the stated inputs and parameters.
+    os.environ["PATH"]=tool_prefix+"/bin:"+os.environ.get("PATH","")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local run uses existing project tools and installed R packages; no installation attempted.")
+# Process each `executable` from the displayed collection.
+for executable in ("vcftools","bedtools","populations","Rscript"):
+    # Choose the appropriate branch using the stated condition.
+    if not shutil.which(executable): raise FileNotFoundError(f"Required executable unavailable: {executable}")
+# Report the validated value or result for the learner to inspect.
+print("VCFtools, BEDtools, STACKS populations and Rscript are available.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = [
+    "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz",
+    "population_vcf/pop1.txt",
+    "annotation/GFF_final_with_annotation_corrected.tsv",
+]
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Biological question: which genes contain differentiated SNPs, and what functions associate with those scores? This reproduces the QBIO305 Part 2 distinction: genome-wide gene ranking is exploratory functional follow-up,
+
+```python
+# Biological question: which genes contain differentiated SNPs, and what functions associate with those scores?
+# This reproduces the QBIO305 Part 2 distinction: genome-wide gene ranking is exploratory functional follow-up,
+# separate from the primary defence-window versus background mean-FST hypothesis tested in Week 12/13.
+# Load the software modules required by this chunk.
+import math, re, shutil, subprocess
+# Load the software modules required by this chunk.
+import pandas as pd
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"  # Fixed filtered VCF used by this week's gene scan.
+# Set popmap_source from the stated inputs and parameters.
+popmap_source = DATA / "population_vcf/pop1.txt"  # Use the 80-sample VCF-specific population key.
+# Set annotation from the stated inputs and parameters.
+annotation = DATA / "annotation/GFF_final_with_annotation_corrected.tsv"  # Corrected TAIR10 transcript annotation used for gene spans.
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(popmap_source, sep="\t", dtype=str)  # Read sample IDs and their ESP/SWE labels without numeric conversion.
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP": 40, "SWE": 40}  # Require 40 unique samples per group.
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()  # Read the exact VCF sample list.
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"])  # Require exact sample-key agreement before population statistics.
+# Set popmap from the stated inputs and parameters.
+popmap = OUT / "week15_stacks_popmap.tsv"  # Stacks expects a headerless two-column population map.
+# Call `meta[['sample', 'pop']].to_csv` with the arguments shown to complete this analysis step.
+meta[["sample", "pop"]].to_csv(popmap, sep="\t", index=False, header=False)  # Write the validated Stacks population map.
+# Set populations from the stated inputs and parameters.
+populations = shutil.which("populations")  # Find the STACKS populations executable.
+# Choose the appropriate branch using the stated condition.
+if not populations: raise FileNotFoundError("STACKS populations is required; skipped software is not an analysis.")  # Fail explicitly instead of substituting or silently skipping.
+# Set version_run from the stated inputs and parameters.
+version_run = subprocess.run([populations, "--version"], capture_output=True, text=True, check=False)  # Capture Stacks version text even though --version may return nonzero.
+# Set stacks_version from the stated inputs and parameters.
+stacks_version = (version_run.stdout + version_run.stderr).strip()  # Combine stdout/stderr because this informational option writes to either stream.
+# Validate this input or result condition before proceeding.
+assert "2.67" in stacks_version, f"This tested workflow expects STACKS 2.67, found {stacks_version}"  # Match the locally executed version.
+# Set stacks_out from the stated inputs and parameters.
+stacks_out = OUT / "week15_stacks"  # Keep the large Stacks outputs in the session output folder.
+# Call `stacks_out.mkdir` with the arguments shown to complete this analysis step.
+stacks_out.mkdir(parents=True, exist_ok=True)  # Create that folder when running from a fresh Colab session.
+# Set command from the stated inputs and parameters.
+command = [populations, "-V", str(source_vcf), "-M", str(popmap), "-O", str(stacks_out), "--fstats", "-p", "2", "-t", "8"]  # Request unsmoothed SNP AMOVA FST for loci represented in both populations.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(command, check=True)  # Run Stacks and stop on a nonzero exit status.
+# Set stacks_file from the stated inputs and parameters.
+stacks_file = next(stacks_out.glob("*.fst_SWE-ESP.tsv"))  # Find the pairwise F-statistics table for SWE and ESP.
+# Use the displayed resource/context for the following operations.
+with stacks_file.open() as handle: stacks_header = handle.readline().lstrip("# ").rstrip().split("\t")  # Parse the comment-prefixed Stacks header.
+# Set stacks from the stated inputs and parameters.
+stacks = pd.read_csv(stacks_file, sep="\t", comment="#", names=stacks_header)  # Load site-level STACKS estimates.
+# Set stacks from the stated inputs and parameters.
+stacks = stacks.rename(columns={"Chr":"CHROM", "BP":"POS", "AMOVA Fst":"STACKS_AMOVA_FST"})[["CHROM", "POS", "STACKS_AMOVA_FST"]]  # Use the unsmoothed AMOVA FST field and exact site coordinates.
+# Set the requested value from the stated inputs and parameters.
+stacks["STACKS_AMOVA_FST"] = pd.to_numeric(stacks["STACKS_AMOVA_FST"], errors="coerce")  # Convert numeric text and represent non-estimates as missing.
+# Set stacks from the stated inputs and parameters.
+stacks = stacks[stacks["STACKS_AMOVA_FST"].map(math.isfinite)].copy()  # Keep only finite FST values for gene scoring.
+# Set site_bed from the stated inputs and parameters.
+site_bed = OUT / "week15_stacks_fst_sites.bed"  # BED coordinates are 0-based, half-open; VCF positions are 1-based.
+# Use the displayed resource/context for the following operations.
+with site_bed.open("w") as handle:  # Write four BED columns: chromosome, start, end, and FST score.
+    # Process each `row` from the displayed collection.
+    for row in stacks.itertuples(index=False):  # Iterate over each finite STACKS FST site.
+        # Set chromosome from the stated inputs and parameters.
+        chromosome = str(int(float(row.CHROM)))  # Normalize numeric chromosome labels to 1–5.
+        # Choose the appropriate branch using the stated condition.
+        if chromosome not in {"1", "2", "3", "4", "5"}: continue  # Exclude non-nuclear/non-TAIR10 contigs from this defined analysis.
+        # Set position from the stated inputs and parameters.
+        position = int(row.POS)  # Keep the VCF 1-based position as an integer.
+        # Call `handle.write` with the arguments shown to complete this analysis step.
+        handle.write(f"{chromosome}\t{position-1}\t{position}\t{row.STACKS_AMOVA_FST:.10g}\n")  # Convert POS to 0-based BED and write FST.
+# Set annotation_table from the stated inputs and parameters.
+annotation_table = pd.read_csv(annotation, sep="\t", dtype=str)  # Read the full corrected TAIR10 transcript table.
+# Set transcripts from the stated inputs and parameters.
+transcripts = annotation_table.loc[annotation_table["V3"].str.lower() == "mrna"]  # Restrict the gene-span build to transcript rows.
+# Set gene_bounds from the stated inputs and parameters.
+gene_bounds = {}  # Store the outer transcript coordinates for each TAIR locus.
+# Process each `row` from the displayed collection.
+for row in transcripts.itertuples(index=False):  # Merge transcript isoforms to one locus interval.
+    # Set chromosome from the stated inputs and parameters.
+    chromosome = re.sub(r"^Chr", "", row.V1, flags=re.I)  # Normalize reference names such as Chr1 to 1.
+    # Set parent from the stated inputs and parameters.
+    parent = re.search(r"(?:^|;)Parent=([^;]+)", row.V9)  # Extract the TAIR locus from the GFF Parent attribute.
+    # Choose the appropriate branch using the stated condition.
+    if chromosome not in {"1", "2", "3", "4", "5"} or not parent: continue  # Keep only parseable nuclear TAIR10 genes.
+    # Set gene_id from the stated inputs and parameters.
+    gene_id = parent.group(1).split(",")[0].split(".")[0]  # Remove transcript suffixes to retain the TAIR locus ID.
+    # Set start, end from the stated inputs and parameters.
+    start, end = int(row.V4), int(row.V5)  # Read the 1-based inclusive transcript coordinates.
+    # Choose the appropriate branch using the stated condition.
+    if gene_id not in gene_bounds: gene_bounds[gene_id] = [chromosome, start, end]  # Initialize the gene's outer interval.
+    else:  # Expand the locus span to include all transcript isoforms.
+        # Validate this input or result condition before proceeding.
+        assert gene_bounds[gene_id][0] == chromosome  # A single TAIR locus must not cross chromosomes.
+        # Set the requested value from the stated inputs and parameters.
+        gene_bounds[gene_id][1] = min(gene_bounds[gene_id][1], start)  # Retain the smallest transcript start.
+        # Set the requested value from the stated inputs and parameters.
+        gene_bounds[gene_id][2] = max(gene_bounds[gene_id][2], end)  # Retain the largest transcript end.
+# Set gene_bed from the stated inputs and parameters.
+gene_bed = OUT / "week15_TAIR10_gene_spans.bed"  # Name the merged gene intervals for BEDtools.
+# Use the displayed resource/context for the following operations.
+with gene_bed.open("w") as handle:  # Write chromosome, 0-based start, half-open end, and TAIR gene ID.
+    # Process each `(gene_id, (chromosome, start, end))` from the displayed collection.
+    for gene_id, (chromosome, start, end) in sorted(gene_bounds.items(), key=lambda item: (int(item[1][0]), item[1][1])):  # Sort by chromosome and start.
+        # Call `handle.write` with the arguments shown to complete this analysis step.
+        handle.write(f"{chromosome}\t{start-1}\t{end}\t{gene_id}\n")  # Convert 1-based inclusive GFF start to 0-based BED start.
+# Set overlap from the stated inputs and parameters.
+overlap = OUT / "week15_stacks_fst_gene_overlaps.tsv"  # Save exact SNP-to-gene overlap rows for audit.
+# Use the displayed resource/context for the following operations.
+with overlap.open("w") as handle:  # Route BEDtools output into the named table.
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(["bedtools", "intersect", "-a", str(site_bed), "-b", str(gene_bed), "-wa", "-wb"], stdout=handle, check=True)  # Intersect SNP points with merged TAIR10 gene spans.
+# Set columns from the stated inputs and parameters.
+columns = ["snp_chr", "snp_start0", "snp_end0", "STACKS_AMOVA_FST", "gene_chr", "gene_start0", "gene_end0", "gene_id"]  # Name all BEDtools columns explicitly.
+# Set links from the stated inputs and parameters.
+links = pd.read_csv(overlap, sep="\t", names=columns)  # Read one row for every FST SNP overlapping a gene.
+# Set gene_summary from the stated inputs and parameters.
+gene_summary = links.groupby("gene_id")["STACKS_AMOVA_FST"].agg(n_fst_snps="count", max_FST="max", mean_FST="mean", median_FST="median").reset_index()  # Calculate SNP count and four gene-level summaries.
+# Set gene_summary_path from the stated inputs and parameters.
+gene_summary_path = OUT / "week15_stacks_gene_fst_summary.tsv"  # Use the exact input path for the R enrichment analysis.
+# Call `gene_summary.to_csv` with the arguments shown to complete this analysis step.
+gene_summary.to_csv(gene_summary_path, sep="\t", index=False)  # Save all tested gene scores for student inspection.
+
+# The following R source is embedded directly so the downloaded Colab notebook is self-contained and reviewable.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""suppressPackageStartupMessages(library(topGO)) # Load topGO for ontology-aware Fisher and Kolmogorov-Smirnov tests.
+suppressPackageStartupMessages(library(org.At.tair.db)) # Load the Arabidopsis TAIR gene-to-GO annotation database.
+suppressPackageStartupMessages(library(AnnotationDbi)) # Load identifier and annotation-query functions.
+suppressPackageStartupMessages(library(GO.db)) # Load GO IDs and their human-readable term names.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for saved, reproducible result figures.
+
+args <- commandArgs(trailingOnly = TRUE) # Read the gene-score TSV path and output-directory path passed to Rscript.
+if (length(args) != 2L) stop("Usage: Rscript embedded_week15_go.R GENE_FST_TSV OUTPUT_DIR") # Require exactly the gene-level STACKS FST table and an output directory.
+gene_path <- args[[1L]] # Use the first command-line argument as the input gene-score table.
+out_dir <- args[[2L]] # Use the second command-line argument as the output folder.
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE) # Create the output folder, including missing parent folders, if needed.
+
+genes <- read.delim(gene_path, stringsAsFactors = FALSE, check.names = FALSE) # Read one gene row per TAIR locus without modifying column names.
+required <- c("gene_id", "n_fst_snps", "max_FST", "mean_FST", "median_FST") # Define the required identifier, SNP-count, and gene-level FST columns.
+stopifnot(all(required %in% names(genes)), !anyDuplicated(genes$gene_id), # Validate the required fields, unique gene IDs, finite scores, and positive SNP counts.
+          all(is.finite(genes$max_FST)), all(genes$n_fst_snps > 0L)) # Require finite max-FST values and at least one overlapping SNP per gene.
+
+db <- org.At.tair.db::org.At.tair.db # Select the Arabidopsis TAIR annotation database used in the tested workflow.
+keys <- intersect(genes$gene_id, AnnotationDbi::keys(db, keytype = "TAIR")) # Retain score genes whose IDs can be queried as TAIR keys.
+ann <- suppressMessages(AnnotationDbi::select( # Query GO and ontology fields for eligible TAIR gene IDs.
+  db, keys = keys, keytype = "TAIR", columns = c("GO", "ONTOLOGY") # Set the TAIR annotation database, key names, and GO/ontology columns for this query.
+)) # Close the AnnotationDbi query and return the annotation table.
+ann <- unique(ann[!is.na(ann$GO) & ann$ONTOLOGY == "BP", c("TAIR", "GO")]) # Keep unique nonmissing GO biological-process mappings only.
+gene2go <- split(ann$GO, ann$TAIR) # Build the gene-to-GO list required by topGO annFUN.gene2GO.
+universe <- genes[genes$gene_id %in% names(gene2go), , drop = FALSE] # Define the analysis universe as scored genes with at least one GO-BP mapping.
+stopifnot(nrow(universe) > 100L, length(unique(universe$max_FST)) > 1L) # Require a substantial annotated universe and nonconstant gene scores.
+
+quantile_cut <- 0.95 # Set the prespecified upper-tail cutoff to the top five percent.
+threshold <- unname(stats::quantile(universe$max_FST, quantile_cut, na.rm = TRUE)) # Calculate the observed 95th percentile of gene maximum STACKS FST.
+selected <- universe$max_FST >= threshold # Mark genes at or above the top-five-percent maximum-FST threshold.
+names(selected) <- universe$gene_id # Attach TAIR gene IDs so foreground membership remains traceable.
+gene_score <- setNames(-universe$max_FST, universe$gene_id) # Negate FST so the upper tail is ordered as the lower end for topGO KS.
+stopifnot(any(selected), any(!selected)) # Ensure the top-tail foreground includes both selected and unselected genes.
+
+go_data <- methods::new( # Build a topGO BP object from the scored, GO-mapped gene universe.
+  "topGOdata", ontology = "BP", allGenes = gene_score, # Supply BP ontology and the named gene-score vector to topGO.
+  geneSel = function(x) x <= -threshold, nodeSize = 10L, # Select the upper-FST tail and require at least 10 genes per GO node.
+  annot = topGO::annFUN.gene2GO, gene2GO = gene2go, # Supply the explicit per-gene GO mapping function and map.
+  description = "Upper-tail per-gene maximum STACKS AMOVA FST" # Describe the input gene score and STACKS estimator.
+) # Close the topGOdata constructor.
+feasible_ids <- topGO::genes(go_data) # Retrieve genes retained after topGO graph/node-size feasibility rules.
+selected_ids <- topGO::sigGenes(go_data) # Retrieve foreground genes after topGO applies its selection function.
+stopifnot(length(feasible_ids) > 100L, length(selected_ids) > 0L, # Verify topGO retained a usable universe and selected foreground.
+          all(selected_ids %in% feasible_ids)) # Require selected genes to be members of the feasible topGO gene set.
+
+# Fisher tests whether the top 5% foreground is overrepresented; this does not use all score ranks.
+fisher <- topGO::runTest(go_data, algorithm = "elim", statistic = "fisher") # Use the source tutorial's elim algorithm and Fisher's exact statistic.
+p <- topGO::score(fisher) # Extract raw Fisher p-values for every tested BP term.
+p <- p[is.finite(p)] # Retain only finite term-level p-values.
+q <- stats::p.adjust(p, method = "BH") # Apply Benjamini-Hochberg correction across all Fisher-tested terms.
+ids <- names(p) # Preserve GO IDs so labels and term counts align by ID.
+term_stats <- topGO::termStat(go_data, ids) # Get annotated and selected gene counts for each Fisher term.
+
+# KS tests whether the full ranked max-FST gene list shifts within each GO term.
+ks_result <- topGO::runTest(go_data, algorithm = "elim", statistic = "ks", scoreOrder = "increasing") # Follow QBIO305: elim algorithm, KS statistic, increasing order for negative max-FST scores.
+ks_p <- topGO::score(ks_result) # Extract raw KS p-values for the same GO graph.
+ks_p <- ks_p[is.finite(ks_p)] # Retain finite KS results.
+ks_q <- stats::p.adjust(ks_p, method = "BH") # Correct the KS family separately across its tested terms.
+ks_ids <- names(ks_p) # Store GO IDs for aligning names and counts.
+ks_stats <- topGO::termStat(go_data, ks_ids) # Retrieve gene counts for each KS term.
+ks_labels <- suppressMessages(AnnotationDbi::select(GO.db::GO.db, keys = ks_ids, keytype = "GOID", columns = "TERM")) # Resolve GO IDs to human-readable term labels.
+ks_labels <- ks_labels[!duplicated(ks_labels$GOID), , drop = FALSE] # Keep one label per GO ID.
+ks_results <- data.frame(GO_ID = ks_ids, term = ks_labels$TERM[match(ks_ids, ks_labels$GOID)], ontology = "BP", annotated_gene_count = as.integer(ks_stats[ks_ids, "Annotated"]), selected_top5pct_gene_count = as.integer(ks_stats[ks_ids, "Significant"]), ks_p = as.numeric(ks_p), BH_q = as.numeric(ks_q), stringsAsFactors = FALSE) # Assemble full-ranking KS statistics and descriptive foreground counts.
+ks_results <- ks_results[order(ks_results$ks_p, ks_results$GO_ID), , drop = FALSE] # Sort terms by raw KS p-value for readable output.
+write.table(ks_results, file.path(out_dir, "week15_go_ks_terms.tsv"), sep = "\t", row.names = FALSE, quote = FALSE, na = "NA") # Save all KS terms and adjusted values.
+term_labels <- suppressMessages(AnnotationDbi::select( # Resolve tested Fisher GO IDs to readable term names.
+  GO.db::GO.db, keys = ids, keytype = "GOID", columns = "TERM" # Resolve tested GO identifiers through the GO database and request term names.
+)) # Close the AnnotationDbi query and return the annotation table.
+term_labels <- term_labels[!duplicated(term_labels$GOID), , drop = FALSE] # Retain a single label row per GO identifier.
+term_names <- term_labels$TERM[match(ids, term_labels$GOID)] # Align readable names to the Fisher GO ID order.
+term_n <- term_stats[ids, "Annotated"] # Extract genes annotated to each tested term.
+term_selected <- term_stats[ids, "Significant"] # Extract selected upper-tail genes in each term.
+expected <- term_n * length(selected_ids) / length(feasible_ids) # Calculate the foreground count expected from universe proportions.
+results <- data.frame( # Assemble Fisher term counts, enrichment ratios, raw P values, and BH q values.
+  GO_ID = ids, term = term_names, ontology = "BP", # Store each GO ID, readable label, and BP ontology.
+  annotated_gene_count = as.integer(term_n), selected_gene_count = as.integer(term_selected), # Record annotated and foreground gene counts for each term.
+  expected_selected_count = as.numeric(expected), # Store the foreground count expected from the tested-universe proportion.
+  enrichment_ratio = as.numeric(term_selected / expected), # Calculate the observed-to-expected enrichment ratio.
+  fisher_elim_p = as.numeric(p), BH_q = as.numeric(q), # Store Fisher raw P-values and Benjamini-Hochberg adjusted q-values.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+) # Close the topGOdata constructor.
+results <- results[order(results$fisher_elim_p, results$GO_ID), , drop = FALSE] # Order Fisher results by nominal P then stable GO identifier.
+write.table(results, file.path(out_dir, "week15_go_bp_terms.tsv"), sep = "\t", # Export the full set of Fisher terms as a tab-separated table.
+            row.names = FALSE, quote = FALSE, na = "NA") # Export the complete Fisher term results without row names or quotes.
+
+universe_out <- universe # Copy the scored genes for a transparent universe audit table.
+universe_out$GO_BP_annotated <- TRUE # Mark every row as GO-BP annotated by universe construction.
+universe_out$topGO_feasible <- universe_out$gene_id %in% feasible_ids # Record which genes survived topGO term/node-size feasibility.
+universe_out$top5pct_max_FST <- universe_out$gene_id %in% selected_ids # Record upper-tail membership for every universe gene.
+write.table(universe_out, file.path(out_dir, "week15_go_gene_universe.tsv"), sep = "\t", # Save every scored GO-BP gene and its annotation/foreground flags.
+            row.names = FALSE, quote = FALSE) # Export gene-level universe flags without row names or quotes.
+
+summary <- data.frame( # Assemble the analysis provenance and denominator summary.
+  metric = c("genes_with_finite_FST", "genes_with_GO_BP", "topGO_feasible_genes", # Name each tested-gene, threshold, significance, version, and provenance metric.
+             "selected_upper_tail_genes", "FST_threshold_max_gene", "tested_BP_terms", # Continue the summary metric names for tests, annotation, and input provenance.
+             "Fisher_terms_BH_q_below_0.05", "KS_terms_BH_q_below_0.05", "org.At.tair.db_version", "GO_mapping_source_date", # Continue the summary metric names for tool versions and estimator.
+             "topGO_version", "FST_estimator", "FST_input_sites", "TAIR10_gene_annotation"), # Provide observed counts, threshold, tested terms, and significant-test counts.
+  value = c(nrow(genes), nrow(universe), length(feasible_ids), length(selected_ids), # Provide the numeric max-FST cutoff and both multiple-testing result counts.
+            format(threshold, digits = 9), length(p), sum(q < 0.05), sum(ks_q < 0.05), # Record the annotation database version and mapping snapshot date.
+            as.character(packageVersion("org.At.tair.db")), "2023-Sep12", # Record topGO version and STACKS estimator.
+            as.character(packageVersion("topGO")), "STACKS 2.67 unsmoothed SNP AMOVA FST", # Record filtered SNP input and finite STACKS FST site denominator.
+            "2,029,639-record filtered SNP VCF; 648,916 finite site estimates", # Record the source TAIR10 annotation and transcript-span merge rule.
+            "GFF_final_with_annotation_corrected.tsv; transcript spans merged by TAIR locus Parent"), # Record the annotation file and the transcript-to-locus coordinate rule.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+) # Close the topGOdata constructor.
+summary <- rbind(summary, data.frame( # Add an explicit gene-score/SNP-count bias diagnostic.
+  metric = "spearman_rho_max_FST_vs_gene_SNP_count", # Add a score/SNP-count bias diagnostic metric.
+  value = format(stats::cor(genes$n_fst_snps, genes$max_FST, method = "spearman"), digits = 9), # Calculate the Spearman rank association between per-gene FST and SNP count.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+)) # Close the AnnotationDbi query and return the annotation table.
+write.table(summary, file.path(out_dir, "week15_go_summary.tsv"), sep = "\t", # Save run versions, denominators, cutoff, test counts, and estimator.
+            row.names = FALSE, quote = FALSE) # Export gene-level universe flags without row names or quotes.
+
+# Plot the ten terms with the smallest raw KS p-values; the plot is exploratory and q-values remain in the table.
+ks_plot_data <- head(ks_results[order(ks_results$ks_p, ks_results$GO_ID), , drop = FALSE], 10L) # Select top raw KS terms for display.
+ks_plot_data$term_label <- factor(paste0(ks_plot_data$term, " (", ks_plot_data$GO_ID, ")"), levels = rev(paste0(ks_plot_data$term, " (", ks_plot_data$GO_ID, ")"))) # Keep term names and GO IDs readable.
+ks_plot_data$neglog10p <- -log10(pmax(ks_plot_data$ks_p, .Machine$double.xmin)) # Transform raw p-values for a logarithmic evidence axis.
+ks_plot <- ggplot(ks_plot_data, aes(x = neglog10p, y = term_label, size = annotated_gene_count, colour = BH_q < 0.05)) + geom_point() + scale_colour_manual(values = c("FALSE" = "#2676B8", "TRUE" = "#D7191C"), name = "BH q < 0.05") + scale_size_continuous(name = "Annotated genes") + labs(title = "GO biological processes associated with the full FST ranking", subtitle = sprintf("%d GO-annotated genes; %d KS terms pass BH q < 0.05", nrow(universe), sum(ks_q < 0.05)), x = expression(-log[10]("KS P")), y = NULL, caption = "topGO elim KS; gene score is negative maximum STACKS AMOVA FST and scores are ordered increasingly.") + theme_minimal(base_size = 10) + theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold"), plot.background = element_rect(fill = "white", colour = NA)) # Plot top raw KS terms and mark BH-significant terms.
+ggsave(file.path(out_dir, "week-15-go-ks.png"), ks_plot, width = 10, height = 6, dpi = 180, bg = "white") # Save the full-ranked-list KS figure as an opaque PNG.
+
+plot_data <- head(results[order(results$fisher_elim_p, results$GO_ID), , drop = FALSE], 10L) # Select the ten smallest raw Fisher P-values for display only.
+plot_data$term_label <- factor( # Format readable Fisher terms as ordered plotting labels.
+  paste0(plot_data$term, " (", plot_data$GO_ID, ")"), # Keep the diagnostic value as text in the mixed-value summary.
+  levels = rev(paste0(plot_data$term, " (", plot_data$GO_ID, ")")) # Write the provenance and result summary table.
+) # Close the topGOdata constructor.
+plot_data$neglog10p <- -log10(pmax(plot_data$fisher_elim_p, .Machine$double.xmin)) # Transform raw Fisher P-values to a readable logarithmic axis.
+p <- ggplot(plot_data, aes(x = neglog10p, y = term_label, size = selected_gene_count, # Map Fisher evidence, term, foreground size, and enrichment ratio to the plot.
+                           colour = enrichment_ratio)) + # Combine GO term names with stable IDs for the y-axis labels.
+  geom_point() + # Order labels so the strongest nominal evidence is displayed at the top.
+  scale_colour_viridis_c(option = "C", name = "Observed / expected") + # Map enrichment ratio to point colour.
+  scale_size_continuous(name = "Selected genes") + # Draw one point per nominally ranked GO term.
+  labs(title = "TopGO biological-process terms by nominal Fisher P", # Use a perceptually ordered continuous enrichment scale.
+       subtitle = sprintf("%d GO-annotated genes; %d selected at max FST >= %.4f; %d terms have BH q < 0.05", # Scale point size by the selected foreground gene count.
+                          nrow(universe), length(selected_ids), threshold, sum(q < 0.05)), # Set a title and explain nominal Fisher evidence in the subtitle.
+       x = expression(-log[10](P)), y = NULL, # Report universe size, foreground size, cutoff, and BH-significant term count.
+       caption = paste("STACKS 2.67 unsmoothed SNP AMOVA FST; topGO elim Fisher.", # Supply the observed values inserted into the plot subtitle.
+                       "Exploratory: gene length, SNP ascertainment, LD and genomic clustering may bias ranks.")) + # Label the x-axis as negative log10 P and omit a redundant y-axis title.
+  theme_minimal(base_size = 10) + # Identify the tested estimator, algorithm, and statistic in the caption.
+  theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold")) # State that gene length, SNP ascertainment, LD, and clustering can bias ranks.
+ggsave(file.path(out_dir, "week-15-go-enrichment.png"), p, width = 10, height = 6, dpi = 180) # Save the top-five-percent Fisher figure as a PNG.
+
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print input, universe, cutoff, Fisher and KS BH counts, versions and estimator.
+cat("KS terms passing BH q < 0.05:", sum(ks_q < 0.05), "of", length(ks_q), "\n") # State the full-ranking result separately from top-5% Fisher enrichment."""  # Keep the complete annotated R analysis in this notebook cell.
+# Set r_script_path from the stated inputs and parameters.
+r_script_path = OUT / "week15_go_analysis.R"  # Name the temporary R file created from embedded notebook source.
+# Call `r_script_path.write_text` with the arguments shown to complete this analysis step.
+r_script_path.write_text(R_SCRIPT)  # Write the embedded code for Rscript execution without depending on a repository sidecar.
+# Set go_output from the stated inputs and parameters.
+go_output = OUT / "week15_go"  # Place Fisher, KS, universe, summary and figure outputs in a dedicated folder.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_script_path), str(gene_summary_path), str(go_output)], check=True)  # Run both GO analyses with the Stacks-derived gene scores.
+# Set go_summary from the stated inputs and parameters.
+go_summary = pd.read_csv(go_output / "week15_go_summary.tsv", sep="\t")  # Load the R-generated counts, versions and FST estimator.
+# Report the validated value or result for the learner to inspect.
+print("STACKS version:", stacks_version)  # Record the actual Stacks executable version.
+# Report the validated value or result for the learner to inspect.
+print(f"Finite STACKS SNP estimates: {len(stacks):,}; genes with >=1 overlapping FST SNP: {len(gene_summary):,}.")  # State the SNP and gene denominators.
+# Report the validated value or result for the learner to inspect.
+print(go_summary.to_string(index=False))  # Display tested genes, annotation coverage, foreground size, Fisher and KS results.
+# Validate this input or result condition before proceeding.
+assert (go_output / "week15_go_bp_terms.tsv").is_file() and (go_output / "week15_go_ks_terms.tsv").is_file()  # Require both enrichment result tables.
+# Validate this input or result condition before proceeding.
+assert (go_output / "week-15-go-enrichment.png").is_file() and (go_output / "week-15-go-ks.png").is_file()  # Require both actual result figures.
+```
+
+
+#### Embedded R source from this notebook cell
+
+```r
+suppressPackageStartupMessages(library(topGO)) # Load topGO for ontology-aware Fisher and Kolmogorov-Smirnov tests.
+suppressPackageStartupMessages(library(org.At.tair.db)) # Load the Arabidopsis TAIR gene-to-GO annotation database.
+suppressPackageStartupMessages(library(AnnotationDbi)) # Load identifier and annotation-query functions.
+suppressPackageStartupMessages(library(GO.db)) # Load GO IDs and their human-readable term names.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for saved, reproducible result figures.
+
+args <- commandArgs(trailingOnly = TRUE) # Read the gene-score TSV path and output-directory path passed to Rscript.
+if (length(args) != 2L) stop("Usage: Rscript embedded_week15_go.R GENE_FST_TSV OUTPUT_DIR") # Require exactly the gene-level STACKS FST table and an output directory.
+gene_path <- args[[1L]] # Use the first command-line argument as the input gene-score table.
+out_dir <- args[[2L]] # Use the second command-line argument as the output folder.
+dir.create(out_dir, recursive = TRUE, showWarnings = FALSE) # Create the output folder, including missing parent folders, if needed.
+
+genes <- read.delim(gene_path, stringsAsFactors = FALSE, check.names = FALSE) # Read one gene row per TAIR locus without modifying column names.
+required <- c("gene_id", "n_fst_snps", "max_FST", "mean_FST", "median_FST") # Define the required identifier, SNP-count, and gene-level FST columns.
+stopifnot(all(required %in% names(genes)), !anyDuplicated(genes$gene_id), # Validate the required fields, unique gene IDs, finite scores, and positive SNP counts.
+          all(is.finite(genes$max_FST)), all(genes$n_fst_snps > 0L)) # Require finite max-FST values and at least one overlapping SNP per gene.
+
+db <- org.At.tair.db::org.At.tair.db # Select the Arabidopsis TAIR annotation database used in the tested workflow.
+keys <- intersect(genes$gene_id, AnnotationDbi::keys(db, keytype = "TAIR")) # Retain score genes whose IDs can be queried as TAIR keys.
+ann <- suppressMessages(AnnotationDbi::select( # Query GO and ontology fields for eligible TAIR gene IDs.
+  db, keys = keys, keytype = "TAIR", columns = c("GO", "ONTOLOGY") # Set the TAIR annotation database, key names, and GO/ontology columns for this query.
+)) # Close the AnnotationDbi query and return the annotation table.
+ann <- unique(ann[!is.na(ann$GO) & ann$ONTOLOGY == "BP", c("TAIR", "GO")]) # Keep unique nonmissing GO biological-process mappings only.
+gene2go <- split(ann$GO, ann$TAIR) # Build the gene-to-GO list required by topGO annFUN.gene2GO.
+universe <- genes[genes$gene_id %in% names(gene2go), , drop = FALSE] # Define the analysis universe as scored genes with at least one GO-BP mapping.
+stopifnot(nrow(universe) > 100L, length(unique(universe$max_FST)) > 1L) # Require a substantial annotated universe and nonconstant gene scores.
+
+quantile_cut <- 0.95 # Set the prespecified upper-tail cutoff to the top five percent.
+threshold <- unname(stats::quantile(universe$max_FST, quantile_cut, na.rm = TRUE)) # Calculate the observed 95th percentile of gene maximum STACKS FST.
+selected <- universe$max_FST >= threshold # Mark genes at or above the top-five-percent maximum-FST threshold.
+names(selected) <- universe$gene_id # Attach TAIR gene IDs so foreground membership remains traceable.
+gene_score <- setNames(-universe$max_FST, universe$gene_id) # Negate FST so the upper tail is ordered as the lower end for topGO KS.
+stopifnot(any(selected), any(!selected)) # Ensure the top-tail foreground includes both selected and unselected genes.
+
+go_data <- methods::new( # Build a topGO BP object from the scored, GO-mapped gene universe.
+  "topGOdata", ontology = "BP", allGenes = gene_score, # Supply BP ontology and the named gene-score vector to topGO.
+  geneSel = function(x) x <= -threshold, nodeSize = 10L, # Select the upper-FST tail and require at least 10 genes per GO node.
+  annot = topGO::annFUN.gene2GO, gene2GO = gene2go, # Supply the explicit per-gene GO mapping function and map.
+  description = "Upper-tail per-gene maximum STACKS AMOVA FST" # Describe the input gene score and STACKS estimator.
+) # Close the topGOdata constructor.
+feasible_ids <- topGO::genes(go_data) # Retrieve genes retained after topGO graph/node-size feasibility rules.
+selected_ids <- topGO::sigGenes(go_data) # Retrieve foreground genes after topGO applies its selection function.
+stopifnot(length(feasible_ids) > 100L, length(selected_ids) > 0L, # Verify topGO retained a usable universe and selected foreground.
+          all(selected_ids %in% feasible_ids)) # Require selected genes to be members of the feasible topGO gene set.
+
+# Fisher tests whether the top 5% foreground is overrepresented; this does not use all score ranks.
+fisher <- topGO::runTest(go_data, algorithm = "elim", statistic = "fisher") # Use the source tutorial's elim algorithm and Fisher's exact statistic.
+p <- topGO::score(fisher) # Extract raw Fisher p-values for every tested BP term.
+p <- p[is.finite(p)] # Retain only finite term-level p-values.
+q <- stats::p.adjust(p, method = "BH") # Apply Benjamini-Hochberg correction across all Fisher-tested terms.
+ids <- names(p) # Preserve GO IDs so labels and term counts align by ID.
+term_stats <- topGO::termStat(go_data, ids) # Get annotated and selected gene counts for each Fisher term.
+
+# KS tests whether the full ranked max-FST gene list shifts within each GO term.
+ks_result <- topGO::runTest(go_data, algorithm = "elim", statistic = "ks", scoreOrder = "increasing") # Follow QBIO305: elim algorithm, KS statistic, increasing order for negative max-FST scores.
+ks_p <- topGO::score(ks_result) # Extract raw KS p-values for the same GO graph.
+ks_p <- ks_p[is.finite(ks_p)] # Retain finite KS results.
+ks_q <- stats::p.adjust(ks_p, method = "BH") # Correct the KS family separately across its tested terms.
+ks_ids <- names(ks_p) # Store GO IDs for aligning names and counts.
+ks_stats <- topGO::termStat(go_data, ks_ids) # Retrieve gene counts for each KS term.
+ks_labels <- suppressMessages(AnnotationDbi::select(GO.db::GO.db, keys = ks_ids, keytype = "GOID", columns = "TERM")) # Resolve GO IDs to human-readable term labels.
+ks_labels <- ks_labels[!duplicated(ks_labels$GOID), , drop = FALSE] # Keep one label per GO ID.
+ks_results <- data.frame(GO_ID = ks_ids, term = ks_labels$TERM[match(ks_ids, ks_labels$GOID)], ontology = "BP", annotated_gene_count = as.integer(ks_stats[ks_ids, "Annotated"]), selected_top5pct_gene_count = as.integer(ks_stats[ks_ids, "Significant"]), ks_p = as.numeric(ks_p), BH_q = as.numeric(ks_q), stringsAsFactors = FALSE) # Assemble full-ranking KS statistics and descriptive foreground counts.
+ks_results <- ks_results[order(ks_results$ks_p, ks_results$GO_ID), , drop = FALSE] # Sort terms by raw KS p-value for readable output.
+write.table(ks_results, file.path(out_dir, "week15_go_ks_terms.tsv"), sep = "\t", row.names = FALSE, quote = FALSE, na = "NA") # Save all KS terms and adjusted values.
+term_labels <- suppressMessages(AnnotationDbi::select( # Resolve tested Fisher GO IDs to readable term names.
+  GO.db::GO.db, keys = ids, keytype = "GOID", columns = "TERM" # Resolve tested GO identifiers through the GO database and request term names.
+)) # Close the AnnotationDbi query and return the annotation table.
+term_labels <- term_labels[!duplicated(term_labels$GOID), , drop = FALSE] # Retain a single label row per GO identifier.
+term_names <- term_labels$TERM[match(ids, term_labels$GOID)] # Align readable names to the Fisher GO ID order.
+term_n <- term_stats[ids, "Annotated"] # Extract genes annotated to each tested term.
+term_selected <- term_stats[ids, "Significant"] # Extract selected upper-tail genes in each term.
+expected <- term_n * length(selected_ids) / length(feasible_ids) # Calculate the foreground count expected from universe proportions.
+results <- data.frame( # Assemble Fisher term counts, enrichment ratios, raw P values, and BH q values.
+  GO_ID = ids, term = term_names, ontology = "BP", # Store each GO ID, readable label, and BP ontology.
+  annotated_gene_count = as.integer(term_n), selected_gene_count = as.integer(term_selected), # Record annotated and foreground gene counts for each term.
+  expected_selected_count = as.numeric(expected), # Store the foreground count expected from the tested-universe proportion.
+  enrichment_ratio = as.numeric(term_selected / expected), # Calculate the observed-to-expected enrichment ratio.
+  fisher_elim_p = as.numeric(p), BH_q = as.numeric(q), # Store Fisher raw P-values and Benjamini-Hochberg adjusted q-values.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+) # Close the topGOdata constructor.
+results <- results[order(results$fisher_elim_p, results$GO_ID), , drop = FALSE] # Order Fisher results by nominal P then stable GO identifier.
+write.table(results, file.path(out_dir, "week15_go_bp_terms.tsv"), sep = "\t", # Export the full set of Fisher terms as a tab-separated table.
+            row.names = FALSE, quote = FALSE, na = "NA") # Export the complete Fisher term results without row names or quotes.
+
+universe_out <- universe # Copy the scored genes for a transparent universe audit table.
+universe_out$GO_BP_annotated <- TRUE # Mark every row as GO-BP annotated by universe construction.
+universe_out$topGO_feasible <- universe_out$gene_id %in% feasible_ids # Record which genes survived topGO term/node-size feasibility.
+universe_out$top5pct_max_FST <- universe_out$gene_id %in% selected_ids # Record upper-tail membership for every universe gene.
+write.table(universe_out, file.path(out_dir, "week15_go_gene_universe.tsv"), sep = "\t", # Save every scored GO-BP gene and its annotation/foreground flags.
+            row.names = FALSE, quote = FALSE) # Export gene-level universe flags without row names or quotes.
+
+summary <- data.frame( # Assemble the analysis provenance and denominator summary.
+  metric = c("genes_with_finite_FST", "genes_with_GO_BP", "topGO_feasible_genes", # Name each tested-gene, threshold, significance, version, and provenance metric.
+             "selected_upper_tail_genes", "FST_threshold_max_gene", "tested_BP_terms", # Continue the summary metric names for tests, annotation, and input provenance.
+             "Fisher_terms_BH_q_below_0.05", "KS_terms_BH_q_below_0.05", "org.At.tair.db_version", "GO_mapping_source_date", # Continue the summary metric names for tool versions and estimator.
+             "topGO_version", "FST_estimator", "FST_input_sites", "TAIR10_gene_annotation"), # Provide observed counts, threshold, tested terms, and significant-test counts.
+  value = c(nrow(genes), nrow(universe), length(feasible_ids), length(selected_ids), # Provide the numeric max-FST cutoff and both multiple-testing result counts.
+            format(threshold, digits = 9), length(p), sum(q < 0.05), sum(ks_q < 0.05), # Record the annotation database version and mapping snapshot date.
+            as.character(packageVersion("org.At.tair.db")), "2023-Sep12", # Record topGO version and STACKS estimator.
+            as.character(packageVersion("topGO")), "STACKS 2.67 unsmoothed SNP AMOVA FST", # Record filtered SNP input and finite STACKS FST site denominator.
+            "2,029,639-record filtered SNP VCF; 648,916 finite site estimates", # Record the source TAIR10 annotation and transcript-span merge rule.
+            "GFF_final_with_annotation_corrected.tsv; transcript spans merged by TAIR locus Parent"), # Record the annotation file and the transcript-to-locus coordinate rule.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+) # Close the topGOdata constructor.
+summary <- rbind(summary, data.frame( # Add an explicit gene-score/SNP-count bias diagnostic.
+  metric = "spearman_rho_max_FST_vs_gene_SNP_count", # Add a score/SNP-count bias diagnostic metric.
+  value = format(stats::cor(genes$n_fst_snps, genes$max_FST, method = "spearman"), digits = 9), # Calculate the Spearman rank association between per-gene FST and SNP count.
+  stringsAsFactors = FALSE # Keep mixed labels and identifiers as text.
+)) # Close the AnnotationDbi query and return the annotation table.
+write.table(summary, file.path(out_dir, "week15_go_summary.tsv"), sep = "\t", # Save run versions, denominators, cutoff, test counts, and estimator.
+            row.names = FALSE, quote = FALSE) # Export gene-level universe flags without row names or quotes.
+
+# Plot the ten terms with the smallest raw KS p-values; the plot is exploratory and q-values remain in the table.
+ks_plot_data <- head(ks_results[order(ks_results$ks_p, ks_results$GO_ID), , drop = FALSE], 10L) # Select top raw KS terms for display.
+ks_plot_data$term_label <- factor(paste0(ks_plot_data$term, " (", ks_plot_data$GO_ID, ")"), levels = rev(paste0(ks_plot_data$term, " (", ks_plot_data$GO_ID, ")"))) # Keep term names and GO IDs readable.
+ks_plot_data$neglog10p <- -log10(pmax(ks_plot_data$ks_p, .Machine$double.xmin)) # Transform raw p-values for a logarithmic evidence axis.
+ks_plot <- ggplot(ks_plot_data, aes(x = neglog10p, y = term_label, size = annotated_gene_count, colour = BH_q < 0.05)) + geom_point() + scale_colour_manual(values = c("FALSE" = "#2676B8", "TRUE" = "#D7191C"), name = "BH q < 0.05") + scale_size_continuous(name = "Annotated genes") + labs(title = "GO biological processes associated with the full FST ranking", subtitle = sprintf("%d GO-annotated genes; %d KS terms pass BH q < 0.05", nrow(universe), sum(ks_q < 0.05)), x = expression(-log[10]("KS P")), y = NULL, caption = "topGO elim KS; gene score is negative maximum STACKS AMOVA FST and scores are ordered increasingly.") + theme_minimal(base_size = 10) + theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold"), plot.background = element_rect(fill = "white", colour = NA)) # Plot top raw KS terms and mark BH-significant terms.
+ggsave(file.path(out_dir, "week-15-go-ks.png"), ks_plot, width = 10, height = 6, dpi = 180, bg = "white") # Save the full-ranked-list KS figure as an opaque PNG.
+
+plot_data <- head(results[order(results$fisher_elim_p, results$GO_ID), , drop = FALSE], 10L) # Select the ten smallest raw Fisher P-values for display only.
+plot_data$term_label <- factor( # Format readable Fisher terms as ordered plotting labels.
+  paste0(plot_data$term, " (", plot_data$GO_ID, ")"), # Keep the diagnostic value as text in the mixed-value summary.
+  levels = rev(paste0(plot_data$term, " (", plot_data$GO_ID, ")")) # Write the provenance and result summary table.
+) # Close the topGOdata constructor.
+plot_data$neglog10p <- -log10(pmax(plot_data$fisher_elim_p, .Machine$double.xmin)) # Transform raw Fisher P-values to a readable logarithmic axis.
+p <- ggplot(plot_data, aes(x = neglog10p, y = term_label, size = selected_gene_count, # Map Fisher evidence, term, foreground size, and enrichment ratio to the plot.
+                           colour = enrichment_ratio)) + # Combine GO term names with stable IDs for the y-axis labels.
+  geom_point() + # Order labels so the strongest nominal evidence is displayed at the top.
+  scale_colour_viridis_c(option = "C", name = "Observed / expected") + # Map enrichment ratio to point colour.
+  scale_size_continuous(name = "Selected genes") + # Draw one point per nominally ranked GO term.
+  labs(title = "TopGO biological-process terms by nominal Fisher P", # Use a perceptually ordered continuous enrichment scale.
+       subtitle = sprintf("%d GO-annotated genes; %d selected at max FST >= %.4f; %d terms have BH q < 0.05", # Scale point size by the selected foreground gene count.
+                          nrow(universe), length(selected_ids), threshold, sum(q < 0.05)), # Set a title and explain nominal Fisher evidence in the subtitle.
+       x = expression(-log[10](P)), y = NULL, # Report universe size, foreground size, cutoff, and BH-significant term count.
+       caption = paste("STACKS 2.67 unsmoothed SNP AMOVA FST; topGO elim Fisher.", # Supply the observed values inserted into the plot subtitle.
+                       "Exploratory: gene length, SNP ascertainment, LD and genomic clustering may bias ranks.")) + # Label the x-axis as negative log10 P and omit a redundant y-axis title.
+  theme_minimal(base_size = 10) + # Identify the tested estimator, algorithm, and statistic in the caption.
+  theme(panel.grid.major.y = element_blank(), plot.title = element_text(face = "bold")) # State that gene length, SNP ascertainment, LD, and clustering can bias ranks.
+ggsave(file.path(out_dir, "week-15-go-enrichment.png"), p, width = 10, height = 6, dpi = 180) # Save the top-five-percent Fisher figure as a PNG.
+
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print input, universe, cutoff, Fisher and KS BH counts, versions and estimator.
+cat("KS terms passing BH q < 0.05:", sum(ks_q < 0.05), "of", length(ks_q), "\n") # State the full-ranking result separately from top-5% Fisher enrichment.
+```
+
+**R chunk summary and inference role:** This is the R source embedded in the Python cell above, not an external script. It reads the named analysis outputs, writes the figure/table reported on this page, and contributes only the supporting or primary evidence described in the biological interpretation above. Check the denominator and stated limitations before drawing an inference.
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>GFF_final_with_annotation_corrected.tsv <span class="status-pending">Official TAIR10 reconstruction verified locally; hosted Colab check pending</span></li>
+<li>Filtered population VCF and 80-sample key <span class="status-pending">In preparation: no verified public data release</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_15.ipynb" download>Download week 15 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How does the top-5% versus top-10% foreground change GO enrichment while holding the eligible universe fixed?
+
+**Prediction before analysis.** Predict whether the larger foreground adds terms, weakens some adjusted enrichments, or both.
+
+**Inputs and checkpoints.** Week 15 ranked gene scores, fixed eligible gene-to-GO universe and embedded topGO R analysis; topGO package.
+
+**Parameters to change.** top 5% vs 10%; fixed eligible gene universe, ontology and BH method. Run the baseline and the stated alternative in separate `outputs/challenge_week15/` files; do not overwrite validated results.
+
+### Steps
+
+1. Confirm the eligible universe is unchanged.
+2. Change only the ranked-gene foreground cutoff from 5% to 10%.
+3. Rerun Fisher and KS analyses with the same ontology, mappings and multiple-testing method.
+4. Compare counts/effect sizes/adjusted results.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: A foreground cutoff audit plus separately named topGO Fisher/KS term TSVs and plots in `outputs/challenge_week15/`.
+
+Validation and troubleshooting: Verify foreground is a subset of the eligible universe, IDs map to GO terms, and BH correction is applied. The simple cutoff audit is not itself enrichment.
+
+### Interpret the evidence
+
+Which terms are robust? Could gene length, annotation coverage or clustered genes explain apparent enrichment?
+
+### Progressive hints
+
+1. Hint 1: changing foreground must not redefine the universe.
+2. Hint 2: raw p-values are not the multiple-testing result.
+
+### Advanced investigation
+
+Compare top-2.5% and top-15% with the same predeclared universe and report mapping coverage.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit universe/foreground counts, both result tables, plots, prediction and interpretation separating exploratory GO from primary FST hypothesis. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Re-run the embedded topGO Fisher and KS analyses with a 10% foreground and the same eligible universe.
+import pandas as pd, subprocess
+challenge_dir=OUT/"challenge_week15"; challenge_dir.mkdir(parents=True,exist_ok=True)
+gene_table=OUT/"week15_stacks_gene_fst_summary.tsv"
+if not gene_table.is_file(): gene_table=OUT/"week15_gene_fst_summary.tsv"  # Use a verified earlier gene-score output when present; its provenance remains visible in this path choice.
+if not gene_table.is_file() or "R_SCRIPT" not in globals(): raise FileNotFoundError("Run Week 15 gene scoring and load its embedded R source first.")
+# Change exactly one threshold in the verified embedded script; retain ontology, mapping, node size and BH correction.
+challenge_r=R_SCRIPT.replace("quantile_cut <- 0.95", "quantile_cut <- 0.90")
+if challenge_r==R_SCRIPT: raise ValueError("Could not find the 5% topGO threshold in the embedded R script.")
+script=challenge_dir/"week15_topGO_top10.R"; script.write_text(challenge_r)
+subprocess.run(["Rscript",str(script),str(gene_table),str(challenge_dir)],check=True)
+print("10% topGO outputs:", sorted(p.name for p in challenge_dir.iterdir() if p.suffix in {".tsv",".png"}))
+```

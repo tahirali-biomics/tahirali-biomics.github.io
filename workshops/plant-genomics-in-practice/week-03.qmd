@@ -1,0 +1,851 @@
+---
+pagetitle: "Week 03 · Plant Genomics in Practice"
+description: "Week 03: Does quality-only trimming change usable read evidence?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">January · Weeks 1–4 · Week 03</div>
+<h1 id="week-title">Does quality-only trimming change usable read evidence?</h1>
+<p class="lead">Trim paired reads with Trimmomatic and retain paired/unpaired outputs.</p>
+<div class="tag-row"><span class="tag">Paired-end trimming</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_03.ipynb" download>Download week 03 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will distinguish adapter evidence from adapter identity, report paired-read retention, and justify trimming only when library chemistry and input QC support it.
+
+## Biological question
+
+**Question:** Does quality-only trimming change usable read evidence?
+
+**Working hypothesis/prediction:** Quality-only trimming should improve per-base quality among retained reads, while the fraction remaining paired may differ among samples. The library adapter chemistry is not documented.
+
+**Prediction:** Trimming can change read length and retained-pair counts. Adapter chemistry is not verified, so the reproducible default is a clearly labelled quality-only exercise; use adapter clipping only after confirming the original library chemistry.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** Trimming can remove known adapter sequence and low-quality tails but can also discard usable reads; adapter chemistry must be established first.
+
+**Analysis and observed evidence:** Trimmomatic 0.39 ran with `-phred33 SLIDINGWINDOW:4:20 MINLEN:50`, without `ILLUMINACLIP`. All four samples produced paired and unpaired outputs; FastQC/MultiQC ran on all 16 nonempty outputs. Paired-pair retention ranged 32.5–93.5%; all-read retention ranged 52.2–96.3%.
+
+**Interpretation and scientific inference:** All paired-output per-base quality modules pass after the Q20 sliding-window trim. Adapter-content flags remain in SRR1945792 and SRR1946119 outputs because this run did not clip adapters. Substantial sample-variable loss of paired status is a trade-off, not proof of biological improvement.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Paired Trimmomatic workflow. Keep both paired outputs and both unpaired outputs. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Run paired Trimmomatic with paired and unpaired outputs, then rerun FastQC/MultiQC.
+# The default is quality-only: adapter chemistry is not verified for these Arabidopsis libraries.
+import gzip, shutil, subprocess
+import pandas as pd
+
+# Select a method explicitly; do not infer adapter identity from a short motif screen.
+TRIMMING_MODE = "quality_only"  # Allowed values: quality_only or adapter_and_quality.
+ADAPTER_CHEMISTRY_CONFIRMED = False  # Set True only after checking original library metadata.
+CONFIRMED_ADAPTERS = DATA / "adapters/TruSeq3-PE.fa"  # Use only if chemistry is documented as compatible.
+
+# Resolve either common Bioconda Trimmomatic executable name.
+trimmomatic = shutil.which("trimmomatic") or shutil.which("TrimmomaticPE")
+fastqc = shutil.which("fastqc")
+multiqc = shutil.which("multiqc")
+if not all((trimmomatic, fastqc, multiqc)):
+    raise RuntimeError("Trimmomatic, FastQC and MultiQC must all be installed before this workflow can run.")
+if TRIMMING_MODE not in {"quality_only", "adapter_and_quality"}:
+    raise ValueError("TRIMMING_MODE must be quality_only or adapter_and_quality.")
+if TRIMMING_MODE == "adapter_and_quality" and not ADAPTER_CHEMISTRY_CONFIRMED:
+    raise RuntimeError("Adapter clipping is disabled until library chemistry is documented.")
+if TRIMMING_MODE == "adapter_and_quality" and not CONFIRMED_ADAPTERS.is_file():
+    raise FileNotFoundError(f"Confirmed adapter FASTA not found: {CONFIRMED_ADAPTERS}")
+
+# Count FASTQ records without decompressing whole files into memory.
+def count_reads(path):
+    with gzip.open(path, "rt") as handle:
+        lines = sum(1 for _ in handle)
+    if lines % 4:
+        raise ValueError(f"FASTQ line count is not divisible by four: {path} ({lines})")
+    return lines // 4
+
+# Keep each sample's R1/R2 paired and unpaired files separate and reproducible.
+trim_dir = OUT / "week03_trimmed"
+trim_dir.mkdir(parents=True, exist_ok=True)
+retention_rows = []
+for sample in ["SRR1945488", "SRR1945492", "SRR1945792", "SRR1946119"]:
+    r1 = DATA / f"fastq/{sample}.Chr4_repair_1.fastq.gz"
+    r2 = DATA / f"fastq/{sample}.Chr4_repair_2.fastq.gz"
+    outputs = [trim_dir / f"{sample}_R1.paired.fq.gz", trim_dir / f"{sample}_R1.unpaired.fq.gz",
+               trim_dir / f"{sample}_R2.paired.fq.gz", trim_dir / f"{sample}_R2.unpaired.fq.gz"]
+
+    # PE labels paired-end mode; -threads 2 sets workers; -phred33 declares the quality encoding.
+    command = ([trimmomatic, "PE"] if Path(trimmomatic).name.lower() == "trimmomatic" else [trimmomatic])
+    command += ["-threads", "2", "-phred33", str(r1), str(r2), *map(str, outputs)]
+
+    # Adapter clipping is conditional; quality-only runs never pass ILLUMINACLIP.
+    if TRIMMING_MODE == "adapter_and_quality":
+        command.append(f"ILLUMINACLIP:{CONFIRMED_ADAPTERS}:2:30:10")
+    # SLIDINGWINDOW:4:20 trims when a 4-base window's mean Phred score falls below 20.
+    # MINLEN:50 discards reads shorter than 50 bases after trimming.
+    command += ["SLIDINGWINDOW:4:20", "MINLEN:50"]
+    subprocess.run(command, check=True)
+    if not all(path.is_file() for path in outputs):
+        raise FileNotFoundError(f"Trimmomatic did not create all four outputs for {sample}.")
+
+    # Calculate retained pairs and read-equivalent retention using observed FASTQ records.
+    input_pairs = min(count_reads(r1), count_reads(r2))
+    paired_r1, unpaired_r1, paired_r2, unpaired_r2 = map(count_reads, outputs)
+    if paired_r1 != paired_r2:
+        raise ValueError(f"Paired output record counts differ for {sample}: {paired_r1} vs {paired_r2}")
+    retention_rows.append({"sample": sample, "input_pairs": input_pairs, "paired_pairs": paired_r1,
+                           "R1_unpaired_reads": unpaired_r1, "R2_unpaired_reads": unpaired_r2,
+                           "pair_retention": paired_r1 / input_pairs if input_pairs else float("nan"),
+                           "read_retention": (2*paired_r1 + unpaired_r1 + unpaired_r2) / (2*input_pairs) if input_pairs else float("nan")})
+
+# Save a transparent summary with the paired and unpaired denominators.
+retention = pd.DataFrame(retention_rows)
+retention.to_csv(OUT / "week03_retention.tsv", sep="	", index=False)
+print("Trimming mode:", TRIMMING_MODE)
+print(retention.to_string(index=False))
+
+# Run post-trimming FastQC for every paired and unpaired FASTQ output.
+post_qc_dir = OUT / "week03_posttrim_fastqc"
+post_qc_dir.mkdir(parents=True, exist_ok=True)
+trimmed_fastqs = [p for p in trim_dir.glob("*.fq.gz") if p.stat().st_size > 0]
+if len(trimmed_fastqs) != 16:
+    raise RuntimeError(f"Expected 16 nonempty paired/unpaired files, found {len(trimmed_fastqs)}.")
+subprocess.run([fastqc, "--threads", "2", "--outdir", str(post_qc_dir), *map(str, trimmed_fastqs)], check=True)
+subprocess.run([multiqc, str(post_qc_dir), "--outdir", str(post_qc_dir), "--force"], check=True)
+assert len(list(post_qc_dir.glob("*_fastqc.html"))) == 16
+assert (post_qc_dir / "multiqc_report.html").is_file()
+print("Post-trimming FastQC reports: 16 | MultiQC:", post_qc_dir / "multiqc_report.html")
+
+
+# Draw a paired-retention figure from the actual output record counts above.
+import matplotlib.pyplot as plt
+try:
+    from IPython.display import display, Image
+except ImportError:
+    display = None  # The image remains saved when this cell runs outside Jupyter.
+# Convert proportions to percentages while retaining their explicitly different denominators.
+plot_data = retention.copy()
+plot_data["paired_pair_retention_percent"] = 100 * plot_data["pair_retention"]
+plot_data["all_read_retention_percent"] = 100 * plot_data["read_retention"]
+# Set bar positions for the four SRR-labelled sample pairs.
+positions = list(range(len(plot_data)))
+width = 0.36
+fig, ax = plt.subplots(figsize=(9, 5.5))
+# Blue bars count input pairs with both mates retained; green includes all paired and unpaired reads.
+ax.bar([x - width/2 for x in positions], plot_data["paired_pair_retention_percent"], width, label="Both mates retained", color="#3978a8")
+ax.bar([x + width/2 for x in positions], plot_data["all_read_retention_percent"], width, label="All reads retained, including unpaired", color="#7bb6a5")
+ax.set_xticks(positions, plot_data["sample"], rotation=20, ha="right")
+ax.set_ylabel("Retained input (%)")
+ax.set_ylim(0, 105)
+ax.set_title("Quality-only Trimmomatic retention")
+ax.legend(frameon=False, fontsize=8)
+ax.grid(axis="y", alpha=0.2)
+fig.tight_layout()
+# Save the figure with this run's counts for the lesson and learner submission.
+fig.savefig(OUT / "week03_quality_trim_retention.png", dpi=180, bbox_inches="tight")
+if display is not None:
+    display(Image(filename=str(OUT / "week03_quality_trim_retention.png")))
+plt.close(fig)
+print("Saved retention figure:", OUT / "week03_quality_trim_retention.png")
+```
+
+
+**What the code and output support:** This cell ran Trimmomatic 0.39 in quality-only paired-end mode on all four Arabidopsis read pairs. It preserved paired and unpaired outputs, then ran post-trim FastQC/MultiQC and calculated both retention denominators. Adapter clipping was not performed because the library chemistry is unconfirmed.
+
+## Verified retention and post-trim QC
+
+<figure class="week-result">
+<img src="figures/week-03-quality-trim-retention.png" alt="Read retention after quality-only trimming with Trimmomatic (Q20 sliding window, minimum length 50 bp). Paired retention ranges from 32.5% to 93.5%; retained paired reads pass the per-base FastQC module.">
+<figcaption><strong>Figure 1.</strong> Read retention after quality-only trimming with Trimmomatic (Q20 sliding window, minimum length 50 bp). Paired retention ranges from 32.5% to 93.5%; retained paired reads pass the per-base FastQC module.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week03_retention.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_03.R week03_retention.tsv week03_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_03.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_03.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Plot paired-pair retention and all-read retention on separate panels with a 0–100% scale. Explain why the two denominators answer different questions.
+
+```r
+# Compare paired-read retention after documented quality-only trimming.
+# Usage: Rscript plot_week_03.R week03_retention.tsv week03_retention.png
+args <- commandArgs(trailingOnly = TRUE) # Read the notebook's retention table and requested output path.
+if (length(args) != 2) stop("Supply retention TSV and output PNG paths.") # Require explicit paths.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]]) # Import observed paired and all-read retention percentages.
+stopifnot(all(c("sample", "paired_pair_retention_percent", "all_read_retention_percent") %in% names(d))) # Verify the exact denominators are represented.
+l <- rbind(data.frame(sample=d$sample, retention=d$paired_pair_retention_percent, type="Paired pairs"), data.frame(sample=d$sample, retention=d$all_read_retention_percent, type="All read records")) # Reshape both retention definitions without combining their denominators.
+p <- ggplot2::ggplot(l, ggplot2::aes(sample, retention, fill=type)) + ggplot2::geom_col(position="dodge") + ggplot2::coord_cartesian(ylim=c(0,100)) + ggplot2::labs(x="Sample", y="Retained input (%)", fill="Record definition", title="Quality-only trimming retention") + ggplot2::theme_classic() # Compare the documented Q20/minimum-length settings across samples.
+ggplot2::ggsave(args[[2]], p, width=8, height=5, dpi=180) # Save the retention comparison.
+```
+
+</details>
+
+| Sample | Input pairs | Paired pairs retained | R1 unpaired | R2 unpaired | Dropped pairs | Paired retention | All-read retention |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| SRR1945488 | 23,722 | 22,178 | 912 | 410 | 222 | 93.5% | 96.3% |
+| SRR1945492 | 8,632 | 4,780 | 2,030 | 509 | 1,313 | 55.4% | 70.1% |
+| SRR1945792 | 54,590 | 17,751 | 3,615 | 17,851 | 15,373 | 32.5% | 52.2% |
+| SRR1946119 | 36,565 | 25,686 | 2,388 | 3,972 | 4,519 | 70.2% | 78.9% |
+
+All 16 nonempty paired and unpaired outputs have FastQC reports and one MultiQC report. The output summary shows quality-only trimming can move reads into unpaired files; therefore paired-pair retention and all-read retention are deliberately reported with different denominators.
+
+## Results
+
+<details class="week-result-notes">
+<summary>Supplementary: exact 12-base adapter-motif screen</summary>
+
+<figure class="week-result">
+<img src="figures/week-03.png" alt="Exact 12-base terminal motif matches across eight FASTQ files. No matches were found; adapter identity remains unknown.">
+<figcaption><strong>Figure 2.</strong> Exact 12-base terminal motif matches across eight FASTQ files. No matches were found; adapter identity remains unknown.</figcaption>
+</figure>
+
+**Interpretation:** The motif scan found no exact terminal matches. Separately, quality-only Trimmomatic ran without any adapter sequence; FastQC adapter-content flags remained in two sample pairs after trimming.
+
+**Alternative explanation or limitation:** Quality filtering may improve reported scores by shortening reads or assigning low-quality reads to unpaired outputs. Without original library-preparation records, adapter identity and the right clipping FASTA remain unknown; do not claim adapter removal.
+
+This supplementary result is a motif screen, not proof of adapter identity.
+</details>
+
+
+
+
+
+
+
+
+
+## Step-by-step analysis overview
+
+1. Confirm the four raw pairs and software versions.
+2. Compare the paired-pair and all-read retention denominators.
+3. Inspect post-trim FastQC/MultiQC per-base quality and adapter-content modules; do not describe the latter as adapter removal.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+The tested local environment contains FastQC 0.12.1, MultiQC 1.27.1 and Trimmomatic 0.39. The notebook supports a quality-only workflow in local Linux or Colab. Adapter clipping remains gated on a source record identifying compatible chemistry.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path(os.environ.get("PGIP_OUTPUT_DIR", "outputs"))
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(parents=True, exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Install only the pinned command-line tools this lesson uses in an isolated prefix.
+# Google Colab uses /content; local Linux uses programme/environment/.local-envs/qc.
+import os, shutil, subprocess
+from pathlib import Path
+
+# Pin the actually verified versions; Week 3 also installs Trimmomatic.
+QC_PACKAGES = ["fastqc=0.12.1", "multiqc=1.27.1", "trimmomatic=0.39"]
+
+# Find the project root without assuming the notebook's current working directory.
+PROJECT_ROOT = next((p for p in (Path.cwd(), *Path.cwd().parents)
+                     if (p / "programme/environment/environment.yml").is_file()), None)
+
+# Detect Google Colab so the local Conda installation is never modified.
+try:
+    import google.colab
+    IN_COLAB = True
+except ImportError:
+    IN_COLAB = False
+
+# On this project checkout, prefer the existing tested environment without modifying it.
+if not IN_COLAB and PROJECT_ROOT is not None:
+    # The user-verified environment path is programme/environment/qc-tools.
+    verified = PROJECT_ROOT / "programme/environment/qc-tools"
+    # Add its executables only when the environment contains the requested QC tools.
+    if all((verified / "bin" / exe).is_file() for exe in ("fastqc", "multiqc", "trimmomatic")):
+        os.environ["PATH"] = str(verified / "bin") + os.pathsep + os.environ.get("PATH", "")
+
+# Return True only when the executable students will run is already on PATH.
+def tool_present(package):
+    executable = {"trimmomatic": ("trimmomatic", "TrimmomaticPE")}.get(package, (package,))
+    return any(shutil.which(name) for name in executable)
+
+# Resolve missing tools into a dedicated prefix, not the current/base environment.
+missing = [spec for spec in QC_PACKAGES if not tool_present(spec.split("=", 1)[0])]
+if missing:
+    if IN_COLAB:
+        # Store the Colab-only tool environment under ephemeral /content storage.
+        prefix = Path("/content/plant-genomics-qc")
+        micromamba = Path("/content/bin/micromamba")
+        if not micromamba.is_file():
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap micromamba only in a hosted Colab runtime.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Use the same conda-forge/Bioconda channel order as the local project specification.
+        action = "install" if prefix.exists() else "create"
+        subprocess.run([str(micromamba), action, "--yes", "--prefix", str(prefix),
+                        "--channel", "conda-forge", "--channel", "bioconda",
+                        "--strict-channel-priority", *missing], check=True)
+    else:
+        # Require the local project checkout so files/caches stay in its environment folder.
+        if PROJECT_ROOT is None:
+            raise RuntimeError("Local install needs the project checkout. Run programme/environment/install_qc_tools.sh from the repository root.")
+        conda = os.environ.get("CONDA_EXE") or shutil.which("conda")
+        if not conda:
+            raise RuntimeError("Conda is not on PATH. Install Miniconda/Mambaforge, then run programme/environment/install_qc_tools.sh.")
+        verified_prefix = PROJECT_ROOT / "programme/environment/qc-tools"
+        prefix = verified_prefix if verified_prefix.is_dir() else PROJECT_ROOT / "programme/environment/.local-envs/qc"
+        package_cache = PROJECT_ROOT / "programme/environment/.conda-pkgs"
+        package_cache.mkdir(parents=True, exist_ok=True)
+        # Keep Conda's package cache project-specific and avoid writing to a protected global cache.
+        env = os.environ.copy()
+        env["CONDA_PKGS_DIRS"] = str(package_cache)
+        action = "install" if prefix.exists() else "create"
+        subprocess.run([conda, action, "--yes", "--prefix", str(prefix),
+                        "--override-channels", "--channel", "conda-forge", "--channel", "bioconda",
+                        *missing], check=True, env=env)
+    # Add the isolated executable directory to this kernel's PATH for following cells.
+    os.environ["PATH"] = str(prefix / "bin") + os.pathsep + os.environ.get("PATH", "")
+else:
+    # Keep using versions already installed in the active runtime.
+    prefix = Path(shutil.which("fastqc")).resolve().parent.parent if shutil.which("fastqc") else Path(".")
+
+# Print actual versions so an installation attempt is not mistaken for execution evidence.
+for executable, arguments in (("fastqc", ["--version"]), ("multiqc", ["--version"]),
+                              ("trimmomatic", ["-version"])):
+    if shutil.which(executable):
+        subprocess.run([executable, *arguments], check=False)
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['fastq/SRR1945488.Chr4_repair_1.fastq.gz', 'fastq/SRR1945488.Chr4_repair_2.fastq.gz', 'fastq/SRR1945492.Chr4_repair_1.fastq.gz', 'fastq/SRR1945492.Chr4_repair_2.fastq.gz', 'fastq/SRR1945792.Chr4_repair_1.fastq.gz', 'fastq/SRR1945792.Chr4_repair_2.fastq.gz', 'fastq/SRR1946119.Chr4_repair_1.fastq.gz', 'fastq/SRR1946119.Chr4_repair_2.fastq.gz', 'adapters/TruSeq3-PE.fa']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** Print the installed conventional tool versions before using them. A missing executable is a blocker; do not silently switch methods.
+
+```python
+# Print the installed conventional tool versions before using them.
+# A missing executable is a blocker; do not silently switch methods.
+# Process each `(tool, args)` from the displayed collection.
+for tool, args in [("bwa", []), ("samtools", ["--version"]), ("bcftools", ["--version"])]:
+    # Set result from the stated inputs and parameters.
+    result = subprocess.run([tool, *args], capture_output=True, text=True)
+    # Report the validated value or result for the learner to inspect.
+    print(tool, "exit", result.returncode, (result.stdout or result.stderr).splitlines()[:2])
+    # Set tool_text from the stated inputs and parameters.
+    tool_text = result.stdout + result.stderr
+    # BWA prints its version banner and returns status 1 when invoked without an input; recognize that as available.
+    # Set available from the stated inputs and parameters.
+    available = result.returncode == 0 or (tool == "bwa" and "Version:" in tool_text)
+    # Choose the appropriate branch using the stated condition.
+    if not available:
+        # Report the validated value or result for the learner to inspect.
+        print("BLOCKED: install and pin this tool before continuing.")
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Paired Trimmomatic workflow. Keep both paired outputs and both unpaired outputs. Bioconda/apt may expose either `trimmomatic PE` or a `TrimmomaticPE` wrapper.
+
+```python
+# Run paired Trimmomatic with paired and unpaired outputs, then rerun FastQC/MultiQC.
+# The default is quality-only: adapter chemistry is not verified for these Arabidopsis libraries.
+import gzip, shutil, subprocess
+import pandas as pd
+
+# Select a method explicitly; do not infer adapter identity from a short motif screen.
+TRIMMING_MODE = "quality_only"  # Allowed values: quality_only or adapter_and_quality.
+ADAPTER_CHEMISTRY_CONFIRMED = False  # Set True only after checking original library metadata.
+CONFIRMED_ADAPTERS = DATA / "adapters/TruSeq3-PE.fa"  # Use only if chemistry is documented as compatible.
+
+# Resolve either common Bioconda Trimmomatic executable name.
+trimmomatic = shutil.which("trimmomatic") or shutil.which("TrimmomaticPE")
+fastqc = shutil.which("fastqc")
+multiqc = shutil.which("multiqc")
+if not all((trimmomatic, fastqc, multiqc)):
+    raise RuntimeError("Trimmomatic, FastQC and MultiQC must all be installed before this workflow can run.")
+if TRIMMING_MODE not in {"quality_only", "adapter_and_quality"}:
+    raise ValueError("TRIMMING_MODE must be quality_only or adapter_and_quality.")
+if TRIMMING_MODE == "adapter_and_quality" and not ADAPTER_CHEMISTRY_CONFIRMED:
+    raise RuntimeError("Adapter clipping is disabled until library chemistry is documented.")
+if TRIMMING_MODE == "adapter_and_quality" and not CONFIRMED_ADAPTERS.is_file():
+    raise FileNotFoundError(f"Confirmed adapter FASTA not found: {CONFIRMED_ADAPTERS}")
+
+# Count FASTQ records without decompressing whole files into memory.
+def count_reads(path):
+    with gzip.open(path, "rt") as handle:
+        lines = sum(1 for _ in handle)
+    if lines % 4:
+        raise ValueError(f"FASTQ line count is not divisible by four: {path} ({lines})")
+    return lines // 4
+
+# Keep each sample's R1/R2 paired and unpaired files separate and reproducible.
+trim_dir = OUT / "week03_trimmed"
+trim_dir.mkdir(parents=True, exist_ok=True)
+retention_rows = []
+for sample in ["SRR1945488", "SRR1945492", "SRR1945792", "SRR1946119"]:
+    r1 = DATA / f"fastq/{sample}.Chr4_repair_1.fastq.gz"
+    r2 = DATA / f"fastq/{sample}.Chr4_repair_2.fastq.gz"
+    outputs = [trim_dir / f"{sample}_R1.paired.fq.gz", trim_dir / f"{sample}_R1.unpaired.fq.gz",
+               trim_dir / f"{sample}_R2.paired.fq.gz", trim_dir / f"{sample}_R2.unpaired.fq.gz"]
+
+    # PE labels paired-end mode; -threads 2 sets workers; -phred33 declares the quality encoding.
+    command = ([trimmomatic, "PE"] if Path(trimmomatic).name.lower() == "trimmomatic" else [trimmomatic])
+    command += ["-threads", "2", "-phred33", str(r1), str(r2), *map(str, outputs)]
+
+    # Adapter clipping is conditional; quality-only runs never pass ILLUMINACLIP.
+    if TRIMMING_MODE == "adapter_and_quality":
+        command.append(f"ILLUMINACLIP:{CONFIRMED_ADAPTERS}:2:30:10")
+    # SLIDINGWINDOW:4:20 trims when a 4-base window's mean Phred score falls below 20.
+    # MINLEN:50 discards reads shorter than 50 bases after trimming.
+    command += ["SLIDINGWINDOW:4:20", "MINLEN:50"]
+    subprocess.run(command, check=True)
+    if not all(path.is_file() for path in outputs):
+        raise FileNotFoundError(f"Trimmomatic did not create all four outputs for {sample}.")
+
+    # Calculate retained pairs and read-equivalent retention using observed FASTQ records.
+    input_pairs = min(count_reads(r1), count_reads(r2))
+    paired_r1, unpaired_r1, paired_r2, unpaired_r2 = map(count_reads, outputs)
+    if paired_r1 != paired_r2:
+        raise ValueError(f"Paired output record counts differ for {sample}: {paired_r1} vs {paired_r2}")
+    retention_rows.append({"sample": sample, "input_pairs": input_pairs, "paired_pairs": paired_r1,
+                           "R1_unpaired_reads": unpaired_r1, "R2_unpaired_reads": unpaired_r2,
+                           "pair_retention": paired_r1 / input_pairs if input_pairs else float("nan"),
+                           "read_retention": (2*paired_r1 + unpaired_r1 + unpaired_r2) / (2*input_pairs) if input_pairs else float("nan")})
+
+# Save a transparent summary with the paired and unpaired denominators.
+retention = pd.DataFrame(retention_rows)
+retention.to_csv(OUT / "week03_retention.tsv", sep="	", index=False)
+print("Trimming mode:", TRIMMING_MODE)
+print(retention.to_string(index=False))
+
+# Run post-trimming FastQC for every paired and unpaired FASTQ output.
+post_qc_dir = OUT / "week03_posttrim_fastqc"
+post_qc_dir.mkdir(parents=True, exist_ok=True)
+trimmed_fastqs = [p for p in trim_dir.glob("*.fq.gz") if p.stat().st_size > 0]
+if len(trimmed_fastqs) != 16:
+    raise RuntimeError(f"Expected 16 nonempty paired/unpaired files, found {len(trimmed_fastqs)}.")
+subprocess.run([fastqc, "--threads", "2", "--outdir", str(post_qc_dir), *map(str, trimmed_fastqs)], check=True)
+subprocess.run([multiqc, str(post_qc_dir), "--outdir", str(post_qc_dir), "--force"], check=True)
+assert len(list(post_qc_dir.glob("*_fastqc.html"))) == 16
+assert (post_qc_dir / "multiqc_report.html").is_file()
+print("Post-trimming FastQC reports: 16 | MultiQC:", post_qc_dir / "multiqc_report.html")
+
+
+# Draw a paired-retention figure from the actual output record counts above.
+import matplotlib.pyplot as plt
+try:
+    from IPython.display import display, Image
+except ImportError:
+    display = None  # The image remains saved when this cell runs outside Jupyter.
+# Convert proportions to percentages while retaining their explicitly different denominators.
+plot_data = retention.copy()
+plot_data["paired_pair_retention_percent"] = 100 * plot_data["pair_retention"]
+plot_data["all_read_retention_percent"] = 100 * plot_data["read_retention"]
+# Set bar positions for the four SRR-labelled sample pairs.
+positions = list(range(len(plot_data)))
+width = 0.36
+fig, ax = plt.subplots(figsize=(9, 5.5))
+# Blue bars count input pairs with both mates retained; green includes all paired and unpaired reads.
+ax.bar([x - width/2 for x in positions], plot_data["paired_pair_retention_percent"], width, label="Both mates retained", color="#3978a8")
+ax.bar([x + width/2 for x in positions], plot_data["all_read_retention_percent"], width, label="All reads retained, including unpaired", color="#7bb6a5")
+ax.set_xticks(positions, plot_data["sample"], rotation=20, ha="right")
+ax.set_ylabel("Retained input (%)")
+ax.set_ylim(0, 105)
+ax.set_title("Quality-only Trimmomatic retention")
+ax.legend(frameon=False, fontsize=8)
+ax.grid(axis="y", alpha=0.2)
+fig.tight_layout()
+# Save the figure with this run's counts for the lesson and learner submission.
+fig.savefig(OUT / "week03_quality_trim_retention.png", dpi=180, bbox_inches="tight")
+if display is not None:
+    display(Image(filename=str(OUT / "week03_quality_trim_retention.png")))
+plt.close(fig)
+print("Saved retention figure:", OUT / "week03_quality_trim_retention.png")
+```
+
+
+### Notebook code cell 7
+
+**Purpose:** Screen read tails against every supplied adapter prefix; this is not library-chemistry confirmation. Full reads are streamed from gzip so originals remain unchanged and no FASTQ is loaded into memory at once.
+
+```python
+# Screen read tails against every supplied adapter prefix; this is not library-chemistry confirmation.
+# Full reads are streamed from gzip so originals remain unchanged and no FASTQ is loaded into memory at once.
+# Load the software modules required by this chunk.
+import gzip, json
+# Set adapter_file from the stated inputs and parameters.
+adapter_file = DATA/"adapters/TruSeq3-PE.fa"
+# Set fastq_paths from the stated inputs and parameters.
+fastq_paths = [DATA/f"fastq/{srr}.Chr4_repair_{mate}.fastq.gz"
+               for srr in ["SRR1945488","SRR1945492","SRR1945792","SRR1946119"] for mate in (1,2)]
+# Choose the appropriate branch using the stated condition.
+if not adapter_file.is_file() or not all(p.is_file() for p in fastq_paths):
+    # Report the validated value or result for the learner to inspect.
+    print("Alternative audit pending: one or more local FASTQ or adapter reference files are missing.")
+else:
+    # Set adapter_prefixes from the stated inputs and parameters.
+    adapter_prefixes = {}
+    # Set current_name from the stated inputs and parameters.
+    current_name = None
+    # Process each `line` from the displayed collection.
+    for line in adapter_file.read_text().splitlines():
+        # Choose the appropriate branch using the stated condition.
+        if line.startswith(">"):
+            # Set current_name from the stated inputs and parameters.
+            current_name = line[1:].strip()
+        # Choose the appropriate branch using the stated condition.
+        elif current_name:
+            # Set sequence from the stated inputs and parameters.
+            sequence = line.strip().upper()
+            # Choose the appropriate branch using the stated condition.
+            if len(sequence) >= 12:
+                # Call `adapter_prefixes.setdefault(sequence[:12], []).append` with the arguments shown to complete this analysis step.
+                adapter_prefixes.setdefault(sequence[:12], []).append(current_name)
+    # Set results from the stated inputs and parameters.
+    results = []
+    # Process each `fq` from the displayed collection.
+    for fq in fastq_paths:
+        # Set reads from the stated inputs and parameters.
+        reads = 0
+        # Set matched from the stated inputs and parameters.
+        matched = {}
+        # Use the displayed resource/context for the following operations.
+        with gzip.open(fq,"rt") as handle:
+            # Repeat this block while the stated condition remains true.
+            while True:
+                # Set name from the stated inputs and parameters.
+                name = handle.readline()
+                # Choose the appropriate branch using the stated condition.
+                if not name:
+                    # Stop this loop after the stated condition is reached.
+                    break
+                # Set sequence from the stated inputs and parameters.
+                sequence = handle.readline().strip().upper()
+                # Set plus from the stated inputs and parameters.
+                plus = handle.readline()
+                # Set quality from the stated inputs and parameters.
+                quality = handle.readline()
+                # Choose the appropriate branch using the stated condition.
+                if not plus or not quality:
+                    # Stop with an explicit error because a required assumption failed.
+                    raise ValueError(f"Truncated FASTQ record in {fq}")
+                # Update reads using the displayed operation.
+                reads += 1
+                # Set tail from the stated inputs and parameters.
+                tail = sequence[-12:]
+                # Choose the appropriate branch using the stated condition.
+                if len(tail) == 12 and tail in adapter_prefixes:
+                    # Set the requested value from the stated inputs and parameters.
+                    matched[tail] = matched.get(tail,0)+1
+        # Call `results.append` with the arguments shown to complete this analysis step.
+        results.append({"fastq":fq.name,"reads_screened":reads,
+                        "reads_with_exact_12bp_tail_match":sum(matched.values()),
+                        "matched_adapter_prefix_counts":matched})
+    # Set audit_path from the stated inputs and parameters.
+    audit_path = OUT/"week03_adapter_motif_screen.tsv"
+    # Use the displayed resource/context for the following operations.
+    with audit_path.open("w") as handle:
+        # Call `handle.write` with the arguments shown to complete this analysis step.
+        handle.write("fastq\treads_screened\treads_with_exact_12bp_tail_match\tmatched_adapter_prefix_counts\n")
+        # Process each `row` from the displayed collection.
+        for row in results:
+            # Call `handle.write` with the arguments shown to complete this analysis step.
+            handle.write(f"{row['fastq']}\t{row['reads_screened']}\t{row['reads_with_exact_12bp_tail_match']}\t{json.dumps(row['matched_adapter_prefix_counts'],sort_keys=True)}\n")
+    # Report the validated value or result for the learner to inspect.
+    print("ALTERNATIVE SCREEN ONLY; not evidence that TruSeq3-PE was the library chemistry.")
+    # Report the validated value or result for the learner to inspect.
+    print("Saved per-file exact 12-base terminal-match counts:",audit_path)
+    # Report the validated value or result for the learner to inspect.
+    print("A match may be chance/overlap; confirm library chemistry from source metadata before trimming.")
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>fastq/SRR1945488.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945488.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945492.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945492.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945792.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945792.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1946119.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>TruSeq3-PE.fa</span> <span class="status-pending">Official Trimmomatic retrieval and checksum verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_03.ipynb" download>Download week 03 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How does a quality threshold trade paired-read retention against retained quality?
+
+**Prediction before analysis.** Predict before running whether Q15, Q20 or Q25 will retain the most complete pairs and whether stricter thresholds will improve base quality among survivors.
+
+**Inputs and checkpoints.** The four original paired FASTQ samples; Trimmomatic 0.39, FastQC 0.12.1 and MultiQC 1.27.1. No adapter identity is assumed.
+
+**Parameters to change.** `SLIDINGWINDOW:4:15/20/25`; keep `MINLEN:50`. Run the baseline and the stated alternative in separate `outputs/challenge_week03/` files; do not overwrite validated results.
+
+### Steps
+
+1. Keep `MINLEN:50`, thread count and input files fixed.
+2. Run quality-only `SLIDINGWINDOW:4:Q` at Q15, Q20 and Q25.
+3. Preserve paired and unpaired outputs in distinct threshold folders.
+4. Count paired outputs and run FastQC/MultiQC on each setting.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: Threshold-specific paired/unpaired FASTQs, QC reports and `retention_by_quality_threshold.tsv` in `outputs/challenge_week03/`.
+
+Validation and troubleshooting: Check paired R1/R2 record counts match and each FASTQ has four lines per record. If one threshold fails, retain logs and fix the exact input/tool issue. Adapter clipping remains excluded until chemistry is documented.
+
+### Interpret the evidence
+
+Does stricter Q increase quality among survivors, and what read evidence is lost? How could this affect Week 4 mapping?
+
+### Progressive hints
+
+1. Hint 1: count pairs separately from all retained reads.
+2. Hint 2: Q thresholds affect quality filtering, not adapter identity.
+
+### Advanced investigation
+
+Align all threshold outputs with identical BWA settings and compare mapping/coverage without changing the reference.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit prediction, exact command/versions, retention denominators, QC figure, interpretation and a justified threshold choice. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Re-run quality-only paired trimming at Q15, Q20 and Q25; no adapter file is supplied to Trimmomatic.
+import gzip, shutil, subprocess, pandas as pd
+challenge_dir = OUT / "challenge_week03"  # Never overwrite the verified Q20 baseline outputs.
+challenge_dir.mkdir(parents=True, exist_ok=True)
+trimmer = shutil.which("trimmomatic") or shutil.which("TrimmomaticPE")
+if not trimmer: raise FileNotFoundError("Install Trimmomatic 0.39 before this challenge.")
+rows = []
+for accession in ["SRR1945488", "SRR1945492", "SRR1945792", "SRR1946119"]:
+    r1, r2 = DATA/f"fastq/{accession}.Chr4_repair_1.fastq.gz", DATA/f"fastq/{accession}.Chr4_repair_2.fastq.gz"
+    with gzip.open(r1, "rt") as handle: input_pairs = sum(1 for _ in handle)//4
+    for q in (15, 20, 25):  # Vary only the sliding-window quality threshold.
+        dest = challenge_dir/f"Q{q}"; dest.mkdir(exist_ok=True)
+        p1, u1, p2, u2 = [dest/f"{accession}_R{mate}.{kind}.fq.gz" for mate,kind in [(1,"paired"),(1,"unpaired"),(2,"paired"),(2,"unpaired")]]
+        cmd = [trimmer, "PE", "-threads", "2", "-phred33", str(r1), str(r2), str(p1), str(u1), str(p2), str(u2), f"SLIDINGWINDOW:4:{q}", "MINLEN:50"]
+        subprocess.run(cmd, check=True, capture_output=True, text=True)
+        with gzip.open(p1, "rt") as handle: retained_pairs = sum(1 for _ in handle)//4
+        rows.append({"accession":accession,"threshold":q,"input_pairs":input_pairs,"paired_pairs":retained_pairs,"paired_retention_percent":100*retained_pairs/input_pairs})
+        fastqc = shutil.which("fastqc"); multiqc = shutil.which("multiqc")
+        if fastqc and multiqc:
+            subprocess.run([fastqc,"-t","2","-o",str(dest),str(p1),str(p2)],check=True,capture_output=True,text=True)
+for q in (15, 20, 25):
+    dest=challenge_dir/f"Q{q}"  # Aggregate all four paired samples for this threshold.
+    subprocess.run([shutil.which("multiqc"),"--force","-o",str(dest),str(dest)],check=True,capture_output=True,text=True)
+result = pd.DataFrame(rows); result.to_csv(challenge_dir/"retention_by_quality_threshold.tsv",sep="\t",index=False)
+print(result.groupby("threshold")["paired_retention_percent"].agg(["mean","min","max"]))
+```

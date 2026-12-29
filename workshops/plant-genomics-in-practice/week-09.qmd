@@ -1,0 +1,881 @@
+---
+pagetitle: "Week 09 · Plant Genomics in Practice"
+description: "Week 09: How does genetic variation differ within populations?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">March · Weeks 9–12 · Week 09</div>
+<h1 id="week-title">How does genetic variation differ within populations?</h1>
+<p class="lead">Estimate allele frequencies and observed heterozygosity; assess support for π.</p>
+<div class="tag-row"><span class="tag">Within-population variation</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_09.ipynb" download>Download week 09 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will calculate retained-SNP allele frequencies and observed heterozygosity, name each denominator, and distinguish these summaries from per-callable-base nucleotide diversity.
+
+## Biological question
+
+**Question:** How does genetic variation differ within populations?
+
+**Biological hypothesis/prediction:** If defence regions have unusual within-population diversity, their π or allele-frequency spectrum may differ from matched background windows within ESP and SWE. The current SNP-only VCF cannot support the presentation’s per-base π or validated candidate/background Tajima’s D comparison. A boundary-valued heterozygosity statistic is a data-quality diagnostic, not the biological prediction.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** The biological question motivates comparing π in candidate and background windows within each population; π weights allele frequencies.
+
+**Analysis and observed evidence:** VCFtools `--freq2` and `--het` ran separately for ESP and SWE (40 each; 2,029,639 retained SNP records per group). ESP had 505,402 polymorphic records and mean 73.94 called chromosomes per record; SWE had 337,588 and mean 75.55. `O(HOM) = N_SITES` for all 80 individuals, so observed heterozygosity was zero in these retained SNP calls. No all-sites VCF or callable-base mask exists.
+
+**Interpretation and scientific inference:** These are SNP-conditioned allele-frequency and called-genotype summaries. They are not per-base π, and the zero observed heterozygosity is a warning about the genotype representation that needs independent validation. Per-callable-base π and the candidate/background π comparison remain unsupported without invariant sites and a callable denominator.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 13
+
+**Purpose and inputs:** R analysis: read the actual VCFtools frequency and heterozygosity outputs and create the population-stratified figure. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# R analysis: read the actual VCFtools frequency and heterozygosity outputs and create the population-stratified figure.
+# Arguments are ESP/SWE .frq, ESP/SWE .het, summary TSV, and PNG output.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""# Biological question: how do ESP and SWE differ in retained-SNP allele frequencies and observed heterozygosity?
+# These summaries are conditional on the filtered SNP records; they do not estimate per-callable-base nucleotide diversity.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible diversity summary figure.
+args <- commandArgs(trailingOnly = TRUE) # Read ESP/SWE frequency and heterozygosity files and output paths.
+stopifnot(length(args) == 6L) # Require four VCFtools tables, one summary TSV, and one PNG path.
+read_freq <- function(path) { # Read VCFtools --freq2, whose final {FREQ} field expands into two allele-frequency columns.
+  x <- read.table(path, header = FALSE, sep = "\t", skip = 1L, fill = TRUE, stringsAsFactors = FALSE) # Skip the nonstandard one-field header and retain both frequency values.
+  stopifnot(ncol(x) == 6L) # Require chromosome, position, allele count, called chromosomes, and two frequencies.
+  names(x) <- c("CHROM", "POS", "N_ALLELES", "N_CHR", "FREQ1", "FREQ2") # Give each field an explicit name.
+  x$FREQ1 <- as.numeric(x$FREQ1) # Convert the first allele frequency to numeric.
+  x$FREQ2 <- as.numeric(x$FREQ2) # Convert the second allele frequency to numeric.
+  x # Return the parsed table to the calling code.
+} # Finish the --freq2 reader.
+read_het <- function(path, pop) { # Read per-individual VCFtools --het output for one population.
+  x <- read.delim(path, check.names = FALSE, stringsAsFactors = FALSE) # Preserve the O(HOM) column name literally.
+  x$population <- pop # Attach the verified population label to each accession.
+  x$observed_heterozygosity <- 1 - x[["O(HOM)"]] / x$N_SITES # Derive called-site heterozygosity from homozygote and site counts.
+  stopifnot(all(x[["O(HOM)"]] == x$N_SITES)) # Verify the observed zero-heterozygosity result directly.
+  x # Return individual rows and the derived Hobs values.
+} # Finish the --het reader.
+freq <- list(ESP = read_freq(args[[1L]]), SWE = read_freq(args[[2L]])) # Load the two population-specific frequency files.
+het <- rbind(read_het(args[[3L]], "ESP"), read_het(args[[4L]], "SWE")) # Combine the two individual heterozygosity tables.
+summary <- do.call(rbind, lapply(names(freq), function(pop) { # Summarize denominators separately for each population.
+  x <- freq[[pop]] # Select this population's VCFtools frequency rows.
+  variable <- x$FREQ1 > 0 & x$FREQ2 > 0 # Define records polymorphic within this population.
+  data.frame(population = pop, samples = sum(het$population == pop), retained_records = nrow(x), polymorphic_records = sum(variable), mean_called_chromosomes = mean(x$N_CHR), individuals_with_nonzero_Hobs = sum(het$population == pop & het$observed_heterozygosity > 0)) # Return sample, record and Hobs counts.
+})) # Finish the two-population summary.
+write.table(summary, args[[5L]], sep = "\t", row.names = FALSE, quote = FALSE) # Save exact denominators and observed heterozygosity counts.
+p <- ggplot(data.frame(population = rep(names(freq), vapply(freq, nrow, integer(1))), MAF = unlist(lapply(freq, function(x) pmin(x$FREQ1, x$FREQ2)))), aes(x = MAF, colour = population)) + geom_histogram(aes(y = after_stat(density)), bins = 25L, fill = NA, linewidth = 0.8) + facet_grid(rows = vars(population), scales = "free_y") + scale_colour_manual(values = c(ESP = "#2676B8", SWE = "#D7191C")) + labs(title = "Within-population allele frequencies at retained SNPs", x = "Minor allele frequency (proportion)", y = "Density", colour = "Population", caption = "Each panel includes 2,029,639 retained SNP records; MAF is computed from called chromosomes. Hobs was 0/80 individuals in both groups; no callable-base denominator is available for per-base pi.") + theme_minimal(base_size = 10) + theme(plot.background = element_rect(fill = "white", colour = NA)) # Plot population-specific MAF distributions and state the separately verified observed heterozygosity result.
+ggsave(args[[6L]], p, width = 8, height = 6, dpi = 180, bg = "white") # Save the R-generated diversity figure.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the exact counts used in interpretation.
+"""  # Keep every R expression visible inside the Colab notebook.
+# Set r_path from the stated inputs and parameters.
+r_path = OUT / "week09_diversity.R"  # Store a temporary runnable copy in the output directory.
+# Call `r_path.write_text` with the arguments shown to complete this analysis step.
+r_path.write_text(R_SCRIPT)  # Materialize the embedded R code for Rscript execution.
+# Set summary_path from the stated inputs and parameters.
+summary_path = OUT / "week09_diversity_summary.tsv"  # Name the R-generated population summary.
+# Set figure_path from the stated inputs and parameters.
+figure_path = OUT / "week09_diversity_R.png"  # Name the R-generated figure.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_path), str(OUT/"week09_ESP.frq"), str(OUT/"week09_SWE.frq"), str(OUT/"week09_ESP.het"), str(OUT/"week09_SWE.het"), str(summary_path), str(figure_path)], check=True)  # Execute the R analysis on actual VCFtools files.
+# Report the validated value or result for the learner to inspect.
+print("R diversity figure:", figure_path)  # Report the figure path for subsequent interpretation.
+```
+
+
+**What the code and output support:** The R code reads frequency and heterozygosity outputs and plots them by population. Interpret allele-frequency summaries cautiously; observed heterozygosity requires genotype-coding validation, and this is not per-base π.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-09.png" alt="PLINK F equals 1 for all 80 accessions in this SNP panel. Interpret this boundary value alongside the called-genotype audit and the species' mating system.">
+<figcaption><strong>Figure 1.</strong> PLINK F equals 1 for all 80 accessions in this SNP panel. Interpret this boundary value alongside the called-genotype audit and the species' mating system.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+
+
+The notebook writes <code>week09_observed_heterozygosity.tsv</code> and <code>week09_maf_by_population.tsv</code>. Download both from the notebook, then run <code>Rscript r/plot_week_09.R outputs/week09_observed_heterozygosity.tsv outputs/week09_maf_by_population.tsv week09_diversity.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c("ggplot2", "gridExtra"))</code>.
+
+<a class="button-secondary" href="r/plot_week_09.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_09.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the MAF histogram bin width and the heterozygosity y-range separately. Explain how each display choice affects visibility while keeping the observed per-SNP denominator explicit.
+
+```r
+# Replot Week 9's two SNP-conditioned summaries from exported notebook tables.
+# Usage: Rscript plot_week_09.R week09_observed_heterozygosity.tsv week09_maf_by_population.tsv week09_diversity.png
+args <- commandArgs(trailingOnly = TRUE) # Read heterozygosity, MAF tables, and one output filename.
+if (length(args) != 3) stop("Supply heterozygosity TSV, MAF TSV, and output PNG paths.") # Require all data used in both panels.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check the plotting package.
+if (!requireNamespace("gridExtra", quietly = TRUE)) stop("Install gridExtra with install.packages('gridExtra').") # Check the panel-layout package.
+h <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import called-genotype heterozygosity for each accession.
+m <- read.delim(args[[2]], stringsAsFactors = FALSE) # Import minor-allele frequencies for retained variable SNP records.
+stopifnot(all(c("INDV", "population", "observed_heterozygosity") %in% names(h)), all(c("population", "MAF") %in% names(m))) # Check population labels and plotted measures.
+p1 <- ggplot2::ggplot(m, ggplot2::aes(MAF, colour=population)) + ggplot2::geom_histogram(breaks=seq(0,.5,length.out=26), ggplot2::aes(y=ggplot2::after_stat(density)), fill=NA, linewidth=.6) + ggplot2::labs(x="Minor allele frequency (proportion; 0–0.5)", y="Density among retained variable records", colour="Population", title="Population-specific SNP frequencies") + ggplot2::theme_classic() # Show SNP frequencies only at records variable within each population.
+p2 <- ggplot2::ggplot(h, ggplot2::aes(population, observed_heterozygosity, colour=population)) + ggplot2::geom_jitter(width=.12, height=0, alpha=.65) + ggplot2::labs(x="Population", y="Observed heterozygous genotypes / called sites", colour="Population", title="Observed heterozygosity at retained SNP calls") + ggplot2::coord_cartesian(ylim=c(0,.01)) + ggplot2::theme_classic() # Keep accessions visible; interpret zero values with the genotype audit and mating system.
+figure <- gridExtra::arrangeGrob(p1, p2, ncol=2, top="Statistics conditional on the filtered SNP VCF") # Recreate the two-panel diversity display from saved values.
+ggplot2::ggsave(args[[3]], figure, width=10, height=4, dpi=180) # Save the two-panel figure at readable resolution.
+```
+
+</details>
+
+<figure class="week-result">
+<img src="figures/week-09-maf.png" alt="Minor allele frequency distributions for Spanish and Swedish accessions in the retained SNP panel. These describe SNP frequencies, not nucleotide diversity per callable base.">
+<figcaption><strong>Figure 2.</strong> Minor allele frequency distributions for Spanish and Swedish accessions in the retained SNP panel. These describe SNP frequencies, not nucleotide diversity per callable base.</figcaption>
+</figure>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The uniform PLINK boundary value and zero VCFtools observed heterozygosity are not credible evidence that every accession is fully inbred. They trigger genotype-format and allele-coding validation before biological interpretation. The MAF panels show different SNP-conditioned frequency distributions, but are not π estimates.
+
+**Alternative explanation or limitation:** Possible causes include input/format issues, allele coding, genotype conversion, PLINK or VCFtools behavior, and ascertainment in the filtered SNP panel. Do not report these diagnostics as population inbreeding or diversity rates.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-05.png" alt="Three complementary measures: FST describes differentiation, π describes within-population diversity and Tajima’s D summarises the allele-frequency spectrum.">
+<figcaption><strong>Figure 3.</strong> Three complementary measures: FST describes differentiation, π describes within-population diversity and Tajima’s D summarises the allele-frequency spectrum.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-09.png" alt="Illustrative sequences show how π can differ with allele frequencies even when the number of segregating sites and Watterson’s θ are unchanged.">
+<figcaption><strong>Figure 4.</strong> Illustrative sequences show how π can differ with allele frequencies even when the number of segregating sites and Watterson’s θ are unchanged.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-11.png" alt="Worked example: nucleotide diversity (π) distributions overlap between defence-associated and background windows within both populations.">
+<figcaption><strong>Figure 5.</strong> Worked example: nucleotide diversity (π) distributions overlap between defence-associated and background windows within both populations.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-16.png" alt="Worked example: compare candidate and background distributions of π and Tajima’s D within each population.">
+<figcaption><strong>Figure 6.</strong> Worked example: compare candidate and background distributions of π and Tajima’s D within each population.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Candidate and background nucleotide-diversity distributions
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/07_pi_density.png" alt="Worked example: distribution of window-level nucleotide diversity in candidate and background regions for each population.">
+<figcaption><strong>Figure 7.</strong> Worked example: distribution of window-level nucleotide diversity in candidate and background regions for each population.</figcaption>
+</figure>
+
+**Observed pattern and inference:** This is a distribution comparison within each population. Density is not a window count, and the practical’s SNP-only records do not establish a callable-base denominator for per-base π.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part1.qmd` produces the earlier-practical figure or statistic family for Candidate and background nucleotide-diversity distributions. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| fig-width: 15
+#| fig-height: 7
+long <- w |>
+  pivot_longer(all_of(metrics), names_to = "metric", values_to = "Value") |>
+  filter(is.finite(Value)) |>
+  left_join(results, by = "metric") |>
+  mutate(panel = paste0(Population, " (Candidate n=", n_candidate, "; Background n=", n_background,
+    ")\nKS P = ", signif(KS_permutation_p, 3)))
+
+for (stat in c("pi", "D", "FST")) {
+  z <- filter(long, Statistic == stat)
+  if (!nrow(z)) next
+  metric_label <- switch(stat, pi = "Nucleotide diversity (pi)", D = "Tajima's D", FST = "FST")
+  plot_title <- paste(metric_label, "– Candidate vs Background")
+  b <- ggplot(z, aes(class, Value, fill = class)) +
+    facet_wrap(~panel, nrow = 1) + scale_fill_manual(values = region_colours) +
+    labs(title = plot_title, subtitle = candidate_description, x = "Region", y = metric_label, fill = "Region") + course_theme
+  save_plot(b + geom_boxplot(width = 0.55, outlier.alpha = 0.15) +
+    stat_summary(fun = mean, geom = "point", shape = 23, fill = "white", size = 2.5),
+    paste0("08_", stat, "_box"), width = 15, height = 7)
+
+  # Density requires at least two finite observations per curve and positive bandwidth.
+  bw <- if (nrow(z) >= 2) stats::bw.nrd0(z$Value) else NA_real_
+  if (is.finite(bw) && bw > 0 && (stat != "pi" || all(z$Value >= 0))) {
+    lower <- if (stat == "pi") 0 else min(z$Value) - 4*bw
+    upper <- max(z$Value) + 4*bw
+    dz <- z |> group_by(panel, class) |> filter(n() >= 2) |> ungroup()
+    if (nrow(dz)) {
+      curves <- dz |> group_by(panel, class) |> group_modify(function(data, key) {
+        x <- data$Value
+        d <- density(if (stat == "pi") c(x, -x) else x, bw = bw, from = lower, to = upper, n = 2048)
+        data.frame(Value = d$x, Density = d$y * if (stat == "pi") 2 else 1)
+      }) |> ungroup()
+      means <- dz |> group_by(panel, class) |> summarise(Mean = mean(Value), .groups = "drop")
+      p <- ggplot(curves, aes(Value, Density, colour = class, fill = class)) +
+        geom_area(alpha = 0.15, position = "identity", colour = NA) + geom_line(linewidth = 0.9) +
+        geom_vline(data = means, aes(xintercept = Mean, colour = class), linetype = "dashed", show.legend = FALSE) +
+        facet_wrap(~panel, nrow = 1) + scale_colour_manual(values = region_colours) + scale_fill_manual(values = region_colours) +
+        scale_x_continuous(n.breaks = 4, labels = if (stat == "pi") scales::label_scientific(digits = 2) else scales::label_number()) +
+        labs(title = plot_title, subtitle = candidate_description, x = metric_label, y = "Density", colour = "Region", fill = "Region") + course_theme
+      save_plot(p, paste0("07_", stat, "_density"), width = 15, height = 7)
+    }
+  } else message("Density skipped for ", stat, ": insufficient variation or invalid values.")
+
+  if (extra_figures) {
+    ec <- ggplot(z, aes(Value, colour = class)) + stat_ecdf(geom = "step", linewidth = 0.9) +
+      facet_wrap(~panel, nrow = 1) + scale_colour_manual(values = region_colours) +
+      labs(title = paste(metric_label, "– cumulative distributions"), x = metric_label,
+           y = "Cumulative fraction of windows", colour = "Region") + course_theme
+    save_plot(ec, paste0("07_", stat, "_ECDF"), width = 15, height = 7)
+    save_plot(b + geom_violin(trim = TRUE, scale = "width", alpha = 0.65) +
+      geom_boxplot(width = 0.12, outlier.shape = NA, fill = "white"),
+      paste0("09_", stat, "_violin"), width = 15, height = 7)
+  }
+}
+save_table(long, "10_plot_data")
+writeLines(capture.output(sessionInfo()), file.path(OUT, "sessionInfo.txt"))
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Boxplots of candidate and background π
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/08_pi_box.png" alt="Worked example: boxplots comparing nucleotide diversity by region class and population. The centre line is the median and the white diamond is the mean.">
+<figcaption><strong>Figure 8.</strong> Worked example: boxplots comparing nucleotide diversity by region class and population. The centre line is the median and the white diamond is the mean.</figcaption>
+</figure>
+
+**Observed pattern and inference:** The boxplot displays spread and central tendency, not a callable-base-normalized estimate unless the input includes a defensible denominator.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. State estimator and denominator; variant-only VCF is not unbiased per-base diversity.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['vcftools=0.1.17', 'bcftools=1.23.1', 'r-base=4.3', 'r-ggplot2']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz', 'population_vcf/pop1.txt']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** VCFtools allele-frequency and heterozygosity summaries, stratified by the verified population key. --keep limits each run to the named population; --freq2 and --het are separate VCFtools output modes.
+
+```python
+# VCFtools allele-frequency and heterozygosity summaries, stratified by the verified population key.
+# --keep limits each run to the named population; --freq2 and --het are separate VCFtools output modes.
+# Load the software modules required by this chunk.
+import pandas as pd
+# Load the software modules required by this chunk.
+from concurrent.futures import ThreadPoolExecutor
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+# Set pop_file from the stated inputs and parameters.
+pop_file = DATA / "population_vcf/pop1.txt"
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(pop_file, sep="\t", dtype=str)
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP": 40, "SWE": 40}
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"]), "Population key and VCF samples differ."
+
+# Define the `run_population_summary` helper used by the analysis.
+def run_population_summary(pop):
+    # Set keep from the stated inputs and parameters.
+    keep = OUT / f"week09_{pop}.samples"
+    # Call `keep.write_text` with the arguments shown to complete this analysis step.
+    keep.write_text("\n".join(meta.loc[meta["pop"] == pop, "sample"]) + "\n")
+    # Separate calls because VCFtools permits only one output function per invocation.
+    # Process each `flag` from the displayed collection.
+    for flag in ("--freq2", "--het"):
+        # Set prefix from the stated inputs and parameters.
+        prefix = OUT / f"week09_{pop}"
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(["vcftools", "--gzvcf", str(source_vcf), "--keep", str(keep), flag, "--out", str(prefix)], check=True)
+    # Return the computed value to the calling analysis step.
+    return pop
+
+# Use the displayed resource/context for the following operations.
+with ThreadPoolExecutor(max_workers=2) as pool:
+    # Call `list` with the arguments shown to complete this analysis step.
+    list(pool.map(run_population_summary, ["ESP", "SWE"]))
+
+# Set het_tables from the stated inputs and parameters.
+het_tables=[]
+# Set summary from the stated inputs and parameters.
+summary=[]
+# Set maf_by_pop from the stated inputs and parameters.
+maf_by_pop={}
+# Process each `pop` from the displayed collection.
+for pop in ("ESP", "SWE"):
+    # Set frq from the stated inputs and parameters.
+    frq = pd.read_csv(OUT/f"week09_{pop}.frq", sep="\t", skiprows=1, header=None,
+                      names=["CHROM", "POS", "N_ALLELES", "N_CHR", "FREQ1", "FREQ2"])
+    # Set maf from the stated inputs and parameters.
+    maf = frq[["FREQ1", "FREQ2"]].min(axis=1)
+    # Set variable from the stated inputs and parameters.
+    variable = (frq["FREQ1"] > 0) & (frq["FREQ2"] > 0)
+    # Set the requested value from the stated inputs and parameters.
+    maf_by_pop[pop] = maf.loc[variable].to_numpy()
+    # Set het from the stated inputs and parameters.
+    het = pd.read_csv(OUT/f"week09_{pop}.het", sep="\t")
+    # Set the requested value from the stated inputs and parameters.
+    het["population"] = pop
+    # Set the requested value from the stated inputs and parameters.
+    het["observed_heterozygosity"] = 1 - het["O(HOM)"] / het["N_SITES"]
+    # Check that the observed genotype fraction is mathematically defined, not that it must be zero.
+    if (het["N_SITES"] <= 0).any():
+        raise ValueError(f"No retained called SNPs for a sample in {pop}; inspect missingness and VCF input.")
+    if not het["observed_heterozygosity"].between(0, 1).all():
+        raise ValueError(f"Observed heterozygosity is outside [0, 1] for {pop}; inspect the VCFtools output.")
+    # Call `het_tables.append` with the arguments shown to complete this analysis step.
+    het_tables.append(het)
+    # Call `summary.append` with the arguments shown to complete this analysis step.
+    summary.append({"population":pop, "n_samples":len(het), "retained_vcf_records":len(frq),
+                    "polymorphic_records_in_group":int(variable.sum()),
+                    "mean_called_chromosomes_per_record":frq["N_CHR"].mean(),
+                    "individuals_with_nonzero_observed_heterozygosity":int((het["observed_heterozygosity"] > 0).sum())})
+
+# Set heterozygosity from the stated inputs and parameters.
+heterozygosity = pd.concat(het_tables, ignore_index=True)
+# Call `heterozygosity[['INDV', 'population', 'N_SITES', 'O(HOM)', 'E(HOM)', 'F', 'observed_heterozygosity']].to_csv` with the arguments shown to complete this analysis step.
+heterozygosity[["INDV", "population", "N_SITES", "O(HOM)", "E(HOM)", "F", "observed_heterozygosity"]].to_csv(OUT/"week09_observed_heterozygosity.tsv", sep="\t", index=False)
+# Call `pd.DataFrame(summary).to_csv` with the arguments shown to complete this analysis step.
+pd.DataFrame(summary).to_csv(OUT/"week09_population_summary.tsv", sep="\t", index=False)
+
+# Plot MAF only among sites variable within each group; the second panel shows Hobs among called SNP records.
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set fig, ax1, ax2 from the stated inputs and parameters.
+fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(10, 4))
+# Process each `(pop, color)` from the displayed collection.
+for pop, color in (("ESP", "#bd5b50"), ("SWE", "#347a90")):
+    # Set values from the stated inputs and parameters.
+    values = maf_by_pop[pop]
+    # Call `ax1.hist` with the arguments shown to complete this analysis step.
+    ax1.hist(values, bins=np.linspace(0, .5, 26), density=True, histtype="step", linewidth=1.5,
+             color=color, label=f"{pop} (n=40; {len(values):,} variable records)")
+    # Set vals from the stated inputs and parameters.
+    vals = heterozygosity.loc[heterozygosity["population"] == pop, "observed_heterozygosity"]
+    # Call `ax2.scatter` with the arguments shown to complete this analysis step.
+    ax2.scatter(np.full(len(vals), 0 if pop == "ESP" else 1), vals, color=color, s=22, alpha=.75, label=f"{pop} (n={len(vals)})")
+# Call `ax1.set` with the arguments shown to complete this analysis step.
+ax1.set(xlabel="Minor allele frequency (proportion; 0–0.5)", ylabel="Density among retained variable records", title="Population-specific SNP frequencies")
+# Call `ax1.legend` with the arguments shown to complete this analysis step.
+ax1.legend(frameon=False, fontsize=8); ax1.grid(alpha=.2)
+# Call `ax2.set` with the arguments shown to complete this analysis step.
+ax2.set(xticks=[0,1], xticklabels=["ESP", "SWE"], ylim=(-.001,.01), xlabel="Population", ylabel="Observed heterozygous genotypes / called sites", title="Observed heterozygosity at retained SNP calls")
+# Call `ax2.axhline` with the arguments shown to complete this analysis step.
+ax2.axhline(0, color="black", linewidth=.8); ax2.grid(axis="y", alpha=.2)
+# Call `fig.suptitle` with the arguments shown to complete this analysis step.
+fig.suptitle("Week 9: statistics conditional on the filtered SNP VCF")
+# Call `fig.tight_layout` with the arguments shown to complete this analysis step.
+fig.tight_layout(); fig.savefig(OUT/"week09_diversity.png", dpi=180, bbox_inches="tight"); plt.close(fig)
+# Report the validated value or result for the learner to inspect.
+print(pd.DataFrame(summary).to_string(index=False))
+# Report observed values from this run instead of assuming they will be zero for every dataset.
+nonzero_hobs = int((heterozygosity["observed_heterozygosity"] > 0).sum())
+print(f"Samples with nonzero observed heterozygosity among retained called SNP genotypes: {nonzero_hobs} / {len(heterozygosity)}")
+print("A zero count can fit self-fertilizing, highly inbred accessions, but also reflects call representation and filtering.")
+# Report the validated value or result for the learner to inspect.
+print("No callable-base mask or all-sites record is present, so per-base pi is not estimated.")
+```
+
+
+### Notebook code cell 7
+
+**Purpose:** R analysis: read the actual VCFtools frequency and heterozygosity outputs and create the population-stratified figure. Arguments are ESP/SWE .frq, ESP/SWE .het, summary TSV, and PNG output.
+
+```python
+# R analysis: read the actual VCFtools frequency and heterozygosity outputs and create the population-stratified figure.
+# Arguments are ESP/SWE .frq, ESP/SWE .het, summary TSV, and PNG output.
+# Set R_SCRIPT from the stated inputs and parameters.
+R_SCRIPT = r"""# Biological question: how do ESP and SWE differ in retained-SNP allele frequencies and observed heterozygosity?
+# These summaries are conditional on the filtered SNP records; they do not estimate per-callable-base nucleotide diversity.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible diversity summary figure.
+args <- commandArgs(trailingOnly = TRUE) # Read ESP/SWE frequency and heterozygosity files and output paths.
+stopifnot(length(args) == 6L) # Require four VCFtools tables, one summary TSV, and one PNG path.
+read_freq <- function(path) { # Read VCFtools --freq2, whose final {FREQ} field expands into two allele-frequency columns.
+  x <- read.table(path, header = FALSE, sep = "\t", skip = 1L, fill = TRUE, stringsAsFactors = FALSE) # Skip the nonstandard one-field header and retain both frequency values.
+  stopifnot(ncol(x) == 6L) # Require chromosome, position, allele count, called chromosomes, and two frequencies.
+  names(x) <- c("CHROM", "POS", "N_ALLELES", "N_CHR", "FREQ1", "FREQ2") # Give each field an explicit name.
+  x$FREQ1 <- as.numeric(x$FREQ1) # Convert the first allele frequency to numeric.
+  x$FREQ2 <- as.numeric(x$FREQ2) # Convert the second allele frequency to numeric.
+  x # Return the parsed table to the calling code.
+} # Finish the --freq2 reader.
+read_het <- function(path, pop) { # Read per-individual VCFtools --het output for one population.
+  x <- read.delim(path, check.names = FALSE, stringsAsFactors = FALSE) # Preserve the O(HOM) column name literally.
+  x$population <- pop # Attach the verified population label to each accession.
+  x$observed_heterozygosity <- 1 - x[["O(HOM)"]] / x$N_SITES # Derive called-site heterozygosity from homozygote and site counts.
+  stopifnot(all(x[["O(HOM)"]] == x$N_SITES)) # Verify the observed zero-heterozygosity result directly.
+  x # Return individual rows and the derived Hobs values.
+} # Finish the --het reader.
+freq <- list(ESP = read_freq(args[[1L]]), SWE = read_freq(args[[2L]])) # Load the two population-specific frequency files.
+het <- rbind(read_het(args[[3L]], "ESP"), read_het(args[[4L]], "SWE")) # Combine the two individual heterozygosity tables.
+summary <- do.call(rbind, lapply(names(freq), function(pop) { # Summarize denominators separately for each population.
+  x <- freq[[pop]] # Select this population's VCFtools frequency rows.
+  variable <- x$FREQ1 > 0 & x$FREQ2 > 0 # Define records polymorphic within this population.
+  data.frame(population = pop, samples = sum(het$population == pop), retained_records = nrow(x), polymorphic_records = sum(variable), mean_called_chromosomes = mean(x$N_CHR), individuals_with_nonzero_Hobs = sum(het$population == pop & het$observed_heterozygosity > 0)) # Return sample, record and Hobs counts.
+})) # Finish the two-population summary.
+write.table(summary, args[[5L]], sep = "\t", row.names = FALSE, quote = FALSE) # Save exact denominators and observed heterozygosity counts.
+p <- ggplot(data.frame(population = rep(names(freq), vapply(freq, nrow, integer(1))), MAF = unlist(lapply(freq, function(x) pmin(x$FREQ1, x$FREQ2)))), aes(x = MAF, colour = population)) + geom_histogram(aes(y = after_stat(density)), bins = 25L, fill = NA, linewidth = 0.8) + facet_grid(rows = vars(population), scales = "free_y") + scale_colour_manual(values = c(ESP = "#2676B8", SWE = "#D7191C")) + labs(title = "Within-population allele frequencies at retained SNPs", x = "Minor allele frequency (proportion)", y = "Density", colour = "Population", caption = "Each panel includes 2,029,639 retained SNP records; MAF is computed from called chromosomes. Hobs was 0/80 individuals in both groups; no callable-base denominator is available for per-base pi.") + theme_minimal(base_size = 10) + theme(plot.background = element_rect(fill = "white", colour = NA)) # Plot population-specific MAF distributions and state the separately verified observed heterozygosity result.
+ggsave(args[[6L]], p, width = 8, height = 6, dpi = 180, bg = "white") # Save the R-generated diversity figure.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the exact counts used in interpretation.
+"""  # Keep every R expression visible inside the Colab notebook.
+# Set r_path from the stated inputs and parameters.
+r_path = OUT / "week09_diversity.R"  # Store a temporary runnable copy in the output directory.
+# Call `r_path.write_text` with the arguments shown to complete this analysis step.
+r_path.write_text(R_SCRIPT)  # Materialize the embedded R code for Rscript execution.
+# Set summary_path from the stated inputs and parameters.
+summary_path = OUT / "week09_diversity_summary.tsv"  # Name the R-generated population summary.
+# Set figure_path from the stated inputs and parameters.
+figure_path = OUT / "week09_diversity_R.png"  # Name the R-generated figure.
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["Rscript", str(r_path), str(OUT/"week09_ESP.frq"), str(OUT/"week09_SWE.frq"), str(OUT/"week09_ESP.het"), str(OUT/"week09_SWE.het"), str(summary_path), str(figure_path)], check=True)  # Execute the R analysis on actual VCFtools files.
+# Report the validated value or result for the learner to inspect.
+print("R diversity figure:", figure_path)  # Report the figure path for subsequent interpretation.
+```
+
+
+#### Embedded R source from this notebook cell
+
+```r
+# Biological question: how do ESP and SWE differ in retained-SNP allele frequencies and observed heterozygosity?
+# These summaries are conditional on the filtered SNP records; they do not estimate per-callable-base nucleotide diversity.
+suppressPackageStartupMessages(library(ggplot2)) # Load ggplot2 for a reproducible diversity summary figure.
+args <- commandArgs(trailingOnly = TRUE) # Read ESP/SWE frequency and heterozygosity files and output paths.
+stopifnot(length(args) == 6L) # Require four VCFtools tables, one summary TSV, and one PNG path.
+read_freq <- function(path) { # Read VCFtools --freq2, whose final {FREQ} field expands into two allele-frequency columns.
+  x <- read.table(path, header = FALSE, sep = "\t", skip = 1L, fill = TRUE, stringsAsFactors = FALSE) # Skip the nonstandard one-field header and retain both frequency values.
+  stopifnot(ncol(x) == 6L) # Require chromosome, position, allele count, called chromosomes, and two frequencies.
+  names(x) <- c("CHROM", "POS", "N_ALLELES", "N_CHR", "FREQ1", "FREQ2") # Give each field an explicit name.
+  x$FREQ1 <- as.numeric(x$FREQ1) # Convert the first allele frequency to numeric.
+  x$FREQ2 <- as.numeric(x$FREQ2) # Convert the second allele frequency to numeric.
+  x # Return the parsed table to the calling code.
+} # Finish the --freq2 reader.
+read_het <- function(path, pop) { # Read per-individual VCFtools --het output for one population.
+  x <- read.delim(path, check.names = FALSE, stringsAsFactors = FALSE) # Preserve the O(HOM) column name literally.
+  x$population <- pop # Attach the verified population label to each accession.
+  x$observed_heterozygosity <- 1 - x[["O(HOM)"]] / x$N_SITES # Derive called-site heterozygosity from homozygote and site counts.
+  stopifnot(all(x[["O(HOM)"]] == x$N_SITES)) # Verify the observed zero-heterozygosity result directly.
+  x # Return individual rows and the derived Hobs values.
+} # Finish the --het reader.
+freq <- list(ESP = read_freq(args[[1L]]), SWE = read_freq(args[[2L]])) # Load the two population-specific frequency files.
+het <- rbind(read_het(args[[3L]], "ESP"), read_het(args[[4L]], "SWE")) # Combine the two individual heterozygosity tables.
+summary <- do.call(rbind, lapply(names(freq), function(pop) { # Summarize denominators separately for each population.
+  x <- freq[[pop]] # Select this population's VCFtools frequency rows.
+  variable <- x$FREQ1 > 0 & x$FREQ2 > 0 # Define records polymorphic within this population.
+  data.frame(population = pop, samples = sum(het$population == pop), retained_records = nrow(x), polymorphic_records = sum(variable), mean_called_chromosomes = mean(x$N_CHR), individuals_with_nonzero_Hobs = sum(het$population == pop & het$observed_heterozygosity > 0)) # Return sample, record and Hobs counts.
+})) # Finish the two-population summary.
+write.table(summary, args[[5L]], sep = "\t", row.names = FALSE, quote = FALSE) # Save exact denominators and observed heterozygosity counts.
+p <- ggplot(data.frame(population = rep(names(freq), vapply(freq, nrow, integer(1))), MAF = unlist(lapply(freq, function(x) pmin(x$FREQ1, x$FREQ2)))), aes(x = MAF, colour = population)) + geom_histogram(aes(y = after_stat(density)), bins = 25L, fill = NA, linewidth = 0.8) + facet_grid(rows = vars(population), scales = "free_y") + scale_colour_manual(values = c(ESP = "#2676B8", SWE = "#D7191C")) + labs(title = "Within-population allele frequencies at retained SNPs", x = "Minor allele frequency (proportion)", y = "Density", colour = "Population", caption = "Each panel includes 2,029,639 retained SNP records; MAF is computed from called chromosomes. Hobs was 0/80 individuals in both groups; no callable-base denominator is available for per-base pi.") + theme_minimal(base_size = 10) + theme(plot.background = element_rect(fill = "white", colour = NA)) # Plot population-specific MAF distributions and state the separately verified observed heterozygosity result.
+ggsave(args[[6L]], p, width = 8, height = 6, dpi = 180, bg = "white") # Save the R-generated diversity figure.
+cat(paste(capture.output(print(summary, row.names = FALSE)), collapse = "\n"), "\n") # Print the exact counts used in interpretation.
+```
+
+**R chunk summary and inference role:** This is the R source embedded in the Python cell above, not an external script. It reads the named analysis outputs, writes the figure/table reported on this page, and contributes only the supporting or primary evidence described in the biological interpretation above. Check the denominator and stated limitations before drawing an inference.
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_09.ipynb" download>Download week 09 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How do retained-SNP frequency distributions and literal GT encodings shape observed heterozygosity?
+
+**Prediction before analysis.** Predict whether 0/1 calls are common in this self-fertilising species and whether the VCF’s genotype syntax matches the reported heterozygosity statistic.
+
+**Inputs and checkpoints.** 80-accession population VCF and matching `pop1.txt`; VCFtools outputs for allele frequency and per-individual heterozygosity.
+
+**Parameters to change.** declared record slice and population grouping; retain literal GT coding. Run the baseline and the stated alternative in separate `outputs/challenge_week09/` files; do not overwrite validated results.
+
+### Steps
+
+1. Audit raw GT strings for a declared 2,000-record slice.
+2. Count heterozygous and nonmissing calls by population.
+3. Compare with VCFtools `.het` outputs.
+4. Plot/report retained-SNP frequency classes separately from per-base diversity.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `gt_representation_audit.tsv` and a retained-SNP frequency summary in `outputs/challenge_week09/`.
+
+Validation and troubleshooting: Record phased/unphased and missing GT spellings; compare denominator/site subset to VCFtools. No observed result is forced. SNP-conditioned statistics do not estimate per-callable-base π.
+
+### Interpret the evidence
+
+Does observed GT representation plausibly reflect Arabidopsis selfing, data encoding, filters, or some combination? What source evidence would distinguish them?
+
+### Progressive hints
+
+1. Hint 1: preserve the VCF’s literal GT tokens.
+2. Hint 2: inspect denominators before comparing two heterozygosity summaries.
+
+### Advanced investigation
+
+Repeat on a different declared chromosome or record slice and compare population-specific frequency spectra.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit raw encoding counts, tool comparison, prediction, interpretation and specific genotype/callability limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Audit literal GT encodings and alternate-allele frequencies in the first 2,000 retained VCF records.
+import gzip, pandas as pd, collections
+challenge_dir=OUT/"challenge_week09"; challenge_dir.mkdir(parents=True,exist_ok=True)
+vcf=next((DATA/"population_vcf").glob("*80SwEs.vcf.recode.vcf.gz")); pop=pd.read_csv(DATA/"population_vcf/pop1.txt",sep=r"\s+",names=["sample","pop"],comment="#",dtype=str); pop=pop[pop["sample"]!="sample"].set_index("sample")
+counts=collections.Counter(); by_pop=collections.defaultdict(lambda:[0,0]); snapshots={}; sites=0
+with gzip.open(vcf,"rt") as handle:
+    for line in handle:
+        if line.startswith("#CHROM"): samples=line.rstrip().split("\t")[9:]; continue
+        if line.startswith("#"): continue
+        fmt=line.rstrip().split("\t"); keys=fmt[8].split(":")
+        if "GT" not in keys: continue
+        gi=keys.index("GT")
+        for sample,raw in zip(samples,fmt[9:]):
+            gt=raw.split(":")[gi]; counts[gt]+=1
+            if gt in {"0/1","1/0","0|1","1|0"}: by_pop[pop.loc[sample,"pop"]][0]+=1
+            if gt not in {"./.",".|."}: by_pop[pop.loc[sample,"pop"]][1]+=1
+        sites+=1
+        if sites in (1000,2000): snapshots[sites]=(counts.copy(),{k:v.copy() for k,v in by_pop.items()})
+        if sites>=2000: break
+allrows=[]
+for site_limit,(gt_counts,pop_counts) in snapshots.items():
+    for population,v in pop_counts.items():
+        allrows.append({"record_limit":site_limit,"population":population,"heterozygote_calls":v[0],"nonmissing_calls":v[1],"heterozygote_fraction_among_nonmissing":v[0]/v[1] if v[1] else float("nan"),"literal_GT_classes":str(dict(gt_counts))})
+result=pd.DataFrame(allrows); result.to_csv(challenge_dir/"gt_representation_audit.tsv",sep="\t",index=False)
+print(result.to_string(index=False))
+```

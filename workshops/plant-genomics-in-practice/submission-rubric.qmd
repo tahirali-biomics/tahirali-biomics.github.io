@@ -1,0 +1,27 @@
+---
+title: "Figure and submission rubric"
+pagetitle: "Submission rubric | Plant Genomics in Practice"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+## Figure or table (10 points)
+
+- 2: clear biological question and informative title.
+- 2: axes/columns, units, population labels and coordinate system are explicit.
+- 2: sample counts and denominator are stated; missingness is visible or reported.
+- 2: legend and annotations make the result readable without the code cell.
+- 2: figure/table is reproducible from named input and saved parameter settings.
+
+## Research note (10 points)
+
+- 2: prediction/null and alternative explanation were recorded before result inspection.
+- 2: method names estimator, input version and key thresholds.
+- 2: evidence is described without claiming more than the design supports.
+- 2: one parameter changes and is compared fairly.
+- 2: limitations, data provenance and next analysis are stated.
+
+Numerical worked answers are added only after the relevant notebook has a clean validated run. Week-specific instructor keys are maintained separately from public learner files.

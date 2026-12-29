@@ -1,0 +1,952 @@
+---
+pagetitle: "Week 10 · Plant Genomics in Practice"
+description: "Week 10: What does retained-site Tajima’s D show, and what limits inference?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">March · Weeks 9–12 · Week 10</div>
+<h1 id="week-title">What does retained-site Tajima’s D show, and what limits inference?</h1>
+<p class="lead">Calculate retained-record Tajima’s D, audit segregating-site ascertainment and missingness, and keep π denominator requirements separate.</p>
+<div class="tag-row"><span class="tag">Site-frequency spectrum</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_10.ipynb" download>Download week 10 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will explain how VCFtools estimates windowed Tajima’s D, compare window/population settings, and evaluate filtered segregating-site ascertainment without treating missing invariant records as an automatic mathematical barrier.
+
+## Biological question
+
+**Question:** What does retained-site Tajima’s D show, and what limits inference?
+
+**Working hypothesis/prediction:** If population histories differ, the retained-site frequency spectrum and windowed Tajima’s D may differ between ESP and SWE. This is a descriptive prediction; Tajima’s D is not a selection test.
+
+**Interpretation boundary:** The statistic was calculated; the uncertainty concerns upstream SNP ascertainment and missing-genotype handling. This is not a selection test.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** Tajima’s D contrasts pairwise nucleotide diversity with Watterson’s estimate based on segregating sites. It does not require invariant records to be present in the VCF as a separate base denominator. It does require a sufficiently complete and comparable set of segregating sites and careful treatment of missing genotypes.
+
+**Analysis and observed evidence:** VCFtools 0.1.17 ran `--TajimaD 10000` for pooled, ESP and SWE data and `--TajimaD 20000` as a pooled window-size comparison. The filtered SNP VCF contains 2,029,639 records; a six-diploid, ten-SNP synthetic check returned D=1.06259 in VCFtools and 1.062586 by the standard formula.
+
+**Interpretation and scientific inference:** The computed values are retained-record, filter-conditional summaries. The exact upstream SNP discovery and filtering completeness are not locally established, and missingness can change the number of called chromosomes across sites. The figures therefore describe this VCF’s spectrum and do not provide a calibrated neutrality or selection test. Per-callable-base π is a different quantity and requires an all-sites/callability denominator.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Calculate retained-site Tajima's D with conventional VCFtools 0.1.17. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Calculate retained-site Tajima's D with conventional VCFtools 0.1.17.
+# D uses segregating sites and pairwise differences; this filtered SNP VCF does not establish complete ascertainment.
+# Load the software modules required by this chunk.
+import pandas as pd, numpy as np
+# Load the software modules required by this chunk.
+from concurrent.futures import ThreadPoolExecutor
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(DATA/"population_vcf/pop1.txt", sep="\t", dtype=str)
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP":40,"SWE":40}
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"])
+
+# Define the `write_keep` helper used by the analysis.
+def write_keep(pop):
+    # Set path from the stated inputs and parameters.
+    path=OUT/f"week10_{pop}.samples"
+    # Call `path.write_text` with the arguments shown to complete this analysis step.
+    path.write_text("\n".join(meta.loc[meta["pop"]==pop,"sample"])+"\n")
+    # Return the computed value to the calling analysis step.
+    return path
+# Set keep from the stated inputs and parameters.
+keep = {pop:write_keep(pop) for pop in ("ESP","SWE")}
+# Set jobs from the stated inputs and parameters.
+jobs = [
+    ("pooled_10kb", ["vcftools","--gzvcf",str(source_vcf),"--TajimaD","10000","--out",str(OUT/"week10_pooled_10kb")]),
+    ("pooled_20kb", ["vcftools","--gzvcf",str(source_vcf),"--TajimaD","20000","--out",str(OUT/"week10_pooled_20kb")]),
+    ("ESP_10kb", ["vcftools","--gzvcf",str(source_vcf),"--keep",str(keep["ESP"]),"--TajimaD","10000","--out",str(OUT/"week10_ESP_10kb")]),
+    ("SWE_10kb", ["vcftools","--gzvcf",str(source_vcf),"--keep",str(keep["SWE"]),"--TajimaD","10000","--out",str(OUT/"week10_SWE_10kb")]),
+]
+# Define the `run_job` helper used by the analysis.
+def run_job(job):
+    # Set name, command from the stated inputs and parameters.
+    name, command = job
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(command, check=True)
+    # Set result from the stated inputs and parameters.
+    result=Path(command[-1]+".Tajima.D")
+    # Validate this input or result condition before proceeding.
+    assert result.is_file() and result.stat().st_size>0
+    # Return the computed value to the calling analysis step.
+    return name, result
+# Use the displayed resource/context for the following operations.
+with ThreadPoolExecutor(max_workers=4) as pool:
+    # Set result_paths from the stated inputs and parameters.
+    result_paths=dict(pool.map(run_job,jobs))
+
+# Set summary from the stated inputs and parameters.
+summary=[]
+# Process each `(name, path)` from the displayed collection.
+for name,path in result_paths.items():
+    # Set frame from the stated inputs and parameters.
+    frame=pd.read_csv(path,sep="\t")
+    # Set finite from the stated inputs and parameters.
+    finite=frame[np.isfinite(frame["TajimaD"])]
+    # Call `summary.append` with the arguments shown to complete this analysis step.
+    summary.append({"analysis":name,"accessions_n":80 if name.startswith("pooled") else 40,
+                    "window_bp":20000 if "20kb" in name else 10000,
+                    "finite_windows":len(finite),"median_D":finite["TajimaD"].median(),
+                    "mean_D":finite["TajimaD"].mean(),"fraction_negative":(finite["TajimaD"]<0).mean(),
+                    "median_retained_segregating_sites":finite["N_SNPS"].median()})
+# Set comparison from the stated inputs and parameters.
+comparison=pd.DataFrame(summary)
+# Call `comparison.to_csv` with the arguments shown to complete this analysis step.
+comparison.to_csv(OUT/"week10_tajimasD_comparison.tsv",sep="\t",index=False)
+# Export the population-specific 10-kb rows with one explicit population column for the standalone R plot.
+window_frames=[]
+for pop in ("ESP","SWE"):
+    frame=pd.read_csv(result_paths[f"{pop}_10kb"],sep="\t")
+    frame.insert(0,"population",pop)
+    window_frames.append(frame)
+plot_windows=pd.concat(window_frames,ignore_index=True)
+plot_windows.to_csv(OUT/"week10_tajimasD_windows.tsv",sep="\t",index=False)
+
+# Independent small-example check: calculate Tajima D from the standard formula, then compare with VCFtools.
+# This synthetic 6-diploid, 10-SNP VCF validates implementation arithmetic; it is not Arabidopsis data.
+# Load the software modules required by this chunk.
+import math
+# Set samples from the stated inputs and parameters.
+samples=6; n_chrom=2*samples; alt_counts=[1,2,3,4,5,6,7,8,9,10]
+# Set toy from the stated inputs and parameters.
+toy=OUT/"tajimaD_toy_check.vcf"
+# Use the displayed resource/context for the following operations.
+with toy.open("w") as f:
+    # Call `f.write` with the arguments shown to complete this analysis step.
+    f.write("##fileformat=VCFv4.2\n##contig=<ID=1,length=10000>\n##FORMAT=<ID=GT,Number=1,Type=String,Description=Genotype>\n")
+    # Call `f.write` with the arguments shown to complete this analysis step.
+    f.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t"+"\t".join(f"S{i}" for i in range(samples))+"\n")
+    # Process each `(idx, k)` from the displayed collection.
+    for idx,k in enumerate(alt_counts,1):
+        # Set alleles from the stated inputs and parameters.
+        alleles=[1]*k+[0]*(n_chrom-k)
+        # Set gt from the stated inputs and parameters.
+        gt=["|".join(map(str,alleles[i:i+2])) for i in range(0,n_chrom,2)]
+        # Call `f.write` with the arguments shown to complete this analysis step.
+        f.write(f"1\t{idx*10}\t.\tA\tG\t100\tPASS\t.\tGT\t"+"\t".join(gt)+"\n")
+# Set a1 from the stated inputs and parameters.
+a1=sum(1/i for i in range(1,n_chrom)); a2=sum(1/i**2 for i in range(1,n_chrom)); S=len(alt_counts)
+# Set pi from the stated inputs and parameters.
+pi=sum(2*k*(n_chrom-k)/(n_chrom*(n_chrom-1)) for k in alt_counts)
+# Set b1 from the stated inputs and parameters.
+b1=(n_chrom+1)/(3*(n_chrom-1)); b2=2*(n_chrom*n_chrom+n_chrom+3)/(9*n_chrom*(n_chrom-1))
+# Set c1 from the stated inputs and parameters.
+c1=b1-1/a1; c2=b2-(n_chrom+2)/(a1*n_chrom)+a2/(a1*a1)
+# Set e1 from the stated inputs and parameters.
+e1=c1/a1; e2=c2/(a1*a1+a2)
+# Set manual_D from the stated inputs and parameters.
+manual_D=(pi-S/a1)/math.sqrt(e1*S+e2*S*(S-1))
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["vcftools","--vcf",str(toy),"--TajimaD","1000","--out",str(OUT/"tajimaD_toy_vcftools")],check=True)
+# Set toy_result from the stated inputs and parameters.
+toy_result=pd.read_csv(OUT/"tajimaD_toy_vcftools.Tajima.D",sep="\t")
+# Set vcftools_D from the stated inputs and parameters.
+vcftools_D=float(toy_result.loc[0,"TajimaD"])
+# Validate this input or result condition before proceeding.
+assert abs(manual_D-vcftools_D)<5e-6,(manual_D,vcftools_D)
+# Call `(OUT / 'tajimaD_toy_manual_check.tsv').write_text` with the arguments shown to complete this analysis step.
+(OUT/"tajimaD_toy_manual_check.tsv").write_text(f"method\tTajimaD\nmanual_standard_formula_n12\t{manual_D:.10f}\nVCFtools_0.1.17\t{vcftools_D:.5f}\n")
+
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set fig, ax from the stated inputs and parameters.
+fig,ax=plt.subplots(figsize=(7,4.2))
+# Process each `(pop, color)` from the displayed collection.
+for pop,color in (("ESP","#bd5b50"),("SWE","#347a90")):
+    # Set frame from the stated inputs and parameters.
+    frame=pd.read_csv(result_paths[f"{pop}_10kb"],sep="\t")
+    # Set values from the stated inputs and parameters.
+    values=frame.loc[np.isfinite(frame["TajimaD"]),"TajimaD"]
+    # Call `ax.hist` with the arguments shown to complete this analysis step.
+    ax.hist(values,bins=np.linspace(-4,4,41),density=True,histtype="step",linewidth=1.6,color=color,label=f"{pop} (n=40; {len(values):,} finite 10 kb windows)")
+# Call `ax.axvline` with the arguments shown to complete this analysis step.
+ax.axvline(0,color="#444",linestyle="--",linewidth=1,label="D=0")
+# Call `ax.set` with the arguments shown to complete this analysis step.
+ax.set(title="Retained-SNP Tajima’s D by population",xlabel="Tajima’s D (dimensionless; VCFtools 0.1.17)",ylabel="Density among finite 10 kb windows")
+# Call `ax.legend` with the arguments shown to complete this analysis step.
+ax.legend(frameon=False,fontsize=8,loc="upper left",bbox_to_anchor=(1.01,1.0)); ax.grid(alpha=.2)  # Place labels outside the data region; avoid masking distributions.
+# Call `fig.tight_layout` with the arguments shown to complete this analysis step.
+fig.tight_layout();fig.savefig(OUT/"week10_tajimasD.png",dpi=180,bbox_inches="tight");plt.close(fig)
+# Report the validated value or result for the learner to inspect.
+print(comparison.to_string(index=False))
+# Report the validated value or result for the learner to inspect.
+print(f"Independent toy check passed: manual D={manual_D:.10f}; VCFtools D={vcftools_D:.5f}.")
+# Report the validated value or result for the learner to inspect.
+print("No per-window selection test was performed; D is not interpreted as evidence of selection.")
+```
+
+
+**What the code and output support:** VCFtools `--TajimaD` produced 10-kb windows for pooled, ESP and SWE samples and a 20-kb pooled sensitivity run. The separate toy calculation matches the VCFtools implementation. These outputs summarize the filtered records; they do not prove neutrality or selection because the upstream segregating-site ascertainment and missingness are incompletely documented.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-10-tajimasD.png" alt="Tajima’s D across 10-kb windows in the retained SNP panel. Median values are −0.68 in Spain and −0.07 in Sweden; interpretation depends on SNP ascertainment.">
+<figcaption><strong>Figure 1.</strong> Tajima’s D across 10-kb windows in the retained SNP panel. Median values are −0.68 in Spain and −0.07 in Sweden; interpretation depends on SNP ascertainment.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week10_tajimasD_windows.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_10.R week10_tajimasD_windows.tsv week10_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_10.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_10.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the display to separate density panels by population or window-size setting. Explain how ascertainment and missingness constrain the interpretation in every panel.
+
+```r
+# Compare window-level Tajima's D while retaining the SNP-panel ascertainment context.
+# Usage: Rscript plot_week_10.R week10_tajimasD_windows.tsv week10_tajimasD.png
+args <- commandArgs(trailingOnly = TRUE) # Read the saved window table and output path.
+if (length(args) != 2) stop("Supply Tajima-D windows TSV and output PNG paths.") # Require both files.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import VCFtools window estimates for each population.
+stopifnot(all(c("population", "TajimaD") %in% names(d))) # Verify population and statistic fields.
+p <- ggplot2::ggplot(d, ggplot2::aes(population, TajimaD, fill=population)) + ggplot2::geom_violin(trim=TRUE, alpha=.55) + ggplot2::geom_boxplot(width=.15, outlier.size=.5) + ggplot2::labs(x="Population", y="Tajima's D (unitless; 10-kb windows)", title="Windowed Tajima's D in the retained SNP panel") + ggplot2::theme_classic() + ggplot2::theme(legend.position="none") # Compare distributions without assigning selection as their cause.
+ggplot2::ggsave(args[[2]], p, width=7, height=5, dpi=180) # Save the distribution plot.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The population-specific D distributions differ in location and spread in this retained-record run; the plotted zero line is a reference, not a significance threshold. The 10-kb output contains 10,931 finite ESP windows and 10,832 finite SWE windows; their median D values are −0.68421 and −0.06958555, respectively.
+
+**Alternative explanation or limitation:** These differences can arise from demographic history, population structure, sampling, SNP ascertainment, filtering and missing genotypes. They do not identify selection. The lack of invariant rows does not itself prevent D calculation; the unresolved concern is whether all relevant segregating sites and comparable genotypes are represented. This is separate from the missing callable-base denominator for per-base π.
+
+The figure uses the recorded VCFtools windows. Each 10-kb bin is a physical interval; `N_SNPS` is the number of retained segregating records in that bin, not a count of callable bases.
+
+<details>
+<summary>Supporting SNP-only minor-allele-frequency spectrum</summary>
+
+<figure class="week-result">
+<img src="figures/week-10.png" alt="Minor allele frequency distribution among 2,029,639 retained variant records. The spectrum helps explain variation in Tajima’s D.">
+<figcaption><strong>Figure 2.</strong> Minor allele frequency distribution among 2,029,639 retained variant records. The spectrum helps explain variation in Tajima’s D.</figcaption>
+</figure>
+
+</details>
+</details>
+
+
+
+
+
+
+## Related diversity teaching example
+
+The historical QBIO305 slide comparing π and Tajima’s D distributions is shown on [Week 9](week-09.html). Its p-values are from that historical example and do not describe the current filtered VCF. Here, use the Week 10 retained-site calculation and keep per-callable-base π requirements separate.
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+The complementary FST, π and Tajima’s D framework is shown in [Week 9’s diversity overview](week-09.html).
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-10.png" alt="Illustrative allele-frequency spectra show why Tajima’s D can be negative, near zero or positive.">
+<figcaption><strong>Figure 4.</strong> Illustrative allele-frequency spectra show why Tajima’s D can be negative, near zero or positive.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-12.png" alt="Worked example: candidate and background Tajima’s D distributions in Spain and Sweden.">
+<figcaption><strong>Figure 5.</strong> Worked example: candidate and background Tajima’s D distributions in Spain and Sweden.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-13.png" alt="Illustrative genomic patterns of Tajima’s D. Changes in demography, population structure and selection can produce different local patterns.">
+<figcaption><strong>Figure 6.</strong> Illustrative genomic patterns of Tajima’s D. Changes in demography, population structure and selection can produce different local patterns.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Candidate and background Tajima’s D distributions
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/07_D_density.png" alt="Worked example: density distributions of window-level Tajima’s D for candidate and background regions.">
+<figcaption><strong>Figure 7.</strong> Worked example: density distributions of window-level Tajima’s D for candidate and background regions.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Distribution shifts describe allele-frequency summaries. Tajima’s D alone cannot diagnose selection; demographic history, population structure and incomplete SNP ascertainment are alternatives.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part1.qmd` produces the earlier-practical figure or statistic family for Candidate and background Tajima’s D distributions. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| fig-width: 15
+#| fig-height: 7
+long <- w |>
+  pivot_longer(all_of(metrics), names_to = "metric", values_to = "Value") |>
+  filter(is.finite(Value)) |>
+  left_join(results, by = "metric") |>
+  mutate(panel = paste0(Population, " (Candidate n=", n_candidate, "; Background n=", n_background,
+    ")\nKS P = ", signif(KS_permutation_p, 3)))
+
+for (stat in c("pi", "D", "FST")) {
+  z <- filter(long, Statistic == stat)
+  if (!nrow(z)) next
+  metric_label <- switch(stat, pi = "Nucleotide diversity (pi)", D = "Tajima's D", FST = "FST")
+  plot_title <- paste(metric_label, "– Candidate vs Background")
+  b <- ggplot(z, aes(class, Value, fill = class)) +
+    facet_wrap(~panel, nrow = 1) + scale_fill_manual(values = region_colours) +
+    labs(title = plot_title, subtitle = candidate_description, x = "Region", y = metric_label, fill = "Region") + course_theme
+  save_plot(b + geom_boxplot(width = 0.55, outlier.alpha = 0.15) +
+    stat_summary(fun = mean, geom = "point", shape = 23, fill = "white", size = 2.5),
+    paste0("08_", stat, "_box"), width = 15, height = 7)
+
+  # Density requires at least two finite observations per curve and positive bandwidth.
+  bw <- if (nrow(z) >= 2) stats::bw.nrd0(z$Value) else NA_real_
+  if (is.finite(bw) && bw > 0 && (stat != "pi" || all(z$Value >= 0))) {
+    lower <- if (stat == "pi") 0 else min(z$Value) - 4*bw
+    upper <- max(z$Value) + 4*bw
+    dz <- z |> group_by(panel, class) |> filter(n() >= 2) |> ungroup()
+    if (nrow(dz)) {
+      curves <- dz |> group_by(panel, class) |> group_modify(function(data, key) {
+        x <- data$Value
+        d <- density(if (stat == "pi") c(x, -x) else x, bw = bw, from = lower, to = upper, n = 2048)
+        data.frame(Value = d$x, Density = d$y * if (stat == "pi") 2 else 1)
+      }) |> ungroup()
+      means <- dz |> group_by(panel, class) |> summarise(Mean = mean(Value), .groups = "drop")
+      p <- ggplot(curves, aes(Value, Density, colour = class, fill = class)) +
+        geom_area(alpha = 0.15, position = "identity", colour = NA) + geom_line(linewidth = 0.9) +
+        geom_vline(data = means, aes(xintercept = Mean, colour = class), linetype = "dashed", show.legend = FALSE) +
+        facet_wrap(~panel, nrow = 1) + scale_colour_manual(values = region_colours) + scale_fill_manual(values = region_colours) +
+        scale_x_continuous(n.breaks = 4, labels = if (stat == "pi") scales::label_scientific(digits = 2) else scales::label_number()) +
+        labs(title = plot_title, subtitle = candidate_description, x = metric_label, y = "Density", colour = "Region", fill = "Region") + course_theme
+      save_plot(p, paste0("07_", stat, "_density"), width = 15, height = 7)
+    }
+  } else message("Density skipped for ", stat, ": insufficient variation or invalid values.")
+
+  if (extra_figures) {
+    ec <- ggplot(z, aes(Value, colour = class)) + stat_ecdf(geom = "step", linewidth = 0.9) +
+      facet_wrap(~panel, nrow = 1) + scale_colour_manual(values = region_colours) +
+      labs(title = paste(metric_label, "– cumulative distributions"), x = metric_label,
+           y = "Cumulative fraction of windows", colour = "Region") + course_theme
+    save_plot(ec, paste0("07_", stat, "_ECDF"), width = 15, height = 7)
+    save_plot(b + geom_violin(trim = TRUE, scale = "width", alpha = 0.65) +
+      geom_boxplot(width = 0.12, outlier.shape = NA, fill = "white"),
+      paste0("09_", stat, "_violin"), width = 15, height = 7)
+  }
+}
+save_table(long, "10_plot_data")
+writeLines(capture.output(sessionInfo()), file.path(OUT, "sessionInfo.txt"))
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+
+### Boxplots of candidate and background Tajima’s D
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part1/08_D_box.png" alt="Worked example: boxplots of Tajima’s D within each population. Compare the median and spread of the two region classes.">
+<figcaption><strong>Figure 8.</strong> Worked example: boxplots of Tajima’s D within each population. Compare the median and spread of the two region classes.</figcaption>
+</figure>
+
+**Observed pattern and inference:** Candidate/background differences remain descriptive unless the spatial permutation and site-ascertainment assumptions are met; the statistic is not a selection test by itself.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Calculate defined 10-kb windows by population and compare pooled 20-kb sensitivity; report the retained-site filter and missingness limitations.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+Tajima’s D **was calculated** from the segregating records in the supplied filtered SNP VCF with VCFtools 0.1.17. Invariant rows are not a separate mathematical denominator for D, but the upstream discovery/filtering process and missing-genotype handling determine whether the segregating-site spectrum is sufficiently complete for a biological interpretation. The result is retained-record and filter-conditional; it is not a calibrated neutrality or selection test. Per-callable-base π is a different estimate and still needs an all-sites/callability denominator.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['bcftools=1.23.1', 'vcftools=0.1.17']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Calculate retained-site Tajima's D with conventional VCFtools 0.1.17. D uses segregating sites and pairwise differences; this filtered SNP VCF does not establish complete ascertainment.
+
+```python
+# Calculate retained-site Tajima's D with conventional VCFtools 0.1.17.
+# D uses segregating sites and pairwise differences; this filtered SNP VCF does not establish complete ascertainment.
+# Load the software modules required by this chunk.
+import pandas as pd, numpy as np
+# Load the software modules required by this chunk.
+from concurrent.futures import ThreadPoolExecutor
+# Set source_vcf from the stated inputs and parameters.
+source_vcf = DATA / "population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz"
+# Set meta from the stated inputs and parameters.
+meta = pd.read_csv(DATA/"population_vcf/pop1.txt", sep="\t", dtype=str)
+# Validate this input or result condition before proceeding.
+assert meta["sample"].is_unique and meta["pop"].value_counts().to_dict() == {"ESP":40,"SWE":40}
+# Set vcf_samples from the stated inputs and parameters.
+vcf_samples = subprocess.check_output(["bcftools", "query", "-l", str(source_vcf)], text=True).splitlines()
+# Validate this input or result condition before proceeding.
+assert set(vcf_samples) == set(meta["sample"])
+
+# Define the `write_keep` helper used by the analysis.
+def write_keep(pop):
+    # Set path from the stated inputs and parameters.
+    path=OUT/f"week10_{pop}.samples"
+    # Call `path.write_text` with the arguments shown to complete this analysis step.
+    path.write_text("\n".join(meta.loc[meta["pop"]==pop,"sample"])+"\n")
+    # Return the computed value to the calling analysis step.
+    return path
+# Set keep from the stated inputs and parameters.
+keep = {pop:write_keep(pop) for pop in ("ESP","SWE")}
+# Set jobs from the stated inputs and parameters.
+jobs = [
+    ("pooled_10kb", ["vcftools","--gzvcf",str(source_vcf),"--TajimaD","10000","--out",str(OUT/"week10_pooled_10kb")]),
+    ("pooled_20kb", ["vcftools","--gzvcf",str(source_vcf),"--TajimaD","20000","--out",str(OUT/"week10_pooled_20kb")]),
+    ("ESP_10kb", ["vcftools","--gzvcf",str(source_vcf),"--keep",str(keep["ESP"]),"--TajimaD","10000","--out",str(OUT/"week10_ESP_10kb")]),
+    ("SWE_10kb", ["vcftools","--gzvcf",str(source_vcf),"--keep",str(keep["SWE"]),"--TajimaD","10000","--out",str(OUT/"week10_SWE_10kb")]),
+]
+# Define the `run_job` helper used by the analysis.
+def run_job(job):
+    # Set name, command from the stated inputs and parameters.
+    name, command = job
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(command, check=True)
+    # Set result from the stated inputs and parameters.
+    result=Path(command[-1]+".Tajima.D")
+    # Validate this input or result condition before proceeding.
+    assert result.is_file() and result.stat().st_size>0
+    # Return the computed value to the calling analysis step.
+    return name, result
+# Use the displayed resource/context for the following operations.
+with ThreadPoolExecutor(max_workers=4) as pool:
+    # Set result_paths from the stated inputs and parameters.
+    result_paths=dict(pool.map(run_job,jobs))
+
+# Set summary from the stated inputs and parameters.
+summary=[]
+# Process each `(name, path)` from the displayed collection.
+for name,path in result_paths.items():
+    # Set frame from the stated inputs and parameters.
+    frame=pd.read_csv(path,sep="\t")
+    # Set finite from the stated inputs and parameters.
+    finite=frame[np.isfinite(frame["TajimaD"])]
+    # Call `summary.append` with the arguments shown to complete this analysis step.
+    summary.append({"analysis":name,"accessions_n":80 if name.startswith("pooled") else 40,
+                    "window_bp":20000 if "20kb" in name else 10000,
+                    "finite_windows":len(finite),"median_D":finite["TajimaD"].median(),
+                    "mean_D":finite["TajimaD"].mean(),"fraction_negative":(finite["TajimaD"]<0).mean(),
+                    "median_retained_segregating_sites":finite["N_SNPS"].median()})
+# Set comparison from the stated inputs and parameters.
+comparison=pd.DataFrame(summary)
+# Call `comparison.to_csv` with the arguments shown to complete this analysis step.
+comparison.to_csv(OUT/"week10_tajimasD_comparison.tsv",sep="\t",index=False)
+# Export the population-specific 10-kb rows with one explicit population column for the standalone R plot.
+window_frames=[]
+for pop in ("ESP","SWE"):
+    frame=pd.read_csv(result_paths[f"{pop}_10kb"],sep="\t")
+    frame.insert(0,"population",pop)
+    window_frames.append(frame)
+plot_windows=pd.concat(window_frames,ignore_index=True)
+plot_windows.to_csv(OUT/"week10_tajimasD_windows.tsv",sep="\t",index=False)
+
+# Independent small-example check: calculate Tajima D from the standard formula, then compare with VCFtools.
+# This synthetic 6-diploid, 10-SNP VCF validates implementation arithmetic; it is not Arabidopsis data.
+# Load the software modules required by this chunk.
+import math
+# Set samples from the stated inputs and parameters.
+samples=6; n_chrom=2*samples; alt_counts=[1,2,3,4,5,6,7,8,9,10]
+# Set toy from the stated inputs and parameters.
+toy=OUT/"tajimaD_toy_check.vcf"
+# Use the displayed resource/context for the following operations.
+with toy.open("w") as f:
+    # Call `f.write` with the arguments shown to complete this analysis step.
+    f.write("##fileformat=VCFv4.2\n##contig=<ID=1,length=10000>\n##FORMAT=<ID=GT,Number=1,Type=String,Description=Genotype>\n")
+    # Call `f.write` with the arguments shown to complete this analysis step.
+    f.write("#CHROM\tPOS\tID\tREF\tALT\tQUAL\tFILTER\tINFO\tFORMAT\t"+"\t".join(f"S{i}" for i in range(samples))+"\n")
+    # Process each `(idx, k)` from the displayed collection.
+    for idx,k in enumerate(alt_counts,1):
+        # Set alleles from the stated inputs and parameters.
+        alleles=[1]*k+[0]*(n_chrom-k)
+        # Set gt from the stated inputs and parameters.
+        gt=["|".join(map(str,alleles[i:i+2])) for i in range(0,n_chrom,2)]
+        # Call `f.write` with the arguments shown to complete this analysis step.
+        f.write(f"1\t{idx*10}\t.\tA\tG\t100\tPASS\t.\tGT\t"+"\t".join(gt)+"\n")
+# Set a1 from the stated inputs and parameters.
+a1=sum(1/i for i in range(1,n_chrom)); a2=sum(1/i**2 for i in range(1,n_chrom)); S=len(alt_counts)
+# Set pi from the stated inputs and parameters.
+pi=sum(2*k*(n_chrom-k)/(n_chrom*(n_chrom-1)) for k in alt_counts)
+# Set b1 from the stated inputs and parameters.
+b1=(n_chrom+1)/(3*(n_chrom-1)); b2=2*(n_chrom*n_chrom+n_chrom+3)/(9*n_chrom*(n_chrom-1))
+# Set c1 from the stated inputs and parameters.
+c1=b1-1/a1; c2=b2-(n_chrom+2)/(a1*n_chrom)+a2/(a1*a1)
+# Set e1 from the stated inputs and parameters.
+e1=c1/a1; e2=c2/(a1*a1+a2)
+# Set manual_D from the stated inputs and parameters.
+manual_D=(pi-S/a1)/math.sqrt(e1*S+e2*S*(S-1))
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["vcftools","--vcf",str(toy),"--TajimaD","1000","--out",str(OUT/"tajimaD_toy_vcftools")],check=True)
+# Set toy_result from the stated inputs and parameters.
+toy_result=pd.read_csv(OUT/"tajimaD_toy_vcftools.Tajima.D",sep="\t")
+# Set vcftools_D from the stated inputs and parameters.
+vcftools_D=float(toy_result.loc[0,"TajimaD"])
+# Validate this input or result condition before proceeding.
+assert abs(manual_D-vcftools_D)<5e-6,(manual_D,vcftools_D)
+# Call `(OUT / 'tajimaD_toy_manual_check.tsv').write_text` with the arguments shown to complete this analysis step.
+(OUT/"tajimaD_toy_manual_check.tsv").write_text(f"method\tTajimaD\nmanual_standard_formula_n12\t{manual_D:.10f}\nVCFtools_0.1.17\t{vcftools_D:.5f}\n")
+
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set fig, ax from the stated inputs and parameters.
+fig,ax=plt.subplots(figsize=(7,4.2))
+# Process each `(pop, color)` from the displayed collection.
+for pop,color in (("ESP","#bd5b50"),("SWE","#347a90")):
+    # Set frame from the stated inputs and parameters.
+    frame=pd.read_csv(result_paths[f"{pop}_10kb"],sep="\t")
+    # Set values from the stated inputs and parameters.
+    values=frame.loc[np.isfinite(frame["TajimaD"]),"TajimaD"]
+    # Call `ax.hist` with the arguments shown to complete this analysis step.
+    ax.hist(values,bins=np.linspace(-4,4,41),density=True,histtype="step",linewidth=1.6,color=color,label=f"{pop} (n=40; {len(values):,} finite 10 kb windows)")
+# Call `ax.axvline` with the arguments shown to complete this analysis step.
+ax.axvline(0,color="#444",linestyle="--",linewidth=1,label="D=0")
+# Call `ax.set` with the arguments shown to complete this analysis step.
+ax.set(title="Retained-SNP Tajima’s D by population",xlabel="Tajima’s D (dimensionless; VCFtools 0.1.17)",ylabel="Density among finite 10 kb windows")
+# Call `ax.legend` with the arguments shown to complete this analysis step.
+ax.legend(frameon=False,fontsize=8,loc="upper left",bbox_to_anchor=(1.01,1.0)); ax.grid(alpha=.2)  # Place labels outside the data region; avoid masking distributions.
+# Call `fig.tight_layout` with the arguments shown to complete this analysis step.
+fig.tight_layout();fig.savefig(OUT/"week10_tajimasD.png",dpi=180,bbox_inches="tight");plt.close(fig)
+# Report the validated value or result for the learner to inspect.
+print(comparison.to_string(index=False))
+# Report the validated value or result for the learner to inspect.
+print(f"Independent toy check passed: manual D={manual_D:.10f}; VCFtools D={vcftools_D:.5f}.")
+# Report the validated value or result for the learner to inspect.
+print("No per-window selection test was performed; D is not interpreted as evidence of selection.")
+```
+
+
+### Notebook code cell 7
+
+**Purpose:** VCFtools --freq2 reports allele frequencies at retained variant records only. The output is explicitly an observed SNP-only spectrum, not a population-wide per-base SFS or Tajima's D.
+
+```python
+# VCFtools --freq2 reports allele frequencies at retained variant records only.
+# The output is explicitly an observed SNP-only spectrum, not a population-wide per-base SFS or Tajima's D.
+# Load the software modules required by this chunk.
+import shutil, subprocess
+# Set vcftools from the stated inputs and parameters.
+vcftools = shutil.which("vcftools")
+# Choose the appropriate branch using the stated condition.
+if vcftools is None:
+    # Set status from the stated inputs and parameters.
+    status = "ALTERNATIVE EXERCISE NOT RUN: VCFtools is unavailable."
+    # Call `(OUT / 'week10_snp_spectrum_status.txt').write_text` with the arguments shown to complete this analysis step.
+    (OUT/"week10_snp_spectrum_status.txt").write_text(status + "\n")
+    # Report the validated value or result for the learner to inspect.
+    print(status)
+else:
+    # Set prefix from the stated inputs and parameters.
+    prefix = OUT/"week10_observed_snp_spectrum"
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run([vcftools,"--gzvcf",str(source_vcf),"--freq2","--out",str(prefix)],check=True,capture_output=True,text=True)
+    # Set freq_path from the stated inputs and parameters.
+    freq_path = Path(str(prefix)+".frq")
+    # Report the validated value or result for the learner to inspect.
+    print("VCFtools version:", subprocess.run([vcftools,"--version"],capture_output=True,text=True).stdout.strip())
+    # Report the validated value or result for the learner to inspect.
+    print("Observed SNP-only frequency table:", freq_path, "bytes:", freq_path.stat().st_size)
+    # Report the validated value or result for the learner to inspect.
+    print("Inspect columns and denominator; do not reinterpret as Tajima's D.")
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_10.ipynb" download>Download week 10 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** Does Tajima’s D change with window size and the number of retained segregating sites?
+
+**Prediction before analysis.** Predict whether wider windows will yield more finite estimates and smoother but less localized summaries.
+
+**Inputs and checkpoints.** Calculated VCFtools Tajima’s D tables for 10-kb and 20-kb windows; filtered SNP-only population dataset.
+
+**Parameters to change.** 10-kb vs 20-kb windows; finite estimates and SNP counts. Run the baseline and the stated alternative in separate `outputs/challenge_week10/` files; do not overwrite validated results.
+
+### Steps
+
+1. Read the verified 10-kb and 20-kb outputs.
+2. Count total and finite-D windows.
+3. Compare median and mean D.
+4. Relate each window’s retained SNP count to D without treating D alone as evidence of selection.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `tajimaD_window_sensitivity.tsv` and `tajimaD_window_sensitivity.png` under `outputs/challenge_week10/`.
+
+Validation and troubleshooting: Check window coordinates, finite-value counts and population subsets. Tajima’s D was calculated; ascertainment/missingness limit inference. Per-base π separately requires callable-base/invariant-site denominator.
+
+### Interpret the evidence
+
+Which patterns persist across window sizes? How could population history, structure, SNP ascertainment or missingness affect D?
+
+### Progressive hints
+
+1. Hint 1: distinguish statistic defined on segregating sites from π per callable base.
+2. Hint 2: check finite estimates before summarising.
+
+### Advanced investigation
+
+Recalculate a 5-kb window only if runtime and input support permit; document sparse windows.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit pre-analysis prediction, counts/summaries, plot, interpretation, alternative demographic explanation and limitations. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Compare already computed 10-kb and 20-kb Tajima's D windows without recalculating the statistic.
+import pandas as pd
+challenge_dir=OUT/"challenge_week10"; challenge_dir.mkdir(parents=True,exist_ok=True)
+files={"10kb":OUT/"week10_pooled_10kb.Tajima.D","20kb":OUT/"week10_pooled_20kb.Tajima.D"}
+# Accept the documented saved checkpoint layout when this is an independent week.
+for width,legacy in [("10kb",OUT/"week10/tajimasD_10kb.tsv"),("20kb",OUT/"week10/tajimasD_20kb.tsv")]:
+    if not files[width].is_file() and legacy.is_file(): files[width]=legacy
+if not all(p.is_file() for p in files.values()): raise FileNotFoundError("Run the Week 10 10-kb/20-kb VCFtools cells or fetch their verified checkpoint tables.")
+rows=[]
+for width,path in files.items():
+    d=pd.read_csv(path,sep="\t"); finite=d[pd.to_numeric(d["TajimaD"],errors="coerce").notna()]
+    rows.append({"window_size":width,"windows_total":len(d),"finite_D_windows":len(finite),"median_D":finite.TajimaD.median(),"mean_D":finite.TajimaD.mean()})
+result=pd.DataFrame(rows); result.to_csv(challenge_dir/"tajimaD_window_sensitivity.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,axes=plt.subplots(1,2,figsize=(9,4),sharey=True)
+for ax,(width,path) in zip(axes,files.items()):
+    d=pd.read_csv(path,sep="\t"); values=pd.to_numeric(d["TajimaD"],errors="coerce").dropna()
+    ax.hist(values,bins=30,color="#347a90",alpha=.8); ax.axvline(0,color="#444",linestyle="--")
+    ax.set(title=width,xlabel="Tajima’s D (dimensionless)",ylabel="Finite windows")
+fig.suptitle("Pooled retained-SNP Tajima’s D by window size"); fig.tight_layout(); fig.savefig(challenge_dir/"tajimaD_window_sensitivity.png",dpi=160); plt.close(fig)
+print(result)
+```

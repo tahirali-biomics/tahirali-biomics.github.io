@@ -1,0 +1,1377 @@
+---
+pagetitle: "Week 12 · Plant Genomics in Practice"
+description: "Week 12: Are preselected defence windows more differentiated?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">March · Weeks 9–12 · Week 12</div>
+<h1 id="week-title">Are preselected defence windows more differentiated?</h1>
+<p class="lead">Compare the mean window FST in a frozen defence set against matched background windows.</p>
+<div class="tag-row"><span class="tag">Candidate windows</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_12.ipynb" download>Download week 12 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will define the prespecified defence-window set and matched background, calculate the descriptive mean-FST effect, and state why the current real-data contrast has no validated uncertainty test.
+
+## Biological question
+
+**Question:** Are preselected defence windows more differentiated?
+
+**Working hypothesis/prediction:** If preselected defense intervals are more differentiated than comparable genomic background, their mean 10 kb FST should exceed that of matched windows with similar SNP counts.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** Primary null: no increase in mean candidate-window FST; one-sided alternative: candidate mean is higher. The reference practical also describes a two-sided no-difference formulation; report the directional prediction separately.
+
+**Analysis and observed evidence:** A descriptive matched contrast has 476 candidate and 476 background windows; candidate mean=0.045752, background mean=0.054348, difference=-0.008596. Matching is same chromosome and similar SNP count.
+
+**Interpretation and scientific inference:** Observed direction is opposite the prediction, but no real-data p-value/interval is reported because exchangeability, callability and LD-block assumptions are not validated.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 11
+
+**Purpose and inputs:** Use week 11 FST windows, from this run or the saved local checkpoint. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Compare every defence candidate window with a distinct same-chromosome background window of similar SNP count.
+import io
+import subprocess
+import pandas as pd
+
+# Read the Week 11 VCFtools 10 kb windows; keep only windows with finite mean FST values.
+fst_file = OUT / "week11_10kb.windowed.weir.fst"
+if not fst_file.is_file():
+    # Independent weekly participation can provide the shared Week 11 FST table from the checkpoint manifest.
+    checkpoint_candidates = [Path("checkpoints/week11/week11_10kb.windowed.weir.fst")]
+    fst_file = next((path for path in checkpoint_candidates if path.is_file()), fst_file)
+if not fst_file.is_file():
+    raise FileNotFoundError("Run Week 11 sequentially or place the SHA-256-verified week11_10kb.windowed.weir.fst in checkpoints/week11/.")
+# Verify the reused Week 11 window table by its shared filename, size, and SHA-256.
+verify_manifest_file(fst_file, "checkpoints/week11/week11_10kb.windowed.weir.fst")
+
+windows = pd.read_csv(fst_file, sep="\t").dropna(subset=["MEAN_FST"]).copy()
+
+# Convert VCFtools 1-based inclusive coordinates to BED 0-based half-open coordinates for overlap.
+background_bed = OUT / "week12_fst_windows.bed"
+windows.assign(start0=windows["BIN_START"] - 1, end0=windows["BIN_END"])[
+    ["CHROM", "start0", "end0", "N_VARIANTS", "WEIGHTED_FST", "MEAN_FST"]
+].to_csv(background_bed, sep="\t", header=False, index=False)
+defense_bed = DATA / "population_vcf/At_defense_only.bed"
+
+# Use BEDTools -u to retain each window once even if it overlaps multiple defence intervals.
+intersect = subprocess.run(
+    ["bedtools", "intersect", "-a", str(background_bed), "-b", str(defense_bed), "-wa", "-u"],
+    capture_output=True, text=True, check=True,
+)
+candidate = pd.read_csv(
+    io.StringIO(intersect.stdout), sep="\t", header=None,
+    names=["CHROM", "start0", "end0", "N_VARIANTS", "WEIGHTED_FST", "MEAN_FST"],
+).dropna(subset=["MEAN_FST"]).copy()
+windows["key"] = windows["CHROM"].astype(str) + ":" + windows["BIN_START"].astype(str)
+candidate["key"] = candidate["CHROM"].astype(str) + ":" + (candidate["start0"] + 1).astype(int).astype(str)
+candidate_keys = set(candidate["key"])
+used_background_keys = set()
+matched_pairs = []
+unmatched_candidate_keys = []
+
+# Greedy matching is deterministic: same chromosome, closest SNP count, one control per candidate, no reuse.
+for candidate_row in candidate.sort_values(["CHROM", "start0", "key"]).itertuples(index=False):
+    available = windows[
+        (windows["CHROM"].astype(str) == str(candidate_row.CHROM))
+        & (~windows["key"].isin(candidate_keys))
+        & (~windows["key"].isin(used_background_keys))
+    ].copy()
+    if available.empty:
+        unmatched_candidate_keys.append(candidate_row.key)
+        continue
+    available["abs_snp_count_difference"] = (available["N_VARIANTS"] - candidate_row.N_VARIANTS).abs()
+    background_row = available.sort_values(["abs_snp_count_difference", "BIN_START", "key"]).iloc[0]
+    used_background_keys.add(background_row["key"])
+    matched_pairs.append({
+        "candidate_key": candidate_row.key,
+        "candidate_CHROM": candidate_row.CHROM,
+        "candidate_BIN_START": candidate_row.start0 + 1,
+        "candidate_BIN_END": candidate_row.end0,
+        "candidate_N_VARIANTS": candidate_row.N_VARIANTS,
+        "candidate_MEAN_FST": candidate_row.MEAN_FST,
+        "background_key": background_row["key"],
+        "background_BIN_START": background_row["BIN_START"],
+        "background_BIN_END": background_row["BIN_END"],
+        "background_N_VARIANTS": background_row["N_VARIANTS"],
+        "background_MEAN_FST": background_row["MEAN_FST"],
+        "abs_snp_count_difference": background_row["abs_snp_count_difference"],
+    })
+
+# Base the descriptive effect on the candidate and control windows that are actually paired.
+pairs = pd.DataFrame(matched_pairs)
+if pairs.empty:
+    raise ValueError("No candidate windows could be matched to eligible background windows.")
+contrast = pd.DataFrame([{
+    "candidate_windows_eligible": len(candidate),
+    "candidate_windows_matched": len(pairs),
+    "candidate_windows_unmatched": len(unmatched_candidate_keys),
+    "background_windows_matched": pairs["background_key"].nunique(),
+    "candidate_mean_FST_matched": pairs["candidate_MEAN_FST"].mean(),
+    "background_mean_FST_matched": pairs["background_MEAN_FST"].mean(),
+    "difference_candidate_minus_background": (pairs["candidate_MEAN_FST"] - pairs["background_MEAN_FST"]).mean(),
+    "mean_abs_SNP_count_difference": pairs["abs_snp_count_difference"].mean(),
+    "matching_rule": "same chromosome; nearest SNP count; no replacement",
+    "test_status": "descriptive only; no callable-base mask or valid block-aware p-value",
+}])
+
+# Save the full candidate set, the actual matched pairs, and the audited effect summary.
+contrast.to_csv(OUT / "week12_candidate_background_contrast.tsv", sep="\t", index=False)
+candidate.to_csv(OUT / "week12_candidate_windows.tsv", sep="\t", index=False)
+pairs.to_csv(OUT / "week12_matching_pairs.tsv", sep="\t", index=False)
+if unmatched_candidate_keys:
+    pd.DataFrame({"unmatched_candidate_key": unmatched_candidate_keys}).to_csv(
+        OUT / "week12_unmatched_candidates.tsv", sep="\t", index=False
+    )
+print(contrast.to_string(index=False))
+print(f"Matched {len(pairs)} of {len(candidate)} eligible candidate windows; {len(unmatched_candidate_keys)} unmatched.")
+```
+
+
+**What the code and output support:** This code reports the observed mean-FST contrast over the selected windows. Matching and LD dependence matter; the contrast is descriptive and cannot supply a significance claim.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-12.png" alt="Mean FST of 476 defence-associated and 476 matched background windows (0.046 versus 0.054). The observed contrast is opposite to the directional prediction.">
+<figcaption><strong>Figure 1.</strong> Mean FST of 476 defence-associated and 476 matched background windows (0.046 versus 0.054). The observed contrast is opposite to the directional prediction.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week12_matching_pairs.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_12.R week12_matching_pairs.tsv week12_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_12.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_12.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Increase or decrease the paired-line transparency and compare the candidate/background distributions. State the matched window count and avoid adding an unvalidated p-value.
+
+```r
+# Display matched candidate and background window FST values for the primary hypothesis.
+# Usage: Rscript plot_week_12.R week12_matching_pairs.tsv week12_matched_fst.png
+args <- commandArgs(trailingOnly = TRUE) # Read the matched-pair table and image path.
+if (length(args) != 2) stop("Supply matching-pairs TSV and output PNG paths.") # Require both files.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]], stringsAsFactors = FALSE) # Import the actual matched candidate/background pairs.
+stopifnot(all(c("candidate_MEAN_FST", "background_MEAN_FST", "candidate_key") %in% names(d))) # Confirm both estimates and pair key.
+l <- rbind(data.frame(pair=d$candidate_key, class="Candidate", FST=d$candidate_MEAN_FST), data.frame(pair=d$candidate_key, class="Matched background", FST=d$background_MEAN_FST)) # Preserve within-pair linkage while reshaping.
+p <- ggplot2::ggplot(l, ggplot2::aes(class, FST, group=pair)) + ggplot2::geom_line(alpha=.12, colour="grey45") + ggplot2::geom_boxplot(ggplot2::aes(fill=class), width=.5, outlier.size=.35, alpha=.75) + ggplot2::labs(x=NULL, y="Mean window FST (unitless; 10-kb windows)", title="Prespecified defence windows and matched background") + ggplot2::theme_classic() + ggplot2::theme(legend.position="none") # Show descriptive paired distributions; do not attach an unvalidated p-value.
+ggplot2::ggsave(args[[2]], p, width=7, height=5, dpi=180) # Save the primary descriptive contrast.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The candidate mean is lower than the matched-background mean by 0.008596. The directional prediction is not supported by this descriptive contrast.
+
+**Alternative explanation or limitation:** There is no callable-base mask or valid block-aware inferential test; greedy matching and linkage can affect the contrast. This result is not a significance test.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+## QBIO305 teaching references and worked examples
+
+These figures preserve the source presentation’s examples and reasoning. Historical or schematic panels are labelled separately from outputs generated by this week’s notebook; do not combine their values with the current analysis.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-06.png" alt="Genome-wide differentiation provides a reference for candidate regions and reflects shared population history and other evolutionary processes.">
+<figcaption><strong>Figure 2.</strong> Genome-wide differentiation provides a reference for candidate regions and reflects shared population history and other evolutionary processes.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/evidence-slide-08.png" alt="Worked example: mean FST is 0.098 in defence windows and 0.102 in the background (adjusted P = 0.324). These values belong to the separate worked example.">
+<figcaption><strong>Figure 3.</strong> Worked example: mean FST is 0.098 in defence windows and 0.102 in the background (adjusted P = 0.324). These values belong to the separate worked example.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-20.png" alt="Schematic comparison of candidate regions with the genomic background. The background accounts for genome-wide differentiation but is not a strictly neutral model.">
+<figcaption><strong>Figure 4.</strong> Schematic comparison of candidate regions with the genomic background. The background accounts for genome-wide differentiation but is not a strictly neutral model.</figcaption>
+</figure>
+
+## Earlier QBIO305 practical figures and R code
+
+These are **earlier QBIO305 practical reference outputs**, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.
+
+
+### Candidate-window FST distributions against empirical thresholds
+
+<figure class="qbio-reference-figure">
+<img src="figures/qbio305-part2/04_candidate_three_panel.png" alt="Worked example: candidate-window FST compared with the genomic distribution and its empirical percentile thresholds.">
+<figcaption><strong>Figure 5.</strong> Worked example: candidate-window FST compared with the genomic distribution and its empirical percentile thresholds.</figcaption>
+</figure>
+
+This original Part 2 reference figure has three panels. **A** shows kernel-density distributions of window mean SNP FST (unitless) for 10,499 background and 476 candidate windows; grey is background and purple is candidate, with genome-wide P95/P99 cutoffs shown as dotted/dashed vertical lines. **B** is a 35-bin count histogram for candidate windows, with genome-wide cutoffs in orange/red and candidate-only cutoffs as solid lines. **C** places candidate windows along cumulative TAIR10 position (Mb); each point is a 10-kb window mean, grey is below candidate P95, orange is P95–P99, and red is at or above P99. The panels describe ranking and threshold counts, not a significance test. This saved Part 2 figure has its original summary-table provenance and must not be conflated with the Week 12 matched-mean bar contrast; the plotting conventions are retained for teaching.
+
+
+**Observed pattern and inference:** Threshold exceedance is an outlier description. It does not provide a valid significance test unless spatial dependence and exchangeability are addressed.
+
+**Reproduction status:** Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.
+
+
+**Purpose and inputs:** This R source chunk from `QBio305_Project_Part2.qmd` produces the earlier-practical figure or statistic family for Candidate-window FST distributions against empirical thresholds. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.
+
+**Original practical R code** (not the executable source for this week’s Colab notebook):
+
+```r
+#| label: candidate-three-panel
+#| fig-width: 16
+#| fig-height: 11
+
+# ============================================================
+# Figure 2: Candidate versus background FST distributions
+#
+# Panel A: Candidate and non-candidate density distributions
+# Panel B: Genome-wide versus candidate-only cutoffs
+# Panel C: Within-candidate empirical FST outliers
+#
+# All panels use the same validated window-level FST data.
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 1. Prepare candidate and background window datasets
+# ------------------------------------------------------------
+
+# Retain the original Region and wc objects because
+# subsequent tutorial sections also use them.
+
+w$Region <- ifelse(
+  w$Candidate,
+  "Candidate",
+  "Background"
+)
+
+wc <- w[
+  w$Candidate, ,
+  drop = FALSE
+]
+
+wb <- w[
+  !w$Candidate, ,
+  drop = FALSE
+]
+
+stopifnot(
+  nrow(wc) >= 2L,
+  nrow(wb) >= 2L,
+  nrow(wc) + nrow(wb) == nrow(w)
+)
+
+
+# ------------------------------------------------------------
+# 2. Calculate descriptive differences between regions
+# ------------------------------------------------------------
+
+candidate_mean_fst <- mean(wc$FST)
+
+background_mean_fst <- mean(wb$FST)
+
+delta_mean_fst <- candidate_mean_fst -
+  background_mean_fst
+
+candidate_median_fst <- median(wc$FST)
+
+background_median_fst <- median(wb$FST)
+
+cat("\n===== CANDIDATE VS BACKGROUND FST =====\n")
+
+cat("Candidate windows:", nrow(wc), "\n")
+cat("Background windows:", nrow(wb), "\n")
+
+cat(
+  "Candidate mean FST:",
+  candidate_mean_fst,
+  "\n"
+)
+
+cat(
+  "Background mean FST:",
+  background_mean_fst,
+  "\n"
+)
+
+cat(
+  "Candidate minus background mean FST:",
+  format(delta_mean_fst, scientific = TRUE, digits = 4),
+  "\n"
+)
+
+
+# ------------------------------------------------------------
+# 3. Define a compact theme for the three-panel figure
+# ------------------------------------------------------------
+
+fst_panel_theme <- fst_theme +
+  theme(
+    plot.title = element_text(size = 14, face = "bold"),
+    plot.subtitle = element_text(size = 10.5, colour = "grey25"),
+    axis.title = element_text(size = 11),
+    axis.text = element_text(size = 10),
+    legend.title = element_text(size = 10, face = "bold"),
+    legend.text = element_text(size = 10),
+    legend.box = "vertical",
+    legend.key.width = grid::unit(1.6, "cm"),
+    legend.key.height = grid::unit(0.45, "cm"),
+    legend.spacing.y = grid::unit(0.12, "cm"),
+    legend.margin = margin(0, 0, 0, 0),
+    legend.box.spacing = grid::unit(0.15, "cm"),
+    plot.caption = element_text(size = 9.5, hjust = 0),
+    plot.margin = margin(12, 15, 10, 12)
+  )
+
+
+# ============================================================
+# PANEL A
+# Compare candidate and background FST distributions
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 4. Calculate a shared kernel density bandwidth
+# ------------------------------------------------------------
+
+# Use the same bandwidth for both distributions.
+#
+# If separate bandwidths are estimated automatically,
+# differences in sample size can affect the apparent
+# smoothness of the density curves.
+#
+# A common bandwidth makes the comparison more consistent.
+
+density_ok <-
+
+  length(unique(wc$FST)) >= 2L &&
+
+  length(unique(wb$FST)) >= 2L
+
+
+if (density_ok) {
+
+  common_bw <- stats::bw.nrd0(
+    w$FST
+  )
+
+  density_ok <-
+
+    is.finite(common_bw) &&
+
+    common_bw > 0
+}
+
+
+# Use an empirical cumulative distribution if density
+# estimation is not appropriate.
+
+if (density_ok) {
+
+  cat(
+    "Shared density bandwidth:",
+    common_bw,
+    "\n"
+  )
+
+} else {
+
+  message(
+    "Insufficient FST variation for density estimation. ",
+    "Displaying empirical cumulative distributions instead."
+  )
+}
+
+
+# ------------------------------------------------------------
+# 5. Define background and candidate percentile lines
+# ------------------------------------------------------------
+
+# For Panel A:
+#
+# Black lines  : non-candidate background percentiles
+# Purple lines : candidate-only percentiles
+#
+# Dotted lines : P95
+# Dashed lines : P99
+
+density_cutoffs <- data.frame(
+
+  FST = c(
+    unname(q_background),
+    unname(q_candidate)
+  ),
+
+  Region = rep(
+    c("Background", "Candidate"),
+    each = 2
+  ),
+
+  Percentile = rep(
+    c("P95", "P99"),
+    times = 2
+  )
+)
+
+density_colours <- c(
+  "Background" = background_colour,
+  "Candidate" = candidate_colour
+)
+
+
+# ------------------------------------------------------------
+# 6. Generate Panel A
+# ------------------------------------------------------------
+
+p_density <- ggplot(w, aes(x = FST, colour = Region)) +
+  (
+    if (density_ok) {
+      geom_density(bw = common_bw, linewidth = 1.1,
+                   key_glyph = ggplot2::draw_key_path)
+    } else {
+      stat_ecdf(linewidth = 1.1, key_glyph = ggplot2::draw_key_path)
+    }
+  ) +
+  # The same cutoff positions and line types as in the original panel.
+  # Horizontal legend keys make dotted and dashed lines distinguishable.
+  geom_vline(
+    data = density_cutoffs,
+    aes(xintercept = FST, colour = Region, linetype = Percentile),
+    linewidth = 0.65,
+    show.legend = c(colour = FALSE, linetype = TRUE),
+    key_glyph = ggplot2::draw_key_path
+  ) +
+  scale_colour_manual(
+    name = "Windows",
+    values = density_colours,
+    breaks = c("Background", "Candidate"),
+    labels = c("Non-candidate background", "Candidate regions")
+  ) +
+  scale_linetype_manual(
+    name = "Cutoff",
+    values = c("P95" = "dotted", "P99" = "dashed"),
+    breaks = c("P95", "P99")
+  ) +
+  guides(
+    colour = guide_legend(order = 1, nrow = 1,
+                          override.aes = list(linetype = "solid", linewidth = 1.1)),
+    linetype = guide_legend(order = 2, nrow = 1,
+                            override.aes = list(colour = "grey25", linewidth = 1.1))
+  ) +
+  labs(
+    title = "A. Candidate versus non-candidate windows",
+    subtitle = sprintf(
+      "Background n = %s | Candidate n = %s\nMean FST difference (candidate - background) = %.3e",
+      format(nrow(wb), big.mark = ","),
+      format(nrow(wc), big.mark = ","),
+      delta_mean_fst
+    ),
+    x = fst_axis,
+    y = if (density_ok) "Density" else "Cumulative proportion",
+    caption = paste0(
+      sprintf("Background: P95 = %.4f | P99 = %.4f\nCandidate: P95 = %.4f | P99 = %.4f",
+              q_background[1], q_background[2], q_candidate[1], q_candidate[2]),
+      if (density_ok) "\nBoth density curves use the same bandwidth." else ""
+    )
+  ) +
+  fst_panel_theme
+
+
+# ============================================================
+# PANEL B
+# Compare genome-wide and candidate-only thresholds
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 7. Prepare percentile thresholds for the histogram
+# ------------------------------------------------------------
+
+# The histogram contains candidate windows only.
+#
+# Four vertical reference lines are displayed:
+#
+# Orange dashed : genome-wide P95
+# Orange solid  : candidate-only P95
+# Red dashed    : genome-wide P99
+# Red solid     : candidate-only P99
+
+lines_df <- data.frame(
+
+  FST = c(
+    unname(q_genome),
+    unname(q_candidate)
+  ),
+
+  Reference = factor(
+
+    rep(
+      c("Genome pooled", "Candidate only"),
+      each = 2
+    ),
+
+    levels = c(
+      "Genome pooled",
+      "Candidate only"
+    )
+  ),
+
+  Percentile = factor(
+
+    rep(
+      c("P95", "P99"),
+      times = 2
+    ),
+
+    levels = c(
+      "P95",
+      "P99"
+    )
+  )
+)
+
+
+# Explicitly assign colours using unname() to avoid
+# unintended compound names in the colour vector.
+
+percentile_colours <- c(
+
+  "P95" = unname(
+    tail_cols["95th percentile"]
+  ),
+
+  "P99" = unname(
+    tail_cols["99th percentile"]
+  )
+)
+
+
+# ------------------------------------------------------------
+# 8. Generate Panel B
+# ------------------------------------------------------------
+
+# Construct a display-only legend with four actual line styles.
+# Unlike the original separate colour and linetype legends, each key
+# now shows the corresponding threshold colour, reference and value.
+threshold_keys <- c("Genome pooled P95", "Genome pooled P99",
+                    "Candidate only P95", "Candidate only P99")
+lines_df$Threshold_key <- factor(
+  paste(lines_df$Reference, lines_df$Percentile), levels = threshold_keys
+)
+stopifnot(!anyNA(lines_df$Threshold_key))
+threshold_labels <- setNames(
+  sprintf("%s = %.4f", c("Genome P95", "Genome P99", "Candidate P95", "Candidate P99"),
+          c(unname(q_genome), unname(q_candidate))),
+  threshold_keys
+)
+threshold_colours <- setNames(rep(unname(percentile_colours[c("P95", "P99")]), 2),
+                             threshold_keys)
+threshold_types <- setNames(c("dashed", "dashed", "solid", "solid"), threshold_keys)
+
+p_hist <- ggplot(wc, aes(x = FST)) +
+  geom_histogram(
+    bins = 35,
+    fill = "#ADD4E0",
+    colour = "#708890",
+    linewidth = 0.35
+  ) +
+  geom_vline(
+    data = lines_df,
+    aes(xintercept = FST, colour = Threshold_key, linetype = Threshold_key),
+    linewidth = 1.0,
+    key_glyph = ggplot2::draw_key_path
+  ) +
+  # Identical scale titles, breaks and labels combine these two
+  # aesthetics into one legend showing the actual coloured lines.
+  scale_colour_manual(
+    name = "Cutoff", values = threshold_colours,
+    breaks = threshold_keys, labels = unname(threshold_labels[threshold_keys])
+  ) +
+  scale_linetype_manual(
+    name = "Cutoff", values = threshold_types,
+    breaks = threshold_keys, labels = unname(threshold_labels[threshold_keys])
+  ) +
+  guides(
+    colour = guide_legend(nrow = 2, byrow = TRUE, order = 1),
+    linetype = guide_legend(nrow = 2, byrow = TRUE, order = 1)
+  ) +
+  labs(
+    title = "B. Genome-wide versus candidate-only cutoffs",
+    subtitle = paste0(candidate_description, " | ",
+                      format(nrow(wc), big.mark = ","), " candidate windows"),
+    x = fst_axis,
+    y = "Number of windows",
+    caption = paste0(
+      "Dashed: all eligible genome-wide windows (including candidates).\n",
+      "Solid: candidate windows only. Orange: P95; red: P99.\n",
+      "The histogram itself contains candidate windows only."
+    )
+  ) +
+  fst_panel_theme
+
+
+# ============================================================
+# PANEL C
+# Identify highly differentiated candidate windows
+# ============================================================
+
+
+# ------------------------------------------------------------
+# 9. Count within-candidate empirical outliers
+# ------------------------------------------------------------
+
+within_candidate_n95 <- sum(
+
+  wc$FST >= q_candidate[1]
+)
+
+within_candidate_n99 <- sum(
+
+  wc$FST >= q_candidate[2]
+)
+
+cat("\n===== WITHIN-CANDIDATE FST TAILS =====\n")
+
+cat("Candidate P95:", q_candidate[1], "\n")
+
+cat("Candidate P99:", q_candidate[2], "\n")
+
+cat(
+  "Candidate windows at or above candidate P95:",
+  within_candidate_n95,
+  "\n"
+)
+
+cat(
+  "Candidate windows at or above candidate P99:",
+  within_candidate_n99,
+  "\n"
+)
+
+
+# ------------------------------------------------------------
+# 10. Generate Panel C
+# ------------------------------------------------------------
+
+# IMPORTANT:
+# The colours in this panel are based on candidate-only
+# thresholds, not genome-wide thresholds.
+#
+# These identify the most differentiated windows relative
+# to other candidate windows.
+
+# Display-only counts for the three existing, mutually exclusive categories.
+within_counts <- c(nrow(wc) - within_candidate_n95,
+                   within_candidate_n95 - within_candidate_n99,
+                   within_candidate_n99)
+within_labels <- setNames(
+  sprintf("%s (n = %s)", unname(tail_labels[names(tail_cols)]),
+          format(within_counts, big.mark = ",", trim = TRUE)),
+  names(tail_cols)
+)
+
+p_within <- ggplot(
+  wc %>% dplyr::arrange(Candidate_tail),
+  aes(x = pos_mb, y = FST, colour = Candidate_tail)
+) +
+  genome_boundaries() +
+  geom_point(size = 1.8, alpha = 0.9) +
+  cutoff_lines(q_candidate) +
+  # Same blue dashed mean line as mean_line(wc$FST), now with a legend key.
+  geom_hline(
+    data = data.frame(FST = candidate_mean_fst, Statistic = "Candidate mean"),
+    aes(yintercept = FST, linetype = Statistic),
+    colour = mean_colour, linewidth = 0.65,
+    key_glyph = ggplot2::draw_key_path
+  ) +
+  genome_axis() +
+  scale_colour_manual(
+    name = "Candidate-only rank",
+    values = tail_cols, labels = within_labels,
+    breaks = names(tail_cols), drop = FALSE
+  ) +
+  scale_linetype_manual(
+    name = NULL,
+    values = c("Candidate mean" = "dashed"),
+    breaks = "Candidate mean",
+    labels = sprintf("Candidate mean = %.4f", candidate_mean_fst)
+  ) +
+  guides(
+    colour = guide_legend(order = 1, nrow = 1,
+                          override.aes = list(size = 3, alpha = 1)),
+    linetype = guide_legend(order = 2, nrow = 1)
+  ) +
+  labs(
+    title = "C. Most differentiated windows within candidate regions",
+    subtitle = paste0(candidate_description, " | ",
+                      format(nrow(wc), big.mark = ","), " eligible candidate windows"),
+    x = genomic_axis_label,
+    y = fst_axis,
+    caption = paste0(
+      sprintf("Candidate-only P95 = %.4f (orange dashed); P99 = %.4f (red dashed).",
+              q_candidate[1], q_candidate[2]),
+      "\nRanks are relative to candidate windows only, not to the entire genome.",
+      "\nEmpirical percentile thresholds are descriptive, not significance tests."
+    )
+  ) +
+  fst_panel_theme
+
+
+# ------------------------------------------------------------
+# 11. Combine Panels A, B and C
+# ------------------------------------------------------------
+
+# Layout:
+#
+# +----------------------+----------------------+
+# | A. Density           | B. Histogram         |
+# +----------------------+----------------------+
+# | C. Candidate-only genomic FST scan          |
+# +---------------------------------------------+
+
+if (!requireNamespace("gridExtra", quietly = TRUE)) {
+
+  stop(
+    "The gridExtra package is missing. Contact the instructor."
+  )
+}
+
+p_panel <- gridExtra::arrangeGrob(
+
+  p_density,
+
+  p_hist,
+
+  p_within,
+
+  layout_matrix = rbind(
+
+    c(1, 2),
+
+    c(3, 3)
+  ),
+
+  heights = c(
+    1.15,
+    1
+  )
+)
+
+
+# ------------------------------------------------------------
+# 12. Display the combined figure
+# ------------------------------------------------------------
+
+grid::grid.newpage()
+
+grid::grid.draw(p_panel)
+
+
+# ------------------------------------------------------------
+# 13. Save the combined figure
+# ------------------------------------------------------------
+
+ggsave(
+
+  filename = file.path(
+    OUT,
+    "04_candidate_three_panel.png"
+  ),
+
+  plot = p_panel,
+
+  width = 16,
+
+  height = 11,
+
+  dpi = 300,
+
+  bg = "white"
+)
+
+ggsave(
+
+  filename = file.path(
+    OUT,
+    "04_candidate_three_panel.pdf"
+  ),
+
+  plot = p_panel,
+
+  width = 16,
+
+  height = 11,
+  device = if (capabilities("cairo")) grDevices::cairo_pdf else grDevices::pdf
+)
+
+
+# ------------------------------------------------------------
+# 14. Save each panel separately
+# ------------------------------------------------------------
+
+# Individual figures may be useful for presentations
+# and student project reports.
+
+individual_panels <- list(
+
+  density = p_density,
+
+  hist = p_hist,
+
+  within = p_within
+)
+
+for (nm in names(individual_panels)) {
+
+  panel_width <- if (nm == "within") {
+    14
+  } else {
+    9
+  }
+
+  ggsave(
+
+    filename = file.path(
+      OUT,
+      paste0("04_", nm, ".png")
+    ),
+
+    plot = individual_panels[[nm]],
+
+    width = panel_width,
+
+    height = 6,
+
+    dpi = 300,
+
+    bg = "white"
+  )
+
+  ggsave(
+
+    filename = file.path(
+      OUT,
+      paste0("04_", nm, ".pdf")
+    ),
+
+    plot = individual_panels[[nm]],
+
+    width = panel_width,
+
+    height = 6,
+    device = if (capabilities("cairo")) grDevices::cairo_pdf else grDevices::pdf
+  )
+}
+
+cat(
+  "\nFigure 2 and its individual panels were saved to:\n",
+  OUT,
+  "\n"
+)
+```
+
+**After this code:** The saved earlier-practical output is the historical figure above. Its axes, groups and defensible interpretation are stated in the caption and paragraph; it is not a result generated by this week’s notebook. The separately displayed notebook code remains the executable Colab implementation.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Check assembly and coordinate conventions; define overlap/background before outcome inspection.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['vcftools=0.1.17', 'bcftools=1.23.1', 'bedtools=2.31.1']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz', 'population_vcf/pop1.txt', 'population_vcf/At_defense_only.bed']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** This inspects the supplied 80-accession population VCF, never the four-read track.
+
+```python
+# Validate VCF sample names and basic site count using BCFtools.
+# This inspects the supplied 80-accession population VCF, never the four-read track.
+# Set vcf_candidates from the stated inputs and parameters.
+vcf_candidates = list((DATA / "population_vcf").glob("*80SwEs.vcf.recode.vcf.gz"))
+# Validate this input or result condition before proceeding.
+assert len(vcf_candidates) == 1, f"Expected one population VCF; found {len(vcf_candidates)}"
+# Set vcf from the stated inputs and parameters.
+vcf = vcf_candidates[0]
+# Process each `args` from the displayed collection.
+# A VCF index is a small derived sidecar; rebuild it from the verified VCF if it was not downloaded.
+vcf_index_paths = [Path(str(vcf) + ".csi"), Path(str(vcf) + ".tbi")]
+if not any(path.is_file() for path in vcf_index_paths):
+    subprocess.run(["bcftools", "index", "-f", str(vcf)], check=True)
+for args in [["view", "-h", str(vcf)], ["index", "-n", str(vcf)]]:
+    # Set run from the stated inputs and parameters.
+    run = subprocess.run(["bcftools", *args], capture_output=True, text=True)
+    # Choose the appropriate branch using the stated condition.
+    if run.returncode: raise RuntimeError(run.stderr)
+    # Choose the appropriate branch using the stated condition.
+    if args[0] == "index": print("Indexed records:", run.stdout.strip())
+    else:
+        # Set header from the stated inputs and parameters.
+        header = next(line for line in run.stdout.splitlines() if line.startswith("#CHROM"))
+        # Set sample_names from the stated inputs and parameters.
+        sample_names = header.split("\t")[9:]
+        # Report the validated value or result for the learner to inspect.
+        print("VCF sample count:", len(sample_names))
+        # Validate this input or result condition before proceeding.
+        assert len(sample_names) == 80
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Use week 11 FST windows, from this run or the saved local checkpoint.
+
+```python
+# Compare every defence candidate window with a distinct same-chromosome background window of similar SNP count.
+import io
+import subprocess
+import pandas as pd
+
+# Read the Week 11 VCFtools 10 kb windows; keep only windows with finite mean FST values.
+fst_file = OUT / "week11_10kb.windowed.weir.fst"
+if not fst_file.is_file():
+    # Independent weekly participation can provide the shared Week 11 FST table from the checkpoint manifest.
+    checkpoint_candidates = [Path("checkpoints/week11/week11_10kb.windowed.weir.fst")]
+    fst_file = next((path for path in checkpoint_candidates if path.is_file()), fst_file)
+if not fst_file.is_file():
+    raise FileNotFoundError("Run Week 11 sequentially or place the SHA-256-verified week11_10kb.windowed.weir.fst in checkpoints/week11/.")
+# Verify the reused Week 11 window table by its shared filename, size, and SHA-256.
+verify_manifest_file(fst_file, "checkpoints/week11/week11_10kb.windowed.weir.fst")
+
+windows = pd.read_csv(fst_file, sep="\t").dropna(subset=["MEAN_FST"]).copy()
+
+# Convert VCFtools 1-based inclusive coordinates to BED 0-based half-open coordinates for overlap.
+background_bed = OUT / "week12_fst_windows.bed"
+windows.assign(start0=windows["BIN_START"] - 1, end0=windows["BIN_END"])[
+    ["CHROM", "start0", "end0", "N_VARIANTS", "WEIGHTED_FST", "MEAN_FST"]
+].to_csv(background_bed, sep="\t", header=False, index=False)
+defense_bed = DATA / "population_vcf/At_defense_only.bed"
+
+# Use BEDTools -u to retain each window once even if it overlaps multiple defence intervals.
+intersect = subprocess.run(
+    ["bedtools", "intersect", "-a", str(background_bed), "-b", str(defense_bed), "-wa", "-u"],
+    capture_output=True, text=True, check=True,
+)
+candidate = pd.read_csv(
+    io.StringIO(intersect.stdout), sep="\t", header=None,
+    names=["CHROM", "start0", "end0", "N_VARIANTS", "WEIGHTED_FST", "MEAN_FST"],
+).dropna(subset=["MEAN_FST"]).copy()
+windows["key"] = windows["CHROM"].astype(str) + ":" + windows["BIN_START"].astype(str)
+candidate["key"] = candidate["CHROM"].astype(str) + ":" + (candidate["start0"] + 1).astype(int).astype(str)
+candidate_keys = set(candidate["key"])
+used_background_keys = set()
+matched_pairs = []
+unmatched_candidate_keys = []
+
+# Greedy matching is deterministic: same chromosome, closest SNP count, one control per candidate, no reuse.
+for candidate_row in candidate.sort_values(["CHROM", "start0", "key"]).itertuples(index=False):
+    available = windows[
+        (windows["CHROM"].astype(str) == str(candidate_row.CHROM))
+        & (~windows["key"].isin(candidate_keys))
+        & (~windows["key"].isin(used_background_keys))
+    ].copy()
+    if available.empty:
+        unmatched_candidate_keys.append(candidate_row.key)
+        continue
+    available["abs_snp_count_difference"] = (available["N_VARIANTS"] - candidate_row.N_VARIANTS).abs()
+    background_row = available.sort_values(["abs_snp_count_difference", "BIN_START", "key"]).iloc[0]
+    used_background_keys.add(background_row["key"])
+    matched_pairs.append({
+        "candidate_key": candidate_row.key,
+        "candidate_CHROM": candidate_row.CHROM,
+        "candidate_BIN_START": candidate_row.start0 + 1,
+        "candidate_BIN_END": candidate_row.end0,
+        "candidate_N_VARIANTS": candidate_row.N_VARIANTS,
+        "candidate_MEAN_FST": candidate_row.MEAN_FST,
+        "background_key": background_row["key"],
+        "background_BIN_START": background_row["BIN_START"],
+        "background_BIN_END": background_row["BIN_END"],
+        "background_N_VARIANTS": background_row["N_VARIANTS"],
+        "background_MEAN_FST": background_row["MEAN_FST"],
+        "abs_snp_count_difference": background_row["abs_snp_count_difference"],
+    })
+
+# Base the descriptive effect on the candidate and control windows that are actually paired.
+pairs = pd.DataFrame(matched_pairs)
+if pairs.empty:
+    raise ValueError("No candidate windows could be matched to eligible background windows.")
+contrast = pd.DataFrame([{
+    "candidate_windows_eligible": len(candidate),
+    "candidate_windows_matched": len(pairs),
+    "candidate_windows_unmatched": len(unmatched_candidate_keys),
+    "background_windows_matched": pairs["background_key"].nunique(),
+    "candidate_mean_FST_matched": pairs["candidate_MEAN_FST"].mean(),
+    "background_mean_FST_matched": pairs["background_MEAN_FST"].mean(),
+    "difference_candidate_minus_background": (pairs["candidate_MEAN_FST"] - pairs["background_MEAN_FST"]).mean(),
+    "mean_abs_SNP_count_difference": pairs["abs_snp_count_difference"].mean(),
+    "matching_rule": "same chromosome; nearest SNP count; no replacement",
+    "test_status": "descriptive only; no callable-base mask or valid block-aware p-value",
+}])
+
+# Save the full candidate set, the actual matched pairs, and the audited effect summary.
+contrast.to_csv(OUT / "week12_candidate_background_contrast.tsv", sep="\t", index=False)
+candidate.to_csv(OUT / "week12_candidate_windows.tsv", sep="\t", index=False)
+pairs.to_csv(OUT / "week12_matching_pairs.tsv", sep="\t", index=False)
+if unmatched_candidate_keys:
+    pd.DataFrame({"unmatched_candidate_key": unmatched_candidate_keys}).to_csv(
+        OUT / "week12_unmatched_candidates.tsv", sep="\t", index=False
+    )
+print(contrast.to_string(index=False))
+print(f"Matched {len(pairs)} of {len(candidate)} eligible candidate windows; {len(unmatched_candidate_keys)} unmatched.")
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+**Reusable checkpoint:** Sequential runs use Week 11’s `outputs/week11_10kb.windowed.weir.fst`. A standalone Week 12 can place the same SHA-256-pinned table at `checkpoints/week11/week11_10kb.windowed.weir.fst`. Public download is not enabled until the release URL and redistribution status are verified.
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><span>At_defense_only.bed</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_12.ipynb" download>Download week 12 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How sensitive is the descriptive candidate/background contrast to SNP-count matching tolerance?
+
+**Prediction before analysis.** Predict whether allowing less similar SNP counts changes the candidate-minus-background descriptive difference or the number of usable pairs.
+
+**Inputs and checkpoints.** Week 12 matching-pair table, candidate BED windows, background FST windows; no valid real-data p-value is available.
+
+**Parameters to change.** maximum SNP-count difference 0/5/20; same chromosome and no replacement. Run the baseline and the stated alternative in separate `outputs/challenge_week12/` files; do not overwrite validated results.
+
+### Steps
+
+1. Verify candidate/control definitions and same-chromosome matching.
+2. Compare pair subsets at absolute SNP-count tolerances 0, 5 and
+20. 3. Report matched counts and mean difference.
+4. Do not call this a significance test.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `matching_tolerance_sensitivity.tsv` and `matching_tolerance_sensitivity.png` in `outputs/challenge_week12/`.
+
+Validation and troubleshooting: Check each candidate has at most one control and inspect unmatched rows. The current design has no callable-base/LD-aware exchangeability basis; report only descriptive contrasts.
+
+### Interpret the evidence
+
+Does effect direction/magnitude persist? Which covariates beyond SNP count could affect comparability?
+
+### Progressive hints
+
+1. Hint 1: match eligibility and tested pairs are different counts.
+2. Hint 2: sensitivity is not a null test.
+
+### Advanced investigation
+
+Propose a chromosome/LD-block matched design and list required callability inputs; do not manufacture a p-value.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit matching rules, sensitivity table, interpretation, alternative explanation and explicit inferential boundary. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Test descriptive matching sensitivity by restricting pairs to progressively wider SNP-count differences.
+import pandas as pd
+challenge_dir=OUT/"challenge_week12"; challenge_dir.mkdir(parents=True,exist_ok=True)
+pairs=pd.read_csv(OUT/"week12_matching_pairs.tsv",sep="\t")
+required={"candidate_MEAN_FST","background_MEAN_FST","abs_snp_count_difference"}
+if not required.issubset(pairs): raise ValueError(f"Matching pairs need columns: {sorted(required)}")
+rows=[]
+for tolerance in (0,5,20):
+    selected=pairs[pairs.abs_snp_count_difference<=tolerance]
+    rows.append({"max_SNP_count_difference":tolerance,"matched_pairs":len(selected),"candidate_mean_FST":selected.candidate_MEAN_FST.mean(),"background_mean_FST":selected.background_MEAN_FST.mean(),"difference":(selected.candidate_MEAN_FST-selected.background_MEAN_FST).mean()})
+result=pd.DataFrame(rows); result.to_csv(challenge_dir/"matching_tolerance_sensitivity.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,ax=plt.subplots(figsize=(6,4)); ax.bar(result.max_SNP_count_difference.astype(str),result.difference,color="#567e60")
+ax.axhline(0,color="#444",linewidth=1); ax.set(xlabel="Maximum SNP-count difference allowed",ylabel="Mean candidate minus background FST",title="Descriptive matching sensitivity")
+fig.tight_layout(); fig.savefig(challenge_dir/"matching_tolerance_sensitivity.png",dpi=160); plt.close(fig); print(result)
+```

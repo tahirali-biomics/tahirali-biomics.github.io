@@ -1,0 +1,493 @@
+---
+pagetitle: "Week 01 · Plant Genomics in Practice"
+description: "Week 01: What ecological contrast is actually sampled?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">January · Weeks 1–4 · Week 01</div>
+<h1 id="week-title">What ecological contrast is actually sampled?</h1>
+<p class="lead">Compare observed climate at the 80 VCF accessions; country labels are not climate measurements.</p>
+<div class="tag-row"><span class="tag">Climate and metadata</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_01.ipynb" download>Download week 01 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will extract the sampled ESP/SWE climate contrast, state a directional prediction in measured units, and explain why climate differences alone cannot establish adaptation.
+
+## Biological question
+
+**Question:** What ecological contrast is actually sampled?
+
+**Working hypothesis/prediction:** Because the ESP accessions lie farther south than the SWE accessions, predict higher annual mean temperature at ESP sites; precipitation may overlap and is not assigned a directional prediction.
+
+**Null or capability check:** Use this prediction only at the analysis level supported by the recorded inputs; do not infer a site-level mechanism from a sample or window summary.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** Because the groups have contrasting postglacial histories, population history and environmental context may shape variation genome-wide. The primary biological hypothesis predicts higher mean FST in preselected defence-gene windows than in comparable background windows; accessions and candidate genes must be defined before examining outliers.
+
+**Analysis and observed evidence:** Climate/coordinates and sample metadata are contextual evidence only; the verified local summaries show contrasting climate distributions. No genotype–climate association was fitted.
+
+**Interpretation and scientific inference:** This motivates, but does not test, the primary genomic hypothesis; the climate figure cannot establish adaptation.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 8
+
+**Purpose and inputs:** Read the supplied climate summary: one row per sampled accession. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Read the supplied climate summary: one row per sampled accession.
+# Load the software modules required by this chunk.
+import pandas as pd
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set climate_file from the stated inputs and parameters.
+climate_file = DATA / "climate/climate_data_summary.csv"
+# Set climate from the stated inputs and parameters.
+climate = pd.read_csv(climate_file)
+# Set required from the stated inputs and parameters.
+required = {"pop", "sample", "lon", "lat", "Annual_Temp_C", "Annual_Precip_mm"}
+# Validate this input or result condition before proceeding.
+assert required.issubset(climate.columns), f"Missing columns: {required-set(climate.columns)}"
+# Report the validated value or result for the learner to inspect.
+print(climate.groupby("pop").agg(n=("sample", "nunique"), mean_temp_C=("Annual_Temp_C", "mean"), mean_precip_mm=("Annual_Precip_mm", "mean")))
+# Set ax from the stated inputs and parameters.
+ax = climate.boxplot(column="Annual_Temp_C", by="pop")  # Compare sampled distributions, not countries as uniform climates.
+# Call `ax.set_ylabel` with the arguments shown to complete this analysis step.
+ax.set_ylabel("Annual temperature (°C)")
+# Call `ax.set_title` with the arguments shown to complete this analysis step.
+ax.set_title("WorldClim-derived values at sampled accessions")
+# Call `plt.suptitle` with the arguments shown to complete this analysis step.
+plt.suptitle("")
+# Call `plt.tight_layout` with the arguments shown to complete this analysis step.
+plt.tight_layout()
+# Call `plt.savefig` with the arguments shown to complete this analysis step.
+plt.savefig(OUT / "week01_annual_temperature.png", dpi=160)
+# Call `climate.to_csv` with the arguments shown to complete this analysis step.
+climate.to_csv(OUT / "week01_climate_rows.csv", index=False)
+```
+
+
+**What the code and output support:** The Python cells summarize accession-level climate and draw the temperature/precipitation comparison and locations. These are environmental observations; they do not establish adaptation.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-01.png" alt="Annual mean temperature (°C) and precipitation (mm) for 40 Spanish and 40 Swedish accessions. Spanish sites are generally warmer, while precipitation overlaps.">
+<figcaption><strong>Figure 1.</strong> Annual mean temperature (°C) and precipitation (mm) for 40 Spanish and 40 Swedish accessions. Spanish sites are generally warmer, while precipitation overlaps.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>week01_climate_rows.csv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_01.R week01_climate_rows.csv week01_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_01.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_01.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Vary point transparency and the temperature axis limits. Explain whether the sampled ESP–SWE separation is easier to see and keep the plotted units unchanged.
+
+```r
+# Plot the measured climate context for each sampled accession.
+# Usage: Rscript plot_week_01.R week01_climate_rows.csv week01_climate.png
+args <- commandArgs(trailingOnly = TRUE) # Read the input table and output image supplied on the command line.
+if (length(args) != 2) stop("Supply climate CSV and output PNG paths.") # Require explicit files so the script works from any directory.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check the only external plotting dependency.
+d <- read.csv(args[[1]], stringsAsFactors = FALSE) # Import the notebook's one-row-per-accession climate table.
+stopifnot(all(c("sample", "pop", "Annual_Temp_C", "Annual_Precip_mm") %in% names(d))) # Confirm the plotted measures and group labels exist.
+p <- ggplot2::ggplot(d, ggplot2::aes(Annual_Temp_C, Annual_Precip_mm, colour = pop)) + ggplot2::geom_point(size = 2.4, alpha = .8) + ggplot2::labs(x = "Annual mean temperature (°C)", y = "Annual precipitation (mm)", colour = "Population", title = "Climate at sampled accessions") + ggplot2::theme_classic() # Map each accession to its two climate values and population.
+ggplot2::ggsave(args[[2]], p, width = 7, height = 5, dpi = 180) # Save a portable PNG for the research note.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** ESP accessions occupy warmer values overall, while precipitation overlaps broadly and includes a high ESP value. This supports a sampled climate contrast, not a genotype–environment association.
+
+**Alternative explanation or limitation:** Climate rasters, coordinate precision, repeated locations, and population relatedness can affect the contrast; country/population labels do not establish adaptation.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+
+## Climate teaching references
+
+The remaining historical panels show climate layers and an observation-to-prediction scaffold. They are teaching examples, not current notebook results.
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-05.png" alt="Elevation and precipitation maps illustrate how sampling sites span different environments.">
+<figcaption><strong>Figure 2.</strong> Elevation and precipitation maps illustrate how sampling sites span different environments.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-06.png" alt="Explore accession locations against a selected climate layer to identify environmental contrasts.">
+<figcaption><strong>Figure 3.</strong> Explore accession locations against a selected climate layer to identify environmental contrasts.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-07.png" alt="Use climate-variable correlations to identify variables that may provide overlapping information.">
+<figcaption><strong>Figure 4.</strong> Use climate-variable correlations to identify variables that may provide overlapping information.</figcaption>
+</figure>
+
+<figure class="reference-teaching-figure">
+<img src="figures/reference/intro-slide-08.png" alt="From a climate observation to a biological question, hypothesis and testable genomic prediction.">
+<figcaption><strong>Figure 5.</strong> From a climate observation to a biological question, hypothesis and testable genomic prediction.</figcaption>
+</figure>
+
+## Explore climate and accession data
+
+Use the [Arabidopsis 1001 Genomes Climate Explorer](https://tahirali-biomics2.shinyapps.io/arabidopsis-1001-climate/) to inspect accession locations and climate layers. Use the [Climate Data Explorer](https://tahirali-biomics2.shinyapps.io/climate-explorer-app/) to map uploaded sample coordinates, inspect bioclimatic variables and compare climate covariation. These direct Shiny app destinations are recorded in the existing website QMD sources; live reachability could not be verified in this environment. Record the climate variable, unit, layer/version and accession IDs you use.
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Map sampled sites and summarise annual temperature and precipitation; compare a second climate variable.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['climate/climate_data_summary.csv']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Read the supplied climate summary: one row per sampled accession.
+
+```python
+# Read the supplied climate summary: one row per sampled accession.
+# Load the software modules required by this chunk.
+import pandas as pd
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Set climate_file from the stated inputs and parameters.
+climate_file = DATA / "climate/climate_data_summary.csv"
+# Set climate from the stated inputs and parameters.
+climate = pd.read_csv(climate_file)
+# Set required from the stated inputs and parameters.
+required = {"pop", "sample", "lon", "lat", "Annual_Temp_C", "Annual_Precip_mm"}
+# Validate this input or result condition before proceeding.
+assert required.issubset(climate.columns), f"Missing columns: {required-set(climate.columns)}"
+# Report the validated value or result for the learner to inspect.
+print(climate.groupby("pop").agg(n=("sample", "nunique"), mean_temp_C=("Annual_Temp_C", "mean"), mean_precip_mm=("Annual_Precip_mm", "mean")))
+# Set ax from the stated inputs and parameters.
+ax = climate.boxplot(column="Annual_Temp_C", by="pop")  # Compare sampled distributions, not countries as uniform climates.
+# Call `ax.set_ylabel` with the arguments shown to complete this analysis step.
+ax.set_ylabel("Annual temperature (°C)")
+# Call `ax.set_title` with the arguments shown to complete this analysis step.
+ax.set_title("WorldClim-derived values at sampled accessions")
+# Call `plt.suptitle` with the arguments shown to complete this analysis step.
+plt.suptitle("")
+# Call `plt.tight_layout` with the arguments shown to complete this analysis step.
+plt.tight_layout()
+# Call `plt.savefig` with the arguments shown to complete this analysis step.
+plt.savefig(OUT / "week01_annual_temperature.png", dpi=160)
+# Call `climate.to_csv` with the arguments shown to complete this analysis step.
+climate.to_csv(OUT / "week01_climate_rows.csv", index=False)
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** Map the sampled coordinates and compare precipitation values with explicit units.
+
+```python
+# Map the sampled coordinates and compare precipitation values with explicit units.
+# Set fig, ax from the stated inputs and parameters.
+fig, ax = plt.subplots(figsize=(7, 5))
+# Process each `(label, group)` from the displayed collection.
+for label, group in climate.groupby("pop"):
+    # Call `ax.scatter` with the arguments shown to complete this analysis step.
+    ax.scatter(group["lon"], group["lat"], label=label, alpha=0.8)
+# Call `ax.set` with the arguments shown to complete this analysis step.
+ax.set(xlabel="Longitude (degrees east)", ylabel="Latitude (degrees north)", title="Sampled accession locations")
+# Call `ax.legend` with the arguments shown to complete this analysis step.
+ax.legend(title="Population label")
+# Call `fig.tight_layout` with the arguments shown to complete this analysis step.
+fig.tight_layout(); fig.savefig(OUT/"week01_sample_locations.png", dpi=160)
+# Set precip from the stated inputs and parameters.
+precip = climate.boxplot(column="Annual_Precip_mm", by="pop")
+# Call `precip.set_ylabel` with the arguments shown to complete this analysis step.
+precip.set_ylabel("Annual precipitation (mm)"); precip.set_title("Annual precipitation at sampled accessions")
+# Call `plt.suptitle` with the arguments shown to complete this analysis step.
+plt.suptitle(""); plt.tight_layout(); plt.savefig(OUT/"week01_annual_precipitation.png", dpi=160)
+```
+
+
+
+</details>
+
+## Required data and download links {#week-data}
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li><span>climate_data_summary.csv</span> <span class="status-pending">Official WorldClim reconstruction verified locally; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_01.ipynb" download>Download week 01 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How do sampled climatic distributions differ between the ESP and SWE accessions?
+
+**Prediction before analysis.** Before plotting, predict the direction of the annual-temperature and precipitation contrasts and whether a small number of locations could dominate the summary.
+
+**Inputs and checkpoints.** data/climate/climate_data_summary.csv (80 accession rows; population, coordinates, temperature and precipitation).
+
+**Parameters to change.** `precipitation_scale`: linear vs log; group statistic: median vs mean. Run the baseline and the stated alternative in separate `outputs/challenge_week01/` files; do not overwrite validated results.
+
+### Steps
+
+1. Check 80 unique IDs and complete values.
+2. Compare group medians and ranges.
+3. Make the same scatterplot with linear and log precipitation axes.
+4. Save both parameter settings separately.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: Two PNGs and `climate_precipitation_summary.tsv` under `outputs/challenge_week01/`.
+
+Validation and troubleshooting: Check group n sums to 80 and both plots contain the same observations. Troubleshoot log axis warnings by checking for zero precipitation.
+
+### Interpret the evidence
+
+Which contrast is visible? Does log scaling change the biological data or only visibility? How could geographic sampling affect this comparison?
+
+### Progressive hints
+
+1. Hint 1: use the `pop` column.
+2. Hint 2: `set_xscale('log')` changes display geometry, not values.
+
+### Advanced investigation
+
+Repeat with annual temperature as the x-axis and explain why association is not a causal climate effect.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit the prediction, n/median/range table, both plots, interpretation, one alternative explanation and limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Compare the two observed population distributions on linear and log precipitation scales.
+import pandas as pd
+import matplotlib.pyplot as plt
+challenge_dir = OUT / "challenge_week01"  # Keep sensitivity outputs separate from the validated baseline.
+challenge_dir.mkdir(parents=True, exist_ok=True)
+climate = pd.read_csv(DATA / "climate/climate_data_summary.csv", dtype={"sample": str})
+summary = climate.groupby("pop")[["Annual_Temp_C", "Annual_Precip_mm"]].agg(["count", "median", "min", "max"])
+summary.columns = [f"{variable}_{stat}" for variable, stat in summary.columns]  # Flatten the group-statistic headings for a one-row-per-population TSV.
+summary.to_csv(challenge_dir / "climate_precipitation_summary.tsv", sep="\t")
+for scale in ("linear", "log"):
+    fig, ax = plt.subplots(figsize=(7, 4))
+    for pop, group in climate.groupby("pop"):
+        ax.scatter(group["Annual_Precip_mm"], group["Annual_Temp_C"], label=pop, alpha=.75)
+    if scale == "log": ax.set_xscale("log")  # The data are unchanged; only the precipitation display scale changes.
+    ax.set(xlabel="Annual precipitation (mm)", ylabel="Annual temperature (°C)", title=f"Sampled climates ({scale} precipitation axis)")
+    ax.legend(title="Population label"); fig.tight_layout()
+    fig.savefig(challenge_dir / f"climate_{scale}.png", dpi=160); plt.close(fig)
+print(summary, "\nOutputs:", challenge_dir)
+```

@@ -1,0 +1,787 @@
+---
+pagetitle: "Week 04 · Plant Genomics in Practice"
+description: "Week 04: Where in the reference did the selected reads map?"
+page-layout: full
+body-classes: programme-page
+format:
+  html:
+    toc: false
+---
+
+<section class="page-hero programme-hero" aria-labelledby="week-title">
+<div class="eyebrow">January · Weeks 1–4 · Week 04</div>
+<h1 id="week-title">Where in the reference did the selected reads map?</h1>
+<p class="lead">Align with BWA-MEM and inspect sorted/indexed BAMs using SAMtools.</p>
+<div class="tag-row"><span class="tag">Reference alignment</span><span class="tag">Plant Genomics in Practice</span></div>
+</section>
+<div class="week-quick-links" aria-label="Notebook and data links">
+<a class="button-secondary" href="notebooks/week_04.ipynb" download>Download week 04 notebook</a>
+<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+</div>
+
+## Scientific background
+
+By the end of this week, learners will run BWA-MEM with explicit read groups, inspect SAMtools mapping/depth outputs, and explain how coverage and mapping quality affect variant confidence.
+
+## Biological question
+
+**Question:** Where in the reference did the selected reads map?
+
+**Working hypothesis/prediction:** The four read sets should map across the 98 kb TAIR10 Chr4 interval, but local depth should vary because sequence composition and mapping ambiguity are not uniform.
+
+**Prediction:** Most selected reads should map within the supplied Chr4 repair interval. Because the input is region-selected, this is a local mapping check and cannot establish genome-wide mapping performance.
+
+
+## Hypothesis, prediction and inference
+
+
+**Rationale and prediction:** If reads are compatible with the TAIR10 Chr4 98-kb teaching reference, alignments should produce coverage across part of the interval.
+
+**Analysis and observed evidence:** BWA-MEM and SAMtools outputs include sorted BAMs, indexes, flagstats and depth tables for four accessions. The figure is read depth over the restricted reference interval.
+
+**Interpretation and scientific inference:** This validates a regional workflow only; depth is a technical prerequisite for callability and cannot support whole-genome population claims.
+
+
+## Hands-on analysis
+
+
+
+### Notebook code cell 12
+
+**Purpose and inputs:** Estimate per-base depth after alignment; -aa retains zero-depth positions. The remaining comments identify the input paths, parameters and checks used in this step.
+
+```python
+# Estimate per-base depth after alignment; -aa retains zero-depth positions.
+# Load the software modules required by this chunk.
+import pandas as pd
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Process each `sample` from the displayed collection.
+for sample in ["1254", "1552", "6971", "9520"]:
+    # Set bam from the stated inputs and parameters.
+    bam = alignment_dir / f"{sample}.sorted.bam"
+    # Set depth_file from the stated inputs and parameters.
+    depth_file = alignment_dir / f"{sample}.depth.tsv"
+    # Use the displayed resource/context for the following operations.
+    with depth_file.open("w") as handle:
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(["samtools", "depth", "-aa", "-q", "20", "-Q", "20", str(bam)], stdout=handle, check=True)
+    # Set depth from the stated inputs and parameters.
+    depth = pd.read_csv(depth_file, sep="\t", names=["contig", "position", "depth"])
+    # Call `plt.plot` with the arguments shown to complete this analysis step.
+    plt.plot(depth["position"], depth["depth"], linewidth=0.6, label=sample)
+# Call `plt.title` with a descriptive title for this read-depth plot.
+plt.title("Read depth across the 98 kb Chr4 region")
+# Call `plt.xlabel` with the arguments shown to complete this analysis step.
+plt.xlabel("Position on 98 kb Chr4 region (1-based)")
+# Call `plt.ylabel` with the arguments shown to complete this analysis step.
+plt.ylabel("Read depth (reads per position; BQ≥20, MAPQ≥20)")
+# Call `plt.legend` with the arguments shown to complete this analysis step.
+plt.legend(title="Accession")
+# Call `plt.tight_layout` with the arguments shown to complete this analysis step.
+plt.tight_layout()
+# Call `plt.savefig` with the arguments shown to complete this analysis step.
+plt.savefig(OUT / "week04_depth.png", dpi=160)
+```
+
+
+**What the code and output support:** The cell reads each existing SAMtools depth table once and plots depth over the 98-kb Chr4 region. Peaks and gaps describe these four read-group accessions and this reference interval only.
+
+## Results
+
+<figure class="week-result">
+<img src="figures/week-04.png" alt="Read depth across a 98-kb chromosome 4 reference interval for four Arabidopsis accessions (base and mapping quality ≥20). Coverage varies among samples and positions.">
+<figcaption><strong>Figure 1.</strong> Read depth across a 98-kb chromosome 4 reference interval for four Arabidopsis accessions (base and mapping quality ≥20). Coverage varies among samples and positions.</figcaption>
+</figure>
+
+<details class="r-plot-exercise">
+<summary>Download the result table and try the standalone RStudio plot</summary>
+
+The notebook writes <code>mapping_comparison.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_04.R outputs/week04_trim_comparison/mapping_comparison.tsv week04_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+<a class="button-secondary" href="r/plot_week_04.R" download>Download the standalone R script</a>
+<a class="button-secondary" href="notebooks/week_04.ipynb" download>Open notebook to download its result table</a>
+
+**Parameter exercise:** Change the mapping-comparison panel from points to paired lines by accession. Describe which samples gain or lose mapping percentage after quality-only trimming.
+
+```r
+# Compare raw and quality-trimmed paired mapping from Week 4's saved result table.
+# Usage: Rscript plot_week_04.R mapping_comparison.tsv week04_mapping_comparison.png
+args <- commandArgs(trailingOnly = TRUE) # Accept the notebook output table and image path.
+if (length(args) != 2) stop("Supply mapping-comparison TSV and output PNG paths.") # Require both files explicitly.
+if (!requireNamespace("ggplot2", quietly = TRUE)) stop("Install ggplot2 with install.packages('ggplot2').") # Check plotting dependency.
+d <- read.delim(args[[1]]) # Import per-accession raw and trimmed mapping summaries.
+stopifnot(all(c("accession", "track", "mapped_MAPQ20_percent", "mean_depth_BQ20_MAPQ20") %in% names(d))) # Confirm mapped-read and depth measures.
+l <- rbind(data.frame(accession=d$accession, track=d$track, measure="Mapped reads (%)", value=d$mapped_MAPQ20_percent), data.frame(accession=d$accession, track=d$track, measure="Mean depth (reads)", value=d$mean_depth_BQ20_MAPQ20)) # Put unlike measures in a panel-ready long table.
+p <- ggplot2::ggplot(l, ggplot2::aes(track, value, colour=track)) + ggplot2::geom_point(size=2.5) + ggplot2::facet_grid(measure ~ accession, scales="free_y") + ggplot2::labs(x=NULL, y="Observed value", colour="Read track", title="Raw versus quality-trimmed paired reads") + ggplot2::theme_classic() # Keep the four accessions separate because they have different read yields.
+ggplot2::ggsave(args[[2]], p, width=9, height=5, dpi=180) # Save a plot of the verified mapping summary.
+```
+
+</details>
+
+<details class="week-result-notes">
+<summary>Biological interpretation and limits</summary>
+
+**Interpretation:** The profiles cover the interval but differ in mean depth and local peaks/troughs; 1552 has lower mean depth than the other three in the saved depth tables. Coverage variation can affect downstream callability.
+
+**Alternative explanation or limitation:** A depth profile is not a mapping-uniqueness or variant-quality assessment. The small selected Chr4 reads are a teaching subset and do not support whole-genome inference.
+
+The figure uses only recorded notebook outputs and the caption states the analysis denominator.
+</details>
+
+
+
+
+
+
+
+
+
+## Step-by-step analysis overview
+
+1. Confirm the input files, checksums, sample IDs, assembly and software versions.
+2. Use explicit read groups; inspect flagstat and depth; compare MAPQ 20 and 30.
+3. Inspect the result, including sample counts, missing data and coordinate conventions.
+4. Change one parameter, write a separate output and compare the effect.
+5. Save the expected learner submission and a short interpretation with a limitation.
+
+## Complete notebook code
+
+These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+
+<details class="practical-code-index">
+<summary>Open the complete annotated analysis code</summary>
+
+### Notebook code cell 1
+
+**Purpose:** Run the notebook code cell 1 after input checks and installation preflight.
+
+```python
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Load the software modules required by this chunk.
+import hashlib, gzip, csv, subprocess, sys, os
+# Load the software modules required by this chunk.
+from datetime import datetime
+
+# Change this directory if you uploaded the release elsewhere.
+# Set DATA from the stated inputs and parameters.
+DATA = next((candidate for candidate in [Path("data"), Path("../data"), Path("../../data"), Path("/content/data")] if candidate.exists()), Path("data"))  # Detect the checked-out data folder or the usual Colab location.
+# Set OUT from the stated inputs and parameters.
+OUT = Path("outputs")
+# Call `OUT.mkdir` with the arguments shown to complete this analysis step.
+OUT.mkdir(exist_ok=True)
+# Report the validated value or result for the learner to inspect.
+print("Data directory:", DATA.resolve())
+# Report the validated value or result for the learner to inspect.
+print("Output directory:", OUT.resolve())
+```
+
+
+### Notebook code cell 2
+
+**Purpose:** Colab-compatible installation cell; the local environment and original files are never modified. Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+
+```python
+# Colab-compatible installation cell; the local environment and original files are never modified.
+# Versions present in the copied RAMSES export are pinned to those versions. FastQC/MultiQC/Trimmomatic
+# were absent from the RAMSES environment, so their versions below are explicit teaching targets.
+# Load the software modules required by this chunk.
+import os, shutil, subprocess
+# Load the software modules required by this chunk.
+from pathlib import Path
+# Set COLAB_PACKAGES from the stated inputs and parameters.
+COLAB_PACKAGES = ['bwa=0.7.17', 'samtools=1.23']
+# Attempt the operation and handle the explicitly listed exception paths.
+try:
+    # Load the software modules required by this chunk.
+    import google.colab  # Only Google Colab should install packages from the network.
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = True
+except ImportError:
+    # Set IN_COLAB from the stated inputs and parameters.
+    IN_COLAB = False
+# Choose the appropriate branch using the stated condition.
+if IN_COLAB:
+    # Define the `command_available` helper used by the analysis.
+    def command_available(package_spec):
+        # Set name from the stated inputs and parameters.
+        name = package_spec.split("=", 1)[0]
+        # Choose the appropriate branch using the stated condition.
+        if name == "trimmomatic":
+            # Return the computed value to the calling analysis step.
+            return bool(shutil.which("trimmomatic") or shutil.which("TrimmomaticPE"))
+        # Return the computed value to the calling analysis step.
+        return shutil.which(name) is not None
+    # Set missing_specs from the stated inputs and parameters.
+    missing_specs = [spec for spec in COLAB_PACKAGES if not command_available(spec)]
+    # Choose the appropriate branch using the stated condition.
+    if missing_specs:
+        # Set micromamba from the stated inputs and parameters.
+        micromamba = Path("/content/bin/micromamba")
+        # Choose the appropriate branch using the stated condition.
+        if not micromamba.is_file():
+            # Call `micromamba.parent.mkdir` with the arguments shown to complete this analysis step.
+            micromamba.parent.mkdir(parents=True, exist_ok=True)
+            # Bootstrap the standalone micromamba client from its maintained Linux x86_64 endpoint.
+            # Run the listed command with these exact arguments; checked failures stop this workflow step.
+            subprocess.run(["bash", "-lc", "curl -Ls https://micro.mamba.pm/api/micromamba/linux-64/latest | tar -xj -C /content bin/micromamba"], check=True)
+        # Set tool_prefix from the stated inputs and parameters.
+        tool_prefix = "/content/plant-genomics-tools"
+        # Set command from the stated inputs and parameters.
+        command = [str(micromamba), "create", "--yes", "--prefix", tool_prefix,
+                   "--channel", "conda-forge", "--channel", "bioconda", "--strict-channel-priority", *missing_specs]
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(command, check=True)  # Install only the tools missing from this fresh Colab runtime.
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = tool_prefix + "/bin:" + os.environ.get("PATH", "")
+    else:
+        # Set the requested value from the stated inputs and parameters.
+        os.environ["PATH"] = "/content/plant-genomics-tools/bin:" + os.environ.get("PATH", "")
+    # Report the validated value or result for the learner to inspect.
+    print("Requested tool versions:", COLAB_PACKAGES)
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Local session: Colab installer skipped. Use the existing local tool ledger; no network install attempted.")
+```
+
+
+### Notebook code cell 3
+
+**Purpose:** Verify available files against the shared versioned manifest before analysis.
+
+```python
+# Load the shared versioned input/checkpoint manifest before any file is accepted.
+import urllib.request  # Use HTTPS for the published manifest when no local copy accompanies the notebook.
+import csv  # Parse tab-separated release records into a filename-keyed lookup.
+COLAB_MANIFEST_URL = "https://raw.githubusercontent.com/tahirali-biomics/tahirali-biomics.github.io/gh-pages/workshops/plant-genomics-in-practice/data/colab_release_manifest_v1.0.1.tsv"  # Planned raw URL used only after publication.
+manifest_filename = "colab_release_manifest_v1.0.1.tsv"  # Pin this lesson to the reviewed candidate inventory version.
+manifest_candidates = [Path("data") / manifest_filename, DATA / manifest_filename, DATA.parent / manifest_filename, Path("../data") / manifest_filename, Path("../../data") / manifest_filename]  # Check project and Colab-friendly local layouts.
+manifest_path = next((path for path in manifest_candidates if path.is_file()), None)  # Prefer a checked-in copy when present.
+manifest_rows = {}  # Start empty and retain only records parsed from the pinned shared manifest.
+if manifest_path is not None:  # Read the local versioned manifest before verifying any teaching input.
+    with manifest_path.open(newline="") as handle:  # Open text with CSV newline handling for portable TSV parsing.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(handle, delimiter="\t")}  # Index exact relative filenames for SHA and size checks.
+    print("Loaded local shared manifest:", manifest_path.resolve())  # Make the manifest source visible in the execution log.
+else:  # A standalone hosted notebook may not contain the repository data folder.
+    try:  # Try the planned raw GitHub endpoint only; it is activated after publication.
+        with urllib.request.urlopen(COLAB_MANIFEST_URL, timeout=30) as response:  # Fetch the small manifest over HTTPS with a bounded wait.
+            remote_manifest_text = response.read().decode("utf-8")  # Decode manifest text without changing its records.
+        manifest_rows = {row["filename"]: row for row in csv.DictReader(remote_manifest_text.splitlines(), delimiter="\t")}  # Keep the same filename/SHA/size schema for local and remote copies.
+        print("Loaded shared manifest from:", COLAB_MANIFEST_URL)  # Record the exact manifest URL used.
+    except Exception as exc:  # Do not silently accept unverified local or uploaded files.
+        print("Shared manifest unavailable; input/checkpoint checksum verification cannot pass:", repr(exc))  # Explain why a fresh hosted run remains blocked.
+
+def verify_manifest_file(file_path, manifest_name):  # Verify a local or uploaded file against one explicit manifest row.
+    record = manifest_rows.get(manifest_name)  # Match exact relative names so similarly named inputs cannot be confused.
+    if not record:  # Fail closed when there is no checksum record.
+        raise ValueError(f"No manifest record for {manifest_name}; cannot verify this input.")
+    path = Path(file_path)  # Normalize string and Path inputs before reading file metadata.
+    actual_size = path.stat().st_size  # Read the stored file size in bytes.
+    actual_sha = hashlib.sha256(path.read_bytes()).hexdigest()  # Compute SHA-256 over the exact stored bytes.
+    if actual_size != int(record["size_bytes"]):  # Reject truncated or altered files before an analysis uses them.
+        raise ValueError(f"Size mismatch for {manifest_name}: {actual_size} != {record['size_bytes']}.")
+    if actual_sha != record["sha256"]:  # Reject a file that differs from the version recorded by the programme.
+        raise ValueError(f"SHA-256 mismatch for {manifest_name}: {actual_sha} != {record['sha256']}.")
+    return record  # Return provenance fields for reproducibility reports.
+
+# Set required_files from the stated inputs and parameters.
+required_files = ['fastq/SRR1945488.Chr4_repair_1.fastq.gz', 'fastq/SRR1945488.Chr4_repair_2.fastq.gz', 'fastq/SRR1945492.Chr4_repair_1.fastq.gz', 'fastq/SRR1945492.Chr4_repair_2.fastq.gz', 'fastq/SRR1945792.Chr4_repair_1.fastq.gz', 'fastq/SRR1945792.Chr4_repair_2.fastq.gz', 'fastq/SRR1946119.Chr4_repair_1.fastq.gz', 'fastq/SRR1946119.Chr4_repair_2.fastq.gz', 'reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta']
+# Process each `relative_name` from the displayed collection.
+for relative_name in required_files:
+    # Set local_path from the stated inputs and parameters.
+    local_path = DATA / relative_name
+    # Set record from the stated inputs and parameters.
+    record = manifest_rows.get(relative_name, {})
+    # Download only after the release owner has inserted an HTTPS URL and verified status.
+    # Choose the appropriate branch using the stated condition.
+    if not local_path.is_file() and record.get("release_status") == "Verified" and record.get("download_url", "").startswith("https://"):
+        # Call `local_path.parent.mkdir` with the arguments shown to complete this analysis step.
+        local_path.parent.mkdir(parents=True, exist_ok=True)
+        # Call `urllib.request.urlretrieve` with the arguments shown to complete this analysis step.
+        urllib.request.urlretrieve(record["download_url"], local_path)  # Fetch the manifest-pinned input.
+    # Choose the appropriate branch using the stated condition.
+    if local_path.is_file():
+        if not record:
+            raise ValueError(f"No manifest record for {relative_name}; load the versioned manifest before accepting this input.")
+        # Set digest from the stated inputs and parameters.
+        digest = hashlib.sha256(local_path.read_bytes()).hexdigest()
+        # Set expected from the stated inputs and parameters.
+        expected = record.get("sha256", "")
+        # Set expected_size from the stated inputs and parameters.
+        expected_size = record.get("size_bytes", "")
+        # Choose the appropriate branch using the stated condition.
+        if expected_size and local_path.stat().st_size != int(expected_size):
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"File size mismatch for {local_path}; remove the bad copy and download again.")
+        # Choose the appropriate branch using the stated condition.
+        if expected and digest != expected:
+            # Stop with an explicit error because a required assumption failed.
+            raise ValueError(f"SHA-256 mismatch for {local_path}; remove the bad copy and download again.")
+        # Report the validated value or result for the learner to inspect.
+        print(f"VERIFIED local file: {local_path} ({local_path.stat().st_size} bytes; sha256={digest})")
+    else:
+        # Report the validated value or result for the learner to inspect.
+        print(f"IN PREPARATION / MISSING: {relative_name}. Use the manual upload option below.")
+```
+
+
+### Notebook code cell 4
+
+**Purpose:** Optional Google Colab fallback: choose only the files listed as missing above. Colab's picker uploads selected files into the current runtime; this does not change originals.
+
+```python
+# Optional Google Colab fallback: choose only the files listed as missing above.
+# Colab's picker uploads selected files into the current runtime; this does not change originals.
+# Set this to True only when the automatic download cell reports missing files.
+# Set ENABLE_MANUAL_UPLOAD from the stated inputs and parameters.
+ENABLE_MANUAL_UPLOAD = False
+# Choose the appropriate branch using the stated condition.
+if ENABLE_MANUAL_UPLOAD:
+    # Attempt the operation and handle the explicitly listed exception paths.
+    try:
+        # Load the software modules required by this chunk.
+        from google.colab import files
+        # Set uploaded from the stated inputs and parameters.
+        uploaded = files.upload()
+        # Process each `(uploaded_name, uploaded_bytes)` from the displayed collection.
+        for uploaded_name, uploaded_bytes in uploaded.items():
+            # Set relative_name from the stated inputs and parameters.
+            relative_name = next((name for name in required_files if Path(name).name == Path(uploaded_name).name), Path(uploaded_name).name)
+            # Set target from the stated inputs and parameters.
+            target = DATA / relative_name
+            # Call `target.parent.mkdir` with the arguments shown to complete this analysis step.
+            target.parent.mkdir(parents=True, exist_ok=True)
+            # Call `target.write_bytes` with the arguments shown to complete this analysis step.
+            target.write_bytes(uploaded_bytes)
+            # Set upload_record from the stated inputs and parameters.
+            upload_record = manifest_rows.get(relative_name, {})
+            # Set upload_sha256 from the stated inputs and parameters.
+            upload_sha256 = hashlib.sha256(uploaded_bytes).hexdigest()
+            # Set expected_sha256 from the stated inputs and parameters.
+            expected_sha256 = upload_record.get("sha256", "")
+            # Set expected_size from the stated inputs and parameters.
+            expected_size = upload_record.get("size_bytes", "")
+            # Choose the appropriate branch using the stated condition.
+            if expected_sha256 and upload_sha256 != expected_sha256:
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file checksum mismatch for {relative_name}; removed the session copy.")
+            # Choose the appropriate branch using the stated condition.
+            if expected_size and target.stat().st_size != int(expected_size):
+                # Call `target.unlink` with the arguments shown to complete this analysis step.
+                target.unlink(missing_ok=True)
+                # Stop with an explicit error because a required assumption failed.
+                raise ValueError(f"Uploaded file size mismatch for {relative_name}; removed the session copy.")
+            # Report the validated value or result for the learner to inspect.
+            print(f"Uploaded and checked for this session: {target} (bytes={target.stat().st_size}; sha256={upload_sha256})")
+    except ImportError:
+        # Report the validated value or result for the learner to inspect.
+        print("Manual upload picker is available only in Google Colab; place files in DATA when running locally.")
+else:
+    # Report the validated value or result for the learner to inspect.
+    print("Automatic HTTPS download is attempted first. If inputs are still missing, set ENABLE_MANUAL_UPLOAD=True and rerun this cell.")
+```
+
+
+### Notebook code cell 5
+
+**Purpose:** Print the installed conventional tool versions before using them. A missing executable is a blocker; do not silently switch methods.
+
+```python
+# Print the installed conventional tool versions before using them.
+# A missing executable is a blocker; do not silently switch methods.
+# Process each `(tool, args)` from the displayed collection.
+for tool, args in [("bwa", []), ("samtools", ["--version"]), ("bcftools", ["--version"])]:
+    # Set result from the stated inputs and parameters.
+    result = subprocess.run([tool, *args], capture_output=True, text=True)
+    # Report the validated value or result for the learner to inspect.
+    print(tool, "exit", result.returncode, (result.stdout or result.stderr).splitlines()[:2])
+    # Set tool_text from the stated inputs and parameters.
+    tool_text = result.stdout + result.stderr
+    # BWA prints its version banner and returns status 1 when invoked without an input; recognize that as available.
+    # Set available from the stated inputs and parameters.
+    available = result.returncode == 0 or (tool == "bwa" and "Version:" in tool_text)
+    # Choose the appropriate branch using the stated condition.
+    if not available:
+        # Report the validated value or result for the learner to inspect.
+        print("BLOCKED: install and pin this tool before continuing.")
+```
+
+
+### Notebook code cell 6
+
+**Purpose:** Align the four paired read sets to a temporary index of the exact 98 kb reference. Building the index here avoids changing the supplied legacy index files.
+
+```python
+# Align the four paired read sets to a temporary index of the exact 98 kb reference.
+# Building the index here avoids changing the supplied legacy index files.
+# Load the software modules required by this chunk.
+import shutil, subprocess
+# Set reference from the stated inputs and parameters.
+reference = DATA / "reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta"
+# Set index_dir from the stated inputs and parameters.
+index_dir = OUT / "bwa_index"
+# Call `index_dir.mkdir` with the arguments shown to complete this analysis step.
+index_dir.mkdir(exist_ok=True)
+# Set index_prefix from the stated inputs and parameters.
+index_prefix = index_dir / "TAIR10_Chr4_98K"
+# Run the listed command with these exact arguments; checked failures stop this workflow step.
+subprocess.run(["bwa", "index", "-p", str(index_prefix), str(reference)], check=True)
+
+# Set sample_accessions from the stated inputs and parameters.
+sample_accessions = {"SRR1945488": "1254", "SRR1945492": "1552", "SRR1945792": "6971", "SRR1946119": "9520"}
+# Set alignment_dir from the stated inputs and parameters.
+alignment_dir = OUT / "alignment"
+# Call `alignment_dir.mkdir` with the arguments shown to complete this analysis step.
+alignment_dir.mkdir(exist_ok=True)
+# Process each `(srr, sample_id)` from the displayed collection.
+for srr, sample_id in sample_accessions.items():
+    # Set mate_1 from the stated inputs and parameters.
+    mate_1 = DATA / f"fastq/{srr}.Chr4_repair_1.fastq.gz"  # Forward mate; keep paired ordering.
+    # Set mate_2 from the stated inputs and parameters.
+    mate_2 = DATA / f"fastq/{srr}.Chr4_repair_2.fastq.gz"  # Reverse mate from the same SRR.
+    # Set rg from the stated inputs and parameters.
+    rg = f"@RG\\tID:{srr}\\tSM:{sample_id}\\tLB:QBioChr4\\tPL:ILLUMINA\\tPU:{srr}"
+    # -t 2 uses two CPU threads; RG SM becomes the BAM/VCF sample name.
+    # Set bwa from the stated inputs and parameters.
+    bwa = subprocess.Popen(["bwa", "mem", "-t", "2", "-R", rg, str(index_prefix), str(mate_1), str(mate_2)], stdout=subprocess.PIPE)
+    # Set bam from the stated inputs and parameters.
+    bam = alignment_dir / f"{sample_id}.sorted.bam"
+    # samtools sort writes coordinate-sorted BAM; -o names the output file.
+    # Use the displayed resource/context for the following operations.
+    with bam.open("wb") as handle:
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(["samtools", "sort", "-@", "2", "-o", str(bam), "-"], stdin=bwa.stdout, stdout=handle, check=True)
+    # Call `bwa.stdout.close` with the arguments shown to complete this analysis step.
+    bwa.stdout.close()
+    # Choose the appropriate branch using the stated condition.
+    if bwa.wait() != 0:
+        # Stop with an explicit error because a required assumption failed.
+        raise RuntimeError(f"BWA failed for {srr}; inspect stderr and input checksums.")
+    # Run the listed command with these exact arguments; checked failures stop this workflow step.
+    subprocess.run(["samtools", "index", str(bam)], check=True)  # Create random-access BAI index.
+    # Set report from the stated inputs and parameters.
+    report = subprocess.run(["samtools", "flagstat", str(bam)], check=True, capture_output=True, text=True)
+    # Call `(alignment_dir / f'{sample_id}.flagstat.txt').write_text` with the arguments shown to complete this analysis step.
+    (alignment_dir / f"{sample_id}.flagstat.txt").write_text(report.stdout)
+    # Report the validated value or result for the learner to inspect.
+    print(sample_id, report.stdout.splitlines()[0])
+```
+
+
+### Notebook code cell 7
+
+**Purpose:** Estimate per-base depth after alignment; -aa retains zero-depth positions.
+
+```python
+# Estimate per-base depth after alignment; -aa retains zero-depth positions.
+# Load the software modules required by this chunk.
+import pandas as pd
+# Load the software modules required by this chunk.
+import matplotlib.pyplot as plt
+# Process each `sample` from the displayed collection.
+for sample in ["1254", "1552", "6971", "9520"]:
+    # Set bam from the stated inputs and parameters.
+    bam = alignment_dir / f"{sample}.sorted.bam"
+    # Set depth_file from the stated inputs and parameters.
+    depth_file = alignment_dir / f"{sample}.depth.tsv"
+    # Use the displayed resource/context for the following operations.
+    with depth_file.open("w") as handle:
+        # Run the listed command with these exact arguments; checked failures stop this workflow step.
+        subprocess.run(["samtools", "depth", "-aa", "-q", "20", "-Q", "20", str(bam)], stdout=handle, check=True)
+    # Set depth from the stated inputs and parameters.
+    depth = pd.read_csv(depth_file, sep="\t", names=["contig", "position", "depth"])
+    # Call `plt.plot` with the arguments shown to complete this analysis step.
+    plt.plot(depth["position"], depth["depth"], linewidth=0.6, label=sample)
+# Call `plt.title` with a descriptive title for this read-depth plot.
+plt.title("Read depth across the 98 kb Chr4 region")
+# Call `plt.xlabel` with the arguments shown to complete this analysis step.
+plt.xlabel("Position on 98 kb Chr4 region (1-based)")
+# Call `plt.ylabel` with the arguments shown to complete this analysis step.
+plt.ylabel("Read depth (reads per position; BQ≥20, MAPQ≥20)")
+# Call `plt.legend` with the arguments shown to complete this analysis step.
+plt.legend(title="Accession")
+# Call `plt.tight_layout` with the arguments shown to complete this analysis step.
+plt.tight_layout()
+# Call `plt.savefig` with the arguments shown to complete this analysis step.
+plt.savefig(OUT / "week04_depth.png", dpi=160)
+```
+
+
+
+
+
+### Notebook code cell 8
+
+**Purpose:** Run the corresponding source notebook cell after its documented inputs and software preflight. The code below is copied from the downloadable notebook.
+
+```python
+# Compare untrimmed reads with paired outputs from Week 3 using one reference and identical alignment/calling settings.
+import csv
+import shutil
+import subprocess
+from pathlib import Path
+
+import matplotlib.pyplot as plt
+import pandas as pd
+
+# Reuse Week 3's paired-only checkpoint; unpaired reads are excluded from this like-for-like comparison.
+sample_accessions = {
+    "SRR1945488": "1254",
+    "SRR1945492": "1552",
+    "SRR1945792": "6971",
+    "SRR1946119": "9520",
+}
+source_reference = DATA / "reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta"
+trim_dir = OUT / "week03_trimmed"
+if not trim_dir.is_dir():
+    # A standalone Week 4 can read the shared Week 3 paired FASTQ checkpoint folder.
+    uploaded_trim_dir = Path("checkpoints/week03")
+    expected_trimmed = [uploaded_trim_dir / f"{srr}_R{mate}.paired.fq.gz" for srr in sample_accessions for mate in (1, 2)]
+    if all(path.is_file() for path in expected_trimmed):
+        trim_dir = uploaded_trim_dir
+    else:
+        missing_names = [str(path) for path in expected_trimmed if not path.is_file()]
+        raise FileNotFoundError("Run Week 3 sequentially or place its eight verified paired FASTQ checkpoints in checkpoints/week03/. Missing: " + ", ".join(missing_names))
+
+# Keep comparison BAMs and VCFs in a new directory so prior alignment results stay unchanged.
+comparison_dir = OUT / "week04_trim_comparison"
+comparison_dir.mkdir(parents=True, exist_ok=True)
+reference = comparison_dir / "TAIR10_Chr4_98K.fasta"
+if not reference.exists():
+    shutil.copy2(source_reference, reference)  # Keep the original reference unchanged.
+if not Path(str(reference) + ".bwt").is_file():
+    subprocess.run(["bwa", "index", str(reference)], check=True)
+# Verify every quality-trimmed pair against the shared checkpoint manifest before alignment.
+for srr in sample_accessions:
+    for mate in (1, 2):
+        filename = f"{srr}_R{mate}.paired.fq.gz"
+        verify_manifest_file(trim_dir / filename, f"checkpoints/week03/{filename}")
+
+tracks = {"raw": {}, "quality_trimmed_paired": {}}
+for srr, accession in sample_accessions.items():
+    tracks["raw"][accession] = (
+        DATA / f"fastq/{srr}.Chr4_repair_1.fastq.gz",
+        DATA / f"fastq/{srr}.Chr4_repair_2.fastq.gz",
+    )
+    tracks["quality_trimmed_paired"][accession] = (
+        trim_dir / f"{srr}_R1.paired.fq.gz",
+        trim_dir / f"{srr}_R2.paired.fq.gz",
+    )
+
+# Align both tracks with the same BWA-MEM options, then sort and index with SAMtools.
+bam_by_track = {name: [] for name in tracks}
+rows = []
+for track_name, samples in tracks.items():
+    for accession, (mate_1, mate_2) in samples.items():
+        if not mate_1.is_file() or not mate_2.is_file():
+            raise FileNotFoundError(f"Missing {track_name} input for accession {accession}.")
+        bam = comparison_dir / f"{accession}.{track_name}.bam"
+        read_group = f"@RG\\tID:{accession}.{track_name}\\tSM:{accession}\\tPL:ILLUMINA"
+        bwa_command = ["bwa", "mem", "-t", "2", "-R", read_group, str(reference), str(mate_1), str(mate_2)]
+        bwa = subprocess.Popen(bwa_command, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+        sorter = subprocess.Popen(
+            ["samtools", "sort", "-@", "1", "-o", str(bam), "-"],
+            stdin=bwa.stdout,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.PIPE,
+        )
+        bwa.stdout.close()
+        bwa_stderr = bwa.stderr.read()
+        sorter_stderr = sorter.stderr.read()
+        bwa.stderr.close()
+        sorter.stderr.close()
+        if bwa.wait() != 0 or sorter.wait() != 0:
+            raise RuntimeError(bwa_stderr.decode(errors="replace") + sorter_stderr.decode(errors="replace"))
+        subprocess.run(["samtools", "index", str(bam)], check=True)
+        bam_by_track[track_name].append(bam)
+
+        # Exclude secondary/supplementary records from the denominator; MAPQ 20 is the mapped-read threshold.
+        primary_count = int(subprocess.check_output(["samtools", "view", "-c", "-F", "2304", str(bam)], text=True))
+        mapped_mapq20 = int(subprocess.check_output(["samtools", "view", "-c", "-F", "2308", "-q", "20", str(bam)], text=True))
+        depth_path = comparison_dir / f"{accession}.{track_name}.depth.tsv"
+        with depth_path.open("w") as depth_handle:
+            subprocess.run(["samtools", "depth", "-aa", "-q", "20", "-Q", "20", str(bam)], stdout=depth_handle, check=True)
+        depth = pd.read_csv(depth_path, sep="\t", header=None, names=["contig", "position", "depth"])
+        rows.append({
+            "accession": accession,
+            "track": track_name,
+            "primary_read_records": primary_count,
+            "primary_mapped_MAPQ20": mapped_mapq20,
+            "mapped_MAPQ20_percent": 100 * mapped_mapq20 / primary_count if primary_count else float("nan"),
+            "mean_depth_BQ20_MAPQ20": depth["depth"].mean(),
+            "covered_bases_depth_ge1": int((depth["depth"] >= 1).sum()),
+            "reference_bases": len(depth),
+        })
+
+# Call variants from each track with identical base-quality and mapping-quality cutoffs.
+variant_sets = {}
+for track_name, bams in bam_by_track.items():
+    bam_list = comparison_dir / f"{track_name}.bamlist"
+    bam_list.write_text("".join(f"{bam}\n" for bam in bams))
+    vcf_path = comparison_dir / f"{track_name}.calls.vcf.gz"
+    mpileup = subprocess.Popen(
+        ["bcftools", "mpileup", "-f", str(reference), "-a", "AD,DP", "-q", "20", "-Q", "20", "-Ou", "-b", str(bam_list)],
+        stdout=subprocess.PIPE,
+        stderr=subprocess.PIPE,
+    )
+    caller = subprocess.Popen(["bcftools", "call", "-mv", "-Oz", "-o", str(vcf_path)], stdin=mpileup.stdout, stderr=subprocess.PIPE)
+    mpileup.stdout.close()
+    mpileup_stderr = mpileup.stderr.read()
+    caller_stderr = caller.stderr.read()
+    mpileup.stderr.close()
+    caller.stderr.close()
+    if mpileup.wait() != 0 or caller.wait() != 0:
+        raise RuntimeError(mpileup_stderr.decode(errors="replace") + caller_stderr.decode(errors="replace"))
+    subprocess.run(["bcftools", "index", "-f", str(vcf_path)], check=True)
+    queried = subprocess.check_output(
+        ["bcftools", "query", "-f", "%CHROM\\t%POS\\t%REF\\t%ALT\\n", str(vcf_path)], text=True
+    )
+    variant_sets[track_name] = set(queried.splitlines())
+
+# Save the mapping and call-set summaries with explicit inputs and denominators.
+mapping_summary = pd.DataFrame(rows)
+mapping_summary.to_csv(comparison_dir / "mapping_comparison.tsv", sep="\t", index=False)
+raw_variants = variant_sets["raw"]
+trimmed_variants = variant_sets["quality_trimmed_paired"]
+variant_summary = pd.DataFrame([
+    {"comparison": "raw_call_records", "count": len(raw_variants)},
+    {"comparison": "quality_trimmed_paired_call_records", "count": len(trimmed_variants)},
+    {"comparison": "shared_CHROM_POS_REF_ALT_records", "count": len(raw_variants & trimmed_variants)},
+    {"comparison": "raw_only_records", "count": len(raw_variants - trimmed_variants)},
+    {"comparison": "trimmed_only_records", "count": len(trimmed_variants - raw_variants)},
+])
+variant_summary.to_csv(comparison_dir / "variant_comparison.tsv", sep="\t", index=False)
+
+# Plot mapping percentage, mean depth, and small-variant record counts for the four regional samples.
+fig, axes = plt.subplots(1, 3, figsize=(14, 4.8))
+colors = {"raw": "#3978a8", "quality_trimmed_paired": "#d18b36"}
+labels = {"raw": "Untrimmed input", "quality_trimmed_paired": "Quality-trimmed paired"}
+order = list(sample_accessions.values())
+for axis, metric, title, ylabel in [
+    (axes[0], "mapped_MAPQ20_percent", "Primary reads mapping at MAPQ ≥20", "Mapped primary read records (%)"),
+    (axes[1], "mean_depth_BQ20_MAPQ20", "Mean depth across 98 kb interval", "Mean depth (reads/base; BQ ≥20, MAPQ ≥20)"),
+]:
+    for track_name in tracks:
+        plotted = mapping_summary[mapping_summary["track"] == track_name].set_index("accession").loc[order]
+        axis.plot(order, plotted[metric], marker="o", linewidth=2, color=colors[track_name], label=labels[track_name])
+    axis.set(title=title, ylabel=ylabel)
+    axis.tick_params(axis="x", rotation=25)
+    axis.grid(axis="y", alpha=0.2)
+
+axes[0].set_ylim(0, 105)
+axes[0].legend(frameon=False, fontsize=8)
+axes[2].bar([0, 1], [len(raw_variants), len(trimmed_variants)], color=[colors["raw"], colors["quality_trimmed_paired"]])
+axes[2].set_xticks([0, 1], ["Untrimmed", "Quality-trimmed\npaired"])
+axes[2].set_ylabel("Variant records called")
+axes[2].set_title(f"Same-callset records: {len(raw_variants & trimmed_variants):,}")
+axes[2].grid(axis="y", alpha=0.2)
+fig.suptitle("Four-sample Chr4 read track: raw versus quality-only trimming", fontsize=12)
+fig.tight_layout()
+figure_path = OUT / "week04_trimmed_vs_raw_mapping.png"
+fig.savefig(figure_path, dpi=180, bbox_inches="tight")
+plt.close(fig)
+print(mapping_summary.to_string(index=False))
+print(variant_summary.to_string(index=False))
+print("Saved Week 4 comparison figure:", figure_path)
+```
+</details>
+
+## Required data and download links {#week-data}
+
+**Reusable checkpoint:** Sequential runs use Week 3’s `outputs/week03_trimmed/`. For a standalone Week 4, the notebook accepts the eight paired-only outputs named in `data/colab_release_manifest_v1.0.1.tsv` under `checkpoints/week03/`. They are one shared checkpoint set, not duplicated per lesson. The checksums are recorded; public URLs remain **In preparation** until redistribution review and hosting are complete.
+
+The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+
+<ul>
+<li>fastq/SRR1945488.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945488.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945492.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945492.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945792.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1945792.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1946119.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li><a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)</li>
+</ul>
+
+## Notebook and Colab
+
+<a class="button-secondary" href="notebooks/week_04.ipynb" download>Download week 04 notebook</a>
+
+<span class="button-disabled" aria-disabled="true">Open in Google Colab · In preparation</span>
+
+The notebook can be downloaded from this page and run in a local environment with the documented inputs. The public data downloads have passed size and SHA-256 checks. The Colab button stays inactive until this notebook has passed a fresh hosted CPU run and its public notebook path has been verified.
+
+## Independent research challenge
+
+**Research question.** How sensitive are depth and potential callability to mapping-quality filtering?
+
+**Prediction before analysis.** Predict whether increasing minimum MAPQ reduces mean depth and increases zero-depth positions, and name a region where that could matter.
+
+**Inputs and checkpoints.** Week 4 four-sample regional BAMs and the exact 98-kb Chr4 reference; SAMtools.
+
+**Parameters to change.** minimum MAPQ 0, 20, 30; keep reference and depth flags fixed. Run the baseline and the stated alternative in separate `outputs/challenge_week04/` files; do not overwrite validated results.
+
+### Steps
+
+1. Use each baseline BAM.
+2. Apply minimum MAPQ 0, 20 and 30 with `samtools view -q`.
+3. Calculate depth with zero-depth positions included (`samtools depth -aa`).
+4. Compare per-sample mean depth and zero-depth fraction.
+
+### Annotated starter code
+
+The next code cell uses the verified inputs above and saves challenge outputs separately. Review the comments before changing a parameter.
+
+### Output and validation
+
+Expected outputs: `mapq_depth_callability.tsv` and `mapq_depth_sensitivity.png` under `outputs/challenge_week04/`; filtered BAMs kept in that separate folder.
+
+Validation and troubleshooting: Confirm identical reference-position count across MAPQ settings and four samples. If depth is empty, check BAM indexing/reference and command stderr.
+
+### Interpret the evidence
+
+Which sample/interval loses depth fastest? Why is depth a callability indicator rather than proof of genotype correctness?
+
+### Progressive hints
+
+1. Hint 1: include zero-depth bases.
+2. Hint 2: MAPQ filters reads, so depth changes need not be uniform.
+
+### Advanced investigation
+
+Test a fourth threshold or compare trimmed/untrimmed alignment under the same MAPQ rule.
+
+### What to submit
+
+Download and use the [weekly research challenge submission template](submission-template.md) to report your prediction, inputs, outputs, interpretation, limits and next step.
+
+Submit command, threshold table, one interval, biological consequence, alternative mapping explanation and limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.
+
+```{python}
+# Apply three MAPQ cutoffs to the existing regional BAMs and measure mean/zero-depth positions.
+import shutil, subprocess, pandas as pd
+challenge_dir = OUT / "challenge_week04"; challenge_dir.mkdir(parents=True, exist_ok=True)
+samtools = shutil.which("samtools")
+if not samtools: raise FileNotFoundError("SAMtools is required for depth filtering.")
+rows=[]
+for bam in sorted((OUT/"alignment").glob("*.sorted.bam")):
+    for mapq in (0,20,30):  # MAPQ is a mapping-confidence threshold, not a base-quality threshold.
+        filtered=challenge_dir/f"{bam.stem}.mapq{mapq}.bam"
+        with filtered.open("wb") as handle: subprocess.run([samtools,"view","-b","-q",str(mapq),str(bam)],stdout=handle,check=True)
+        depth=subprocess.check_output([samtools,"depth","-aa",str(filtered)],text=True)
+        values=[int(line.split("\t")[2]) for line in depth.splitlines() if line]
+        rows.append({"sample":bam.stem,"minimum_MAPQ":mapq,"reference_positions":len(values),"mean_depth":sum(values)/len(values),"zero_depth_fraction":sum(v==0 for v in values)/len(values)})
+result=pd.DataFrame(rows); result.to_csv(challenge_dir/"mapq_depth_callability.tsv",sep="\t",index=False)
+import matplotlib.pyplot as plt
+fig,ax=plt.subplots(figsize=(7,4))
+for sample,group in result.groupby("sample"): ax.plot(group.minimum_MAPQ,group.mean_depth,marker="o",label=sample)
+ax.set(xlabel="Minimum mapping quality (MAPQ)",ylabel="Mean depth (reads per reference base)",title="Depth sensitivity to MAPQ")
+ax.legend(fontsize=8); fig.tight_layout(); fig.savefig(challenge_dir/"mapq_depth_sensitivity.png",dpi=160); plt.close(fig)
+print(result.to_string(index=False))
+```
