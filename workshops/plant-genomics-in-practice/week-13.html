@@ -241,7 +241,7 @@ Use chromosome-aware or matched permutations.
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_13.ipynb" download="">Download week 13 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_13.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_13.ipynb" download="">Download week 13 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_13.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -408,10 +408,12 @@ Use chromosome-aware or matched permutations.
 </figure>
 <details class="r-plot-exercise">
 <summary>
-Download the result table and try the standalone RStudio plot
+Plot the earlier worked example in R
 </summary>
-<p>The notebook writes <code>week13_circular_shift_simulation_validation.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
-<p><a class="button-secondary" href="r/plot_week_13.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_13.ipynb" download="">Open notebook to download its result table</a></p>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+
+<p>The earlier worked code in this lesson writes <code>week13_circular_shift_simulation_validation.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><a class="button-secondary" href="r/plot_week_13.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_13.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Change the number of bins or the nominal reference line in the synthetic simulation display. Explain why this affects method presentation but cannot create a real-data test.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot synthetic null calibration and known-effect checks, not Arabidopsis inference.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_synthetic_check.png</span></span>
@@ -1254,7 +1256,7 @@ The synthetic figure uses only the saved validation summary; the denominator is 
 <p>A valid real-data permutation test is <strong>not supported</strong>: no validated callable-base mask or LD/block assignment is available. The notebook reads the Week 12 descriptive contrast but makes no inferential p-value. Report values produced by your current input and explain why real-data inference remains unresolved.</p>
 </section>
 <section id="complete-notebook-code" class="level2">
-<h2 class="anchored" data-anchor-id="complete-notebook-code">Complete notebook code</h2>
+<h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
 <p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
 <details class="practical-code-index">
 <summary>
@@ -1662,8 +1664,15 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_13.ipynb" download="">Download week 13 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_13.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_13.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 <p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+</section>
+<section id="beginner-python-notebook-companion" class="level2">
+<h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
+<p>The redesigned <a href="notebooks/week_13.ipynb">Week 13 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
+<figure><img src="figures/python-notebook/week_13/04_rotation_support.png" alt="Support for the conditional circular-shift reference. Generated by the revised Week 13 Python notebook."><figcaption>Notebook-generated result: Support for the conditional circular-shift reference.</figcaption></figure>
+<p>A circular shift preserves local ordering while changing alignment with the candidate region. Its interpretation depends on approximate spatial exchangeability along the chromosome.</p>
+<p><strong>Try it in the Python notebook:</strong> Run 1,999 shifts and another seed; submit reference plots and explicit assumptions about LD and nonstationarity. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>

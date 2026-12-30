@@ -241,7 +241,7 @@ Compare observed climate at the 80 VCF accessions; country labels are not climat
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_01.ipynb" download="">Download week 01 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_01.ipynb" download="">Download week 01 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -306,10 +306,12 @@ Compare observed climate at the 80 VCF accessions; country labels are not climat
 </figure>
 <details class="r-plot-exercise">
 <summary>
-Download the result table and try the standalone RStudio plot
+Plot the earlier worked example in R
 </summary>
-<p>The notebook writes <code>week01_climate_rows.csv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_01.R week01_climate_rows.csv week01_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
-<p><a class="button-secondary" href="r/plot_week_01.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_01.ipynb" download="">Open notebook to download its result table</a></p>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+
+<p>The earlier worked code in this lesson writes <code>week01_climate_rows.csv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_01.R week01_climate_rows.csv week01_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><a class="button-secondary" href="r/plot_week_01.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_01.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Vary point transparency and the temperature axis limits. Explain whether the sampled ESP–SWE separation is easier to see and keep the plotted units unchanged.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the measured climate context for each sampled accession.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_01.R week01_climate_rows.csv week01_climate.png</span></span>
@@ -373,7 +375,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </ol>
 </section>
 <section id="complete-notebook-code" class="level2">
-<h2 class="anchored" data-anchor-id="complete-notebook-code">Complete notebook code</h2>
+<h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
 <p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
 <details class="practical-code-index">
 <summary>
@@ -605,8 +607,15 @@ Open the complete annotated analysis code
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_01.ipynb" download="">Download week 01 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 <p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+</section>
+<section id="beginner-python-notebook-companion" class="level2">
+<h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
+<p>The redesigned <a href="notebooks/week_01.ipynb">Week 01 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
+<figure><img src="figures/python-notebook/week_01/06_climate_correlation.png" alt="Climate correlations across the 80 accessions. Generated by the revised Week 01 Python notebook."><figcaption>Notebook-generated result: Climate correlations across the 80 accessions.</figcaption></figure>
+<p>A correlation measures how two variables vary together; it does not establish cause. Compare temperature and rainfall before treating climate as a possible explanation for genomic differences.</p>
+<p><strong>Try it in the Python notebook:</strong> Change the temperature threshold to 8, 10 and 12 °C; submit accession counts, temperature and rainfall plots, and a prediction about defence-region differentiation. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>

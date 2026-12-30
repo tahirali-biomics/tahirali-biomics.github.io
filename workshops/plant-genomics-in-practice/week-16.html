@@ -241,7 +241,7 @@ Reproduce figures and integrate climate, structure and candidate-window evidence
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_16.ipynb" download="">Download week 16 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_16.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_16.ipynb" download="">Download week 16 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_16.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -426,10 +426,12 @@ Reproduce figures and integrate climate, structure and candidate-window evidence
 </figure>
 <details class="r-plot-exercise">
 <summary>
-Download the result table and try the standalone RStudio plot
+Plot the earlier worked example in R
 </summary>
-<p>The notebook writes <code>week16_synthesis_values.tsv</code>, the numeric input to the five-panel synthesis. Download it from the notebook, then run <code>Rscript r/plot_week_16.R outputs/week16_synthesis_values.tsv week16_integrated_evidence_R.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c(“ggplot2”, “gridExtra”))</code>.</p>
-<p><a class="button-secondary" href="r/plot_week_16.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_16.ipynb" download="">Open notebook to download its result table</a></p>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+
+<p>The earlier worked code in this lesson writes <code>week16_synthesis_values.tsv</code>, the numeric input to the five-panel synthesis. Run that worked example, use its output table, then run <code>Rscript r/plot_week_16.R outputs/week16_synthesis_values.tsv week16_integrated_evidence_R.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c(“ggplot2”, “gridExtra”))</code>.</p>
+<p><a class="button-secondary" href="r/plot_week_16.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_16.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Change the facet layout or bar-label angle. Explain why the presentation changes must leave the evidence roles, units and no-p-value limitation intact.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Recreate the five evidence panels from Week 16's saved numeric synthesis table.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_16.R week16_synthesis_values.tsv week16_integrated_evidence_R.png</span></span>
@@ -542,7 +544,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </ol>
 </section>
 <section id="complete-notebook-code" class="level2">
-<h2 class="anchored" data-anchor-id="complete-notebook-code">Complete notebook code</h2>
+<h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
 <p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
 <details class="practical-code-index">
 <summary>
@@ -936,8 +938,15 @@ Open the complete annotated analysis code
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_16.ipynb" download="">Download week 16 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_16.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_16.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 <p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+</section>
+<section id="beginner-python-notebook-companion" class="level2">
+<h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
+<p>The redesigned <a href="notebooks/week_16.ipynb">Week 16 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
+<figure><img src="figures/python-notebook/week_16/04a_current_primary.png" alt="Current primary candidate-versus-background comparison. Generated by the revised Week 16 Python notebook."><figcaption>Notebook-generated result: Current primary candidate-versus-background comparison.</figcaption></figure>
+<p>The primary comparison combines the stated regional estimates and their uncertainty. Interpret its actual direction and size alongside technical and population-history alternatives.</p>
+<p><strong>Try it in the Python notebook:</strong> Build an evidence table from your own matching outputs and submit plots, limitations and a testable follow-up experiment. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>

@@ -241,7 +241,7 @@ Test GO enrichment with a defined tested-gene universe.
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_15.ipynb" download="">Download week 15 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_15.ipynb" download="">Download week 15 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -573,10 +573,12 @@ Test GO enrichment with a defined tested-gene universe.
 </figure>
 <details class="r-plot-exercise">
 <summary>
-Download the result table and try the standalone RStudio plot
+Plot the earlier worked example in R
 </summary>
-<p>The notebook writes <code>week15_go_bp_terms.tsv</code> and <code>week15_go_ks_terms.tsv</code> in its GO output folder. Download both, then run <code>Rscript r/plot_week_15.R outputs/week15_go/week15_go_bp_terms.tsv outputs/week15_go/week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</code>. Install <code>ggplot2</code> with <code>install.packages(“ggplot2”)</code>.</p>
-<p><a class="button-secondary" href="r/plot_week_15.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_15.ipynb" download="">Open notebook to download its result table</a></p>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+
+<p>The earlier worked code in this lesson writes <code>week15_go_bp_terms.tsv</code> and <code>week15_go_ks_terms.tsv</code> in its GO output folder. Run that worked example, use both output tables, then run <code>Rscript r/plot_week_15.R outputs/week15_go/week15_go_bp_terms.tsv outputs/week15_go/week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</code>. Install <code>ggplot2</code> with <code>install.packages(“ggplot2”)</code>.</p>
+<p><a class="button-secondary" href="r/plot_week_15.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_15.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Change the number of nominal terms shown or the point-size range. Keep BH q-values visible and explain why a nominal rank does not change the multiple-testing result.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Replot the distinct Fisher and full-ranking KS GO result tables from Week 15.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_15.R week15_go_bp_terms.tsv week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</span></span>
@@ -3459,7 +3461,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 <p>The local STACKS SNP-wise AMOVA FST results were intersected with merged TAIR10 gene spans. topGO 2.54.0 and org.At.tair.db 3.18.0 mapped 21,804 of 22,914 scored genes to GO BP. Fisher <code>elim</code> on the upper 5% returned 0/2,412 terms at BH q&lt;0.05; full-ranking <code>elim</code> KS returned 17/2,412. Treat KS terms as exploratory follow-up and discuss gene-length/SNP-count bias (Spearman rho between max FST and SNP count=0.4581).</p>
 </section>
 <section id="complete-notebook-code" class="level2">
-<h2 class="anchored" data-anchor-id="complete-notebook-code">Complete notebook code</h2>
+<h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
 <p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
 <details class="practical-code-index">
 <summary>
@@ -4161,8 +4163,15 @@ Filtered population VCF and 80-sample key <span class="status-pending">In prepar
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_15.ipynb" download="">Download week 15 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open in Google Colab</a></p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
 <p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+</section>
+<section id="beginner-python-notebook-companion" class="level2">
+<h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
+<p>The redesigned <a href="notebooks/week_15.ipynb">Week 15 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
+<figure><img src="figures/python-notebook/week_15/06_go_snp_support.png" alt="SNP support behind functional enrichment results. Generated by the revised Week 15 Python notebook."><figcaption>Notebook-generated result: SNP support behind functional enrichment results.</figcaption></figure>
+<p>Gene Ontology groups genes by annotated functions. Enrichment depends on the chosen gene universe and ranking; an enriched term does not prove that one gene causes adaptation.</p>
+<p><strong>Try it in the Python notebook:</strong> Raise the Fisher foreground to 10%; submit Fisher and KS plots, BH results and a qualified biological interpretation. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
