@@ -17,7 +17,7 @@ format:
 <div class="week-quick-links" aria-label="Notebook and data links">
 <a class="button-secondary" href="notebooks/week_14.ipynb" download>Download week 14 notebook</a>
 <a class="button-secondary" href="#week-data">Required data and checksums</a>
-<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open in Google Colab</a>
+<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 </div>
 
 ## Scientific background
@@ -151,14 +151,16 @@ plt.close(fig)  # Release figure memory after writing the PNG.
 </figure>
 
 <details class="r-plot-exercise">
-<summary>Download the result table and try the standalone RStudio plot</summary>
+<summary>Plot the earlier worked example in R</summary>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
 
 
 
-The notebook writes <code>week14_top100_windows_exploratory.tsv</code> and <code>week14_gene_overlap_summary.tsv</code>. Download both from the notebook, then run <code>Rscript r/plot_week_14.R outputs/week14_top100_windows_exploratory.tsv outputs/week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code>.
+
+The earlier worked code in this lesson writes <code>week14_top100_windows_exploratory.tsv</code> and <code>week14_gene_overlap_summary.tsv</code>. Run that worked example, use both output tables, then run <code>Rscript r/plot_week_14.R outputs/week14_top100_windows_exploratory.tsv outputs/week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code>.
 
 <a class="button-secondary" href="r/plot_week_14.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_14.ipynb" download>Open notebook to download its result table</a>
+<a class="button-secondary" href="notebooks/week_14.ipynb" download>View the earlier worked code for this R table</a>
 
 **Parameter exercise:** Change the number of ranked windows displayed, while keeping the overlap summary tied to the notebook’s recorded top-window count. Explain why changing only the display cutoff does not rerun gene annotation.
 
@@ -753,7 +755,7 @@ if (nrow(local_outliers) > 0L) {
 4. Change one parameter, write a separate output and compare the effect.
 5. Save the expected learner submission and a short interpretation with a limitation.
 
-## Complete notebook code
+## Earlier worked notebook code {#complete-notebook-code}
 
 These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
 
@@ -1143,9 +1145,19 @@ The shared manifest lists the required inputs and reusable checkpoints with size
 
 <a class="button-secondary" href="notebooks/week_14.ipynb" download>Download week 14 notebook</a>
 
-<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open in Google Colab</a>
+<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 
 This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.
+
+## Beginner Python notebook companion
+
+The redesigned [Week 14 Python notebook](notebooks/week_14.ipynb) builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.
+
+![SNP-count context for gene ranking](figures/python-notebook/week_14/06_snp_counts.png){fig-alt="SNP-count context for gene ranking. Generated by the revised Week 14 Python notebook."}
+
+*Notebook-generated result: SNP-count context for gene ranking.* A gene score can rise when a gene overlaps more measured SNPs. Compare rankings and overlap criteria before interpreting a high-scoring gene as biologically important.
+
+**Try it in the Python notebook:** Compare 0.90 and 0.99 quantiles and BEDTools half-window overlap; submit candidate-list sensitivity. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
 

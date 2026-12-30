@@ -17,7 +17,7 @@ format:
 <div class="week-quick-links" aria-label="Notebook and data links">
 <a class="button-secondary" href="notebooks/week_09.ipynb" download>Download week 09 notebook</a>
 <a class="button-secondary" href="#week-data">Required data and checksums</a>
-<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_09.ipynb" target="_blank" rel="noopener">Open in Google Colab</a>
+<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_09.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 </div>
 
 ## Scientific background
@@ -112,14 +112,16 @@ print("R diversity figure:", figure_path)  # Report the figure path for subseque
 </figure>
 
 <details class="r-plot-exercise">
-<summary>Download the result table and try the standalone RStudio plot</summary>
+<summary>Plot the earlier worked example in R</summary>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
 
 
 
-The notebook writes <code>week09_observed_heterozygosity.tsv</code> and <code>week09_maf_by_population.tsv</code>. Download both from the notebook, then run <code>Rscript r/plot_week_09.R outputs/week09_observed_heterozygosity.tsv outputs/week09_maf_by_population.tsv week09_diversity.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c("ggplot2", "gridExtra"))</code>.
+
+The earlier worked code in this lesson writes <code>week09_observed_heterozygosity.tsv</code> and <code>week09_maf_by_population.tsv</code>. Run that worked example, use both output tables, then run <code>Rscript r/plot_week_09.R outputs/week09_observed_heterozygosity.tsv outputs/week09_maf_by_population.tsv week09_diversity.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c("ggplot2", "gridExtra"))</code>.
 
 <a class="button-secondary" href="r/plot_week_09.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_09.ipynb" download>Open notebook to download its result table</a>
+<a class="button-secondary" href="notebooks/week_09.ipynb" download>View the earlier worked code for this R table</a>
 
 **Parameter exercise:** Change the MAF histogram bin width and the heterozygosity y-range separately. Explain how each display choice affects visibility while keeping the observed per-SNP denominator explicit.
 
@@ -288,7 +290,7 @@ writeLines(capture.output(sessionInfo()), file.path(OUT, "sessionInfo.txt"))
 4. Change one parameter, write a separate output and compare the effect.
 5. Save the expected learner submission and a short interpretation with a limitation.
 
-## Complete notebook code
+## Earlier worked notebook code {#complete-notebook-code}
 
 These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
 
@@ -802,9 +804,19 @@ The shared manifest lists the required inputs and reusable checkpoints with size
 
 <a class="button-secondary" href="notebooks/week_09.ipynb" download>Download week 09 notebook</a>
 
-<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_09.ipynb" target="_blank" rel="noopener">Open in Google Colab</a>
+<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_09.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 
 This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.
+
+## Beginner Python notebook companion
+
+The redesigned [Week 09 Python notebook](notebooks/week_09.ipynb) builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.
+
+![Folded frequency spectrum from retained variable SNPs](figures/python-notebook/week_09/02_folded_frequency_spectrum.png){fig-alt="Folded frequency spectrum from retained variable SNPs. Generated by the revised Week 09 Python notebook."}
+
+*Notebook-generated result: Folded frequency spectrum from retained variable SNPs.* A folded spectrum counts minor alleles without assigning an ancestral state. This teaching VCF contains selected variable sites, so the spectrum and diversity summaries do not represent every genomic base.
+
+**Try it in the Python notebook:** Compare 5- and 20-kb diversity windows with the baseline; submit finite counts, medians and candidate/background distributions. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
 

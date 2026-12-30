@@ -29,6 +29,14 @@ By the end, learners can: formulate a biological prediction and null before insp
 
 Basic command-line use and either introductory R or Python are helpful. No university HPC account is required. Each week includes a checkpoint so learners can resume later. The versioned public data release is available and its 46 asset downloads passed SHA-256 checks. The five official-source inputs reproduce the original files in local tests. The public notebooks open in Google Colab and remain downloadable. Fresh hosted Colab CPU execution is pending.
 
+## Learning pathways
+
+**Python notebooks:** Interactive, beginner-friendly lessons introducing genomic data analysis through Python, established bioinformatics tools and real plant genomic datasets.
+
+**R notebooks — Under development:** A parallel learning pathway covering genomic data exploration, statistical analysis, visualisation and biological interpretation using R.
+
+The existing standalone R plotting exercises remain available in the weekly lessons.
+
 ## Data sources and software
 
 Visit the [teaching website](https://tahirali-biomics.github.io/) for the related practicals and applications used throughout this programme.

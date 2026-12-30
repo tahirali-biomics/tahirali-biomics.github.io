@@ -17,7 +17,7 @@ format:
 <div class="week-quick-links" aria-label="Notebook and data links">
 <a class="button-secondary" href="notebooks/week_05.ipynb" download>Download week 05 notebook</a>
 <a class="button-secondary" href="#week-data">Required data and checksums</a>
-<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open in Google Colab</a>
+<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 </div>
 
 ## Scientific background
@@ -112,12 +112,14 @@ print("Variant records:", subprocess.check_output(["bcftools", "index", "-n", st
 </figure>
 
 <details class="r-plot-exercise">
-<summary>Download the result table and try the standalone RStudio plot</summary>
+<summary>Plot the earlier worked example in R</summary>
+<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
 
-The notebook writes <code>week05_gt_dp_ad_example.tsv</code> to its output folder. Use the table-download links at the end of the notebook, then run <code>Rscript r/plot_week_05.R week05_gt_dp_ad_example.tsv week05_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+
+The earlier worked code in this lesson writes <code>week05_gt_dp_ad_example.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_05.R week05_gt_dp_ad_example.tsv week05_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
 
 <a class="button-secondary" href="r/plot_week_05.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_05.ipynb" download>Open notebook to download its result table</a>
+<a class="button-secondary" href="notebooks/week_05.ipynb" download>View the earlier worked code for this R table</a>
 
 **Parameter exercise:** Switch the read-depth bars to a log scale, then explain which low-support calls become easier to distinguish and why GT alone is insufficient.
 
@@ -167,7 +169,7 @@ The first record in the actual four-sample regional BCFtools VCF is `4:30 A>G`. 
 | 6971 | 1/1 | 3 | 0,3 |
 | 9520 | 0/1 | 2 | 1,1 |
 
-The low depths for three samples make these calls uncertain even though GT is present. AD exposes the evidence behind the genotype; this single site does not validate all calls or imply a population difference. The notebook writes the same fields to `week05_gt_dp_ad_example.tsv`.
+The low depths for three samples make these calls uncertain even though GT is present. AD exposes the evidence behind the genotype; this single site does not validate all calls or imply a population difference. The earlier worked code in this lesson writes the same fields to `week05_gt_dp_ad_example.tsv`.
 
 ## Step-by-step analysis overview
 
@@ -177,7 +179,7 @@ The low depths for three samples make these calls uncertain even though GT is pr
 4. Change one parameter, write a separate output and compare the effect.
 5. Save the expected learner submission and a short interpretation with a limitation.
 
-## Complete notebook code
+## Earlier worked notebook code {#complete-notebook-code}
 
 These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
 
@@ -561,9 +563,19 @@ The shared manifest lists the required inputs and reusable checkpoints with size
 
 <a class="button-secondary" href="notebooks/week_05.ipynb" download>Download week 05 notebook</a>
 
-<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open in Google Colab</a>
+<a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 
 This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.
+
+## Beginner Python notebook companion
+
+The redesigned [Week 05 Python notebook](notebooks/week_05.ipynb) builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.
+
+![Reference and alternate read support for genotype calls](figures/python-notebook/week_05/03_allele_balance.png){fig-alt="Reference and alternate read support for genotype calls. Generated by the revised Week 05 Python notebook."}
+
+*Notebook-generated result: Reference and alternate read support for genotype calls.* Allele balance is the alternate-read share among reads supporting either allele. A genotype is inferred from reads, so depth and balance must be inspected together.
+
+**Try it in the Python notebook:** Compare DP5, DP10 and DP20 and two heterozygotes with different depth; submit support, balance and threshold results. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
 
