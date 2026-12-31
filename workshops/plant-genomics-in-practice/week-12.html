@@ -77,7 +77,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-46631ef7d5207a1ec5e6e4a429f0476e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -118,6 +118,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 <link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="assets/programme.css">
 <meta property="og:title" content="Week 12 · Plant Genomics in Practice">
 <meta property="og:description" content="Week 12: Are preselected defence windows more differentiated?">
 <meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-12.png">
@@ -132,7 +133,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 <meta name="twitter:image-height" content="699">
 <meta name="twitter:image-width" content="1187">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/programme.css">
 </head>
 
 <body class="nav-sidebar docked programme-page quarto-light">
@@ -226,6 +226,9 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
 March · Weeks 9–12 · Week 12
@@ -241,7 +244,7 @@ Compare the mean window FST in a frozen defence set against matched background w
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_12.ipynb" download="">Download week 12 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_12.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_12.ipynb" download="">Download week 12 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_12.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -375,30 +378,36 @@ Compare the mean window FST in a frozen defence set against matched background w
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p><strong>R plotting from this Python notebook:</strong> After running Week 12, download <code>matched_windows.csv</code> from <code>week_12_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_12.R" download><code>plot_notebook_week_12.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_12.R matched_windows.csv week_12_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised comparison is Stacks AMOVA window FST, with explicit candidate-control pairs; the original Weir–Cockerham window example is preserved separately.</p>
-<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<p>
+<strong>R plotting from this Python notebook:</strong> After running Week 12, download <code>matched_windows.csv</code> from <code>week_12_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_12.R" download=""><code>plot_notebook_week_12.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_12.R matched_windows.csv week_12_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised comparison is Stacks AMOVA window FST, with explicit candidate-control pairs; the original Weir–Cockerham window example is preserved separately.
+</p>
+<details class="r-current-code">
+<summary>
+View the annotated R code for the current Python export
+</summary>
 <pre><code class="language-r">#!/usr/bin/env Rscript
-# Companion for Week 12: plot the revised Python notebook&#x27;s matched_windows.csv.
+# Companion for Week 12: plot the revised Python notebook's matched_windows.csv.
 # This does not replace the original plot_week_12.R worked example.
 # Usage: Rscript plot_notebook_week_12.R matched_windows.csv week_12_notebook_R.png
 args &lt;- commandArgs(trailingOnly=TRUE)
-if (length(args) != 2) stop(&quot;Supply matched_windows.csv and an output PNG path&quot;)
-if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+if (length(args) != 2) stop("Supply matched_windows.csv and an output PNG path")
+if (!requireNamespace("ggplot2", quietly=TRUE)) stop("Install ggplot2 with install.packages('ggplot2')")
 suppressPackageStartupMessages(library(ggplot2))
 d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
-if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
-need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
-need(c(&quot;CHROM&quot;, &quot;candidate_start&quot;, &quot;control_start&quot;, &quot;candidate_FST&quot;, &quot;control_FST&quot;, &quot;difference&quot;))
+if (nrow(d)==0) stop("The notebook CSV has no rows")
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop("Missing required notebook columns: ", paste(setdiff(columns,names(d)),collapse=", "))
+need(c("CHROM", "candidate_start", "control_start", "candidate_FST", "control_FST", "difference"))
 stopifnot(all(abs(d$difference-(d$candidate_FST-d$control_FST)) &lt; 1e-8))
-long &lt;- rbind(data.frame(pair=seq_len(nrow(d)), class=&quot;Candidate&quot;, FST=d$candidate_FST), data.frame(pair=seq_len(nrow(d)), class=&quot;Matched background&quot;, FST=d$control_FST))
-p &lt;- ggplot(long, aes(class, FST, group=pair)) + geom_line(alpha=.12, colour=&quot;grey45&quot;) + geom_boxplot(aes(fill=class, group=class), width=.5, outlier.size=.35, alpha=.75) + labs(x=NULL, y=&quot;Mean window SNP AMOVA FST (unitless)&quot;, title=&quot;Candidate windows and matched background&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+long &lt;- rbind(data.frame(pair=seq_len(nrow(d)), class="Candidate", FST=d$candidate_FST), data.frame(pair=seq_len(nrow(d)), class="Matched background", FST=d$control_FST))
+p &lt;- ggplot(long, aes(class, FST, group=pair)) + geom_line(alpha=.12, colour="grey45") + geom_boxplot(aes(fill=class, group=class), width=.5, outlier.size=.35, alpha=.75) + labs(x=NULL, y="Mean window SNP AMOVA FST (unitless)", title="Candidate windows and matched background") + theme_classic() + theme(legend.position="none")
 ggsave(args[[2]], p, width=8, height=5, dpi=180)
-cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+cat("Saved", args[[2]], "from", nrow(d), "actual notebook rows\n")
 </code></pre>
 </details>
-
-<p><strong>Original R worked example:</strong> Download <a href="r/examples/week12_matching_pairs.tsv" download><code>week12_matching_pairs.tsv</code></a> and <a href="r/plot_week_12.R" download><code>plot_week_12.R</code></a>; put them in one folder, then run <code>Rscript plot_week_12.R week12_matching_pairs.tsv week12_matched_fst.png</code>. Install <code>ggplot2</code> first if needed. All 476 original same-chromosome pairs were reconstructed with the historical no-replacement rule and reproduce the saved effect summary exactly.</p>
-<p><a class="button-secondary" href="r/plot_week_12.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_12.ipynb" download="">View the earlier worked code for this R table</a></p>
+<p>
+<strong>Original R worked example:</strong> Download <a href="r/examples/week12_matching_pairs.tsv" download=""><code>week12_matching_pairs.tsv</code></a> and <a href="r/plot_week_12.R" download=""><code>plot_week_12.R</code></a>; put them in one folder, then run <code>Rscript plot_week_12.R week12_matching_pairs.tsv week12_matched_fst.png</code>. Install <code>ggplot2</code> first if needed. All 476 original same-chromosome pairs were reconstructed with the historical no-replacement rule and reproduce the saved effect summary exactly.
+</p>
+<p><a class="button-secondary" href="r/plot_week_12.R" download="">Download the standalone R script</a></p>
 <p><strong>Parameter exercise:</strong> Increase or decrease the paired-line transparency and compare the candidate/background distributions. State the matched window count and avoid adding an unvalidated p-value.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Display matched candidate and background window FST values for the primary hypothesis.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_12.R week12_matching_pairs.tsv week12_matched_fst.png</span></span>
@@ -444,7 +453,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="earlier-qbio305-practical-figures-and-r-code" class="level2">
 <h2 class="anchored" data-anchor-id="earlier-qbio305-practical-figures-and-r-code">Earlier QBIO305 practical figures and R code</h2>
-<p>These are <strong>earlier QBIO305 practical reference outputs</strong>, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.</p>
+<p>These are <strong>earlier QBIO305 practical reference figures</strong>. They illustrate a related analysis using different original inputs and are not results generated by this week’s Python notebook. Compare the methods and labels before interpreting the current outputs.</p>
 <section id="candidate-window-fst-distributions-against-empirical-thresholds" class="level3">
 <h3 class="anchored" data-anchor-id="candidate-window-fst-distributions-against-empirical-thresholds">Candidate-window FST distributions against empirical thresholds</h3>
 <figure class="qbio-reference-figure figure">
@@ -456,7 +465,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 <p>This original Part 2 reference figure has three panels. <strong>A</strong> shows kernel-density distributions of window mean SNP FST (unitless) for 10,499 background and 476 candidate windows; grey is background and purple is candidate, with genome-wide P95/P99 cutoffs shown as dotted/dashed vertical lines. <strong>B</strong> is a 35-bin count histogram for candidate windows, with genome-wide cutoffs in orange/red and candidate-only cutoffs as solid lines. <strong>C</strong> places candidate windows along cumulative TAIR10 position (Mb); each point is a 10-kb window mean, grey is below candidate P95, orange is P95–P99, and red is at or above P99. The panels describe ranking and threshold counts, not a significance test. This saved Part 2 figure has its original summary-table provenance and must not be conflated with the Week 12 matched-mean bar contrast; the plotting conventions are retained for teaching.</p>
 <p><strong>Observed pattern and inference:</strong> Threshold exceedance is an outlier description. It does not provide a valid significance test unless spatial dependence and exchangeability are addressed.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Candidate-window FST distributions against empirical thresholds. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Candidate-window FST distributions against empirical thresholds. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: candidate-three-panel</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 16</span></span>
@@ -1124,7 +1133,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="complete-notebook-code" class="level2">
 <h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
-<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<p>Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.</p>
 <details class="practical-code-index">
 <summary>
 Open the complete annotated analysis code
@@ -1484,16 +1493,16 @@ Open the complete annotated analysis code
 <section id="week-data" class="level2">
 <h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
 <p><strong>Reusable checkpoint:</strong> Sequential runs use Week 11’s <code>outputs/week11_10kb.windowed.weir.fst</code>. A standalone Week 12 can place the same SHA-256-pinned table at <code>checkpoints/week11/week11_10kb.windowed.weir.fst</code>. Public download is not enabled until the release URL and redistribution status are verified.</p>
-<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<p>The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the <a href="data/data_manifest.tsv">technical data manifest</a> for provenance and file details.</p>
 <ul>
 <li>
-population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz
 </li>
 <li>
-<span>pop1.txt</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+<span>pop1.txt</span>
 </li>
 <li>
-<span>At_defense_only.bed</span> <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+<span>At_defense_only.bed</span>
 </li>
 <li>
 <a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)
@@ -1503,33 +1512,40 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_12.ipynb" download="">Download week 12 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_12.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
-<p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_12.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
+<p>Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.</p>
 </section>
 <section id="beginner-python-notebook-companion" class="level2">
 <h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
-<p>The redesigned <a href="notebooks/week_12.ipynb">Week 12 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
-<figure><img src="figures/python-notebook/week_12/06_matched_difference.png" alt="Candidate-minus-background differences after SNP-count matching. Generated by the revised Week 12 Python notebook."><figcaption>Notebook-generated result: Candidate-minus-background differences after SNP-count matching.</figcaption></figure>
-<p>Matching compares windows with similar SNP counts to reduce one source of bias. It cannot control every difference in callability, gene density or demographic history.</p>
+<p>The <a href="notebooks/week_12.ipynb">Week 12 Python notebook</a> guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/python-notebook/week_12/06_matched_difference.png" class="img-fluid figure-img" alt="Candidate-minus-background differences after SNP-count matching. Generated by the revised Week 12 Python notebook."></p>
+<figcaption>Candidate-minus-background differences after SNP-count matching</figcaption>
+</figure>
+</div>
+<p><em>Notebook-generated result: Candidate-minus-background differences after SNP-count matching.</em> Matching compares windows with similar SNP counts to reduce one source of bias. It cannot control every difference in callability, gene density or demographic history.</p>
 <p><strong>Try it in the Python notebook:</strong> Test matching tolerances of 2, 5 and 20 SNPs; submit retained pairs, mean differences and unmatched comparison. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
 <p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
-<ol>
-<li><p>Predict the impact of narrowing the matching tolerance.</p></li>
-<li><p>Repeat steps 11–13 at 2, 5 and 20 SNPs.</p></li>
-<li><p>Compare retained pairs and mean differences with the unmatched comparison.</p></li>
-<li><p>Explain what SNP-count matching does and does not control.</p></li>
+<ol type="1">
+<li>Predict the impact of narrowing the matching tolerance.</li>
+<li>Repeat steps 11–13 at 2, 5 and 20 SNPs.</li>
+<li>Compare retained pairs and mean differences with the unmatched comparison.</li>
+<li>Explain what SNP-count matching does and does not control.</li>
 </ol>
 <p><strong>Submit:</strong> The primary mean contrast, thresholds and matching sensitivity table.</p>
 <p>The notebook saves the primary comparison in <code>challenge_week12/</code>. Its result ZIP checks for <code>matching_tolerance_summary.csv</code>, <code>matching_tolerance.png</code>, <code>matched_pairs_tolerance_2.csv</code>, <code>matched_pairs_tolerance_5.csv</code>, <code>matched_pairs_tolerance_10.csv</code>, <code>matched_pairs_tolerance_20.csv</code>. Keep your written prediction and interpretation with these files.</p>
+<section id="optional-extended-investigation" class="level3">
 <h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
 <p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How sensitive is the descriptive candidate/background contrast to SNP-count matching tolerance?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether allowing less similar SNP counts changes the candidate-minus-background descriptive difference or the number of usable pairs.</p>
 <p><strong>Inputs and checkpoints.</strong> Week 12 matching-pair table, candidate BED windows, background FST windows; no valid real-data p-value is available.</p>
 <p><strong>Parameters to change.</strong> maximum SNP-count difference 0/5/20; same chromosome and no replacement. Run the baseline and the stated alternative in separate <code>outputs/challenge_week12/</code> files; do not overwrite validated results.</p>
+</section>
 <section id="steps" class="level3">
 <h3 class="anchored" data-anchor-id="steps">Steps</h3>
 <ol type="1">
@@ -1569,7 +1585,7 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit matching rules, sensitivity table, interpretation, alternative explanation and explicit inferential boundary. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="6b3f3612" class="cell">
+<div id="ddd2da6b" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb10"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb10-1"><a href="#cb10-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Test descriptive matching sensitivity by restricting pairs to progressively wider SNP-count differences.</span></span>
 <span id="cb10-2"><a href="#cb10-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb10-3"><a href="#cb10-3" aria-hidden="true" tabindex="-1"></a>challenge_dir<span class="op">=</span>OUT<span class="op">/</span><span class="st">"challenge_week12"</span><span class="op">;</span> challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>,exist_ok<span class="op">=</span><span class="va">True</span>)</span>

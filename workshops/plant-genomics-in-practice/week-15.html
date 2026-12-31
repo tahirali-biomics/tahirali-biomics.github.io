@@ -77,7 +77,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-46631ef7d5207a1ec5e6e4a429f0476e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -118,6 +118,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 <link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="assets/programme.css">
 <meta property="og:title" content="Week 15 · Plant Genomics in Practice">
 <meta property="og:description" content="Week 15: Do enriched functions improve the interpretation?">
 <meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/qbio305-part2/07_protein_coding_annotation_coverage_plot.png">
@@ -132,7 +133,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 <meta name="twitter:image-height" content="1800">
 <meta name="twitter:image-width" content="3600">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/programme.css">
 </head>
 
 <body class="nav-sidebar docked programme-page quarto-light">
@@ -226,6 +226,9 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
 April · Weeks 13–16 · Week 15
@@ -241,7 +244,7 @@ Test GO enrichment with a defined tested-gene universe.
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_15.ipynb" download="">Download week 15 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_15.ipynb" download="">Download week 15 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -575,30 +578,34 @@ Test GO enrichment with a defined tested-gene universe.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p><strong>R plotting from this Python notebook:</strong> After running Week 15, download <code>gene_scores.csv</code> from <code>week_15_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_15.R" download><code>plot_notebook_week_15.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_15.R gene_scores.csv week_15_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. This diagnostic uses the exact gene-score CSV saved before GO testing. It does not replace the original Fisher elim and KS result plots, whose verified TSVs remain distinct.</p>
-<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<p>
+<strong>R plotting from this Python notebook:</strong> After running Week 15, download <code>gene_scores.csv</code> from <code>week_15_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_15.R" download=""><code>plot_notebook_week_15.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_15.R gene_scores.csv week_15_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. This diagnostic uses the exact gene-score CSV saved before GO testing. It does not replace the original Fisher elim and KS result plots, whose verified TSVs remain distinct.
+</p>
+<details class="r-current-code">
+<summary>
+View the annotated R code for the current Python export
+</summary>
 <pre><code class="language-r">#!/usr/bin/env Rscript
-# Companion for Week 15: plot the revised Python notebook&#x27;s gene_scores.csv.
+# Companion for Week 15: plot the revised Python notebook's gene_scores.csv.
 # This does not replace the original plot_week_15.R worked example.
 # Usage: Rscript plot_notebook_week_15.R gene_scores.csv week_15_notebook_R.png
 args &lt;- commandArgs(trailingOnly=TRUE)
-if (length(args) != 2) stop(&quot;Supply gene_scores.csv and an output PNG path&quot;)
-if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+if (length(args) != 2) stop("Supply gene_scores.csv and an output PNG path")
+if (!requireNamespace("ggplot2", quietly=TRUE)) stop("Install ggplot2 with install.packages('ggplot2')")
 suppressPackageStartupMessages(library(ggplot2))
 d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
-if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
-need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
-need(c(&quot;gene_id&quot;, &quot;n_fst_snps&quot;, &quot;max_FST&quot;))
+if (nrow(d)==0) stop("The notebook CSV has no rows")
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop("Missing required notebook columns: ", paste(setdiff(columns,names(d)),collapse=", "))
+need(c("gene_id", "n_fst_snps", "max_FST"))
 valid &lt;- d[is.finite(d$max_FST) &amp; d$n_fst_snps &gt; 0, , drop=FALSE]
 stopifnot(nrow(valid)&gt;0)
-p &lt;- ggplot(valid, aes(n_fst_snps, max_FST)) + geom_point(alpha=.15, size=.7, colour=&quot;#2676B8&quot;) + scale_x_log10() + labs(x=&quot;Tested SNPs per gene (log scale)&quot;, y=&quot;Maximum SNP AMOVA FST per gene&quot;, title=&quot;SNP support in the GO gene ranking&quot;) + theme_classic()
+p &lt;- ggplot(valid, aes(n_fst_snps, max_FST)) + geom_point(alpha=.15, size=.7, colour="#2676B8") + scale_x_log10() + labs(x="Tested SNPs per gene (log scale)", y="Maximum SNP AMOVA FST per gene", title="SNP support in the GO gene ranking") + theme_classic()
 ggsave(args[[2]], p, width=8, height=5, dpi=180)
-cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+cat("Saved", args[[2]], "from", nrow(d), "actual notebook rows\n")
 </code></pre>
 </details>
-
-<p>The verified original GO analysis produced the actual Fisher and KS tables. Download <a href="r/examples/week15_go_bp_terms.tsv" download><code>week15_go_bp_terms.tsv</code></a> and <a href="r/examples/week15_go_ks_terms.tsv" download><code>week15_go_ks_terms.tsv</code></a>. Run <code>Rscript plot_week_15.R week15_go_bp_terms.tsv week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</code>. The first table tests an upper-tail foreground; the second tests the full ranking. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code> if needed.</p>
-<p><a class="button-secondary" href="r/plot_week_15.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_15.ipynb" download="">View the earlier worked code for this R table</a></p>
+<p>The verified original GO analysis produced the actual Fisher and KS tables. Download <a href="r/examples/week15_go_bp_terms.tsv" download=""><code>week15_go_bp_terms.tsv</code></a> and <a href="r/examples/week15_go_ks_terms.tsv" download=""><code>week15_go_ks_terms.tsv</code></a>. Run <code>Rscript plot_week_15.R week15_go_bp_terms.tsv week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</code>. The first table tests an upper-tail foreground; the second tests the full ranking. Install <code>ggplot2</code> with <code>install.packages(“ggplot2”)</code> if needed.</p>
+<p><a class="button-secondary" href="r/plot_week_15.R" download="">Download the standalone R script</a></p>
 <p><strong>Parameter exercise:</strong> Change the number of nominal terms shown or the point-size range. Keep BH q-values visible and explain why a nominal rank does not change the multiple-testing result.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Replot the distinct Fisher and full-ranking KS GO result tables from Week 15.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_15.R week15_go_bp_terms.tsv week15_go_ks_terms.tsv week15_fisher.png week15_ks.png</span></span>
@@ -738,7 +745,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="earlier-qbio305-practical-figures-and-r-code" class="level2">
 <h2 class="anchored" data-anchor-id="earlier-qbio305-practical-figures-and-r-code">Earlier QBIO305 practical figures and R code</h2>
-<p>These are <strong>earlier QBIO305 practical reference outputs</strong>, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.</p>
+<p>These are <strong>earlier QBIO305 practical reference figures</strong>. They illustrate a related analysis using different original inputs and are not results generated by this week’s Python notebook. Compare the methods and labels before interpreting the current outputs.</p>
 <section id="protein-coding-gene-density-across-tair10-chromosomes" class="level3">
 <h3 class="anchored" data-anchor-id="protein-coding-gene-density-across-tair10-chromosomes">Protein-coding gene density across TAIR10 chromosomes</h3>
 <figure class="qbio-reference-figure figure">
@@ -749,7 +756,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> Annotation density provides context for gene overlap and discovery opportunities; it is not evidence of functional enrichment.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Protein-coding gene density across TAIR10 chromosomes. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Protein-coding gene density across TAIR10 chromosomes. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: full-annotation</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -939,7 +946,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> Differences expose annotation coverage and identifier compatibility that affect the tested universe.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Protein-coding gene counts in course annotation and Araport11. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Protein-coding gene counts in course annotation and Araport11. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: optional-reference-annotation-audit</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
@@ -2037,7 +2044,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> Unequal SNP counts affect gene-level maxima and opportunities to enter upper-tail lists.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Number of tested SNPs per annotated gene. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Number of tested SNPs per annotated gene. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: snp-to-gene</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a></span>
@@ -2128,7 +2135,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> The contrast diagnoses a potential SNP-count bias in maxima; it motivates sensitivity checks and careful ranking interpretation.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Gene-level maximum and mean FST by SNP-count category. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Gene-level maximum and mean FST by SNP-count category. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb7"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: gene-fst-snp-count-bias</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 12</span></span>
@@ -2257,7 +2264,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> The Fisher test uses a thresholded foreground and eligible annotated universe. Multiple-testing correction and term size matter; enrichment is exploratory follow-up.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Fisher top-set GO enrichment example. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Fisher top-set GO enrichment example. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb8"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: go-plots</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 13</span></span>
@@ -3482,7 +3489,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="complete-notebook-code" class="level2">
 <h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
-<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<p>Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.</p>
 <details class="practical-code-index">
 <summary>
 Open the complete annotated analysis code
@@ -4167,13 +4174,13 @@ Open the complete annotated analysis code
 
 <section id="week-data" class="level2">
 <h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
-<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<p>The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the <a href="data/data_manifest.tsv">technical data manifest</a> for provenance and file details.</p>
 <ul>
 <li>
-GFF_final_with_annotation_corrected.tsv <span class="status-pending">Official TAIR10 reconstruction verified locally; hosted Colab check pending</span>
+GFF_final_with_annotation_corrected.tsv
 </li>
 <li>
-Filtered population VCF and 80-sample key <span class="status-pending">In preparation: no verified public data release</span>
+Filtered population VCF and 80-sample key
 </li>
 <li>
 <a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)
@@ -4183,33 +4190,40 @@ Filtered population VCF and 80-sample key <span class="status-pending">In prepar
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_15.ipynb" download="">Download week 15 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
-<p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_15.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
+<p>Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.</p>
 </section>
 <section id="beginner-python-notebook-companion" class="level2">
 <h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
-<p>The redesigned <a href="notebooks/week_15.ipynb">Week 15 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
-<figure><img src="figures/python-notebook/week_15/06_go_snp_support.png" alt="SNP support behind functional enrichment results. Generated by the revised Week 15 Python notebook."><figcaption>Notebook-generated result: SNP support behind functional enrichment results.</figcaption></figure>
-<p>Gene Ontology groups genes by annotated functions. Enrichment depends on the chosen gene universe and ranking; an enriched term does not prove that one gene causes adaptation.</p>
+<p>The <a href="notebooks/week_15.ipynb">Week 15 Python notebook</a> guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/python-notebook/week_15/06_go_snp_support.png" class="img-fluid figure-img" alt="SNP support behind functional enrichment results. Generated by the revised Week 15 Python notebook."></p>
+<figcaption>SNP support behind functional enrichment results</figcaption>
+</figure>
+</div>
+<p><em>Notebook-generated result: SNP support behind functional enrichment results.</em> Gene Ontology groups genes by annotated functions. Enrichment depends on the chosen gene universe and ranking; an enriched term does not prove that one gene causes adaptation.</p>
 <p><strong>Try it in the Python notebook:</strong> Raise the Fisher foreground to 10%; submit Fisher and KS plots, BH results and a qualified biological interpretation. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
 <p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
-<ol>
-<li><p>Predict how increasing the foreground fraction might change the Fisher results.</p></li>
-<li><p>Change foreground_fraction to 0.10 and rerun steps 5–13.</p></li>
-<li><p>Compare the number of selected genes, top terms and BH results.</p></li>
-<li><p>Explain why the continuous KS ranking may differ from Fisher, and why enrichment is not evidence that a specific gene causes adaptation.</p></li>
+<ol type="1">
+<li>Predict how increasing the foreground fraction might change the Fisher results.</li>
+<li>Change foreground_fraction to 0.10 and rerun steps 5–13.</li>
+<li>Compare the number of selected genes, top terms and BH results.</li>
+<li>Explain why the continuous KS ranking may differ from Fisher, and why enrichment is not evidence that a specific gene causes adaptation.</li>
 </ol>
 <p><strong>Submit:</strong> Fisher and KS plots, a threshold comparison and a short biological interpretation.</p>
-<p>The notebook saves the primary comparison in <code>challenge_week15/</code>. Its result ZIP checks for <code>go_terms.csv</code>, <code>foreground_threshold_comparison.csv</code>, <code>top_terms_comparison.csv</code>, and <code>fisher_ks_threshold_comparison.png</code>. The summary records selected-gene counts, FST thresholds and the numbers of terms passing the BH screen; the top-terms file lists the leading Fisher and KS terms at each setting. Keep your written prediction and interpretation with these files. The earlier QBIO305 worked example used its original SNP FST estimates, so its exact thresholds and adjusted p-values differ from this notebook's results; compare the biological themes within each workflow.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week15/</code>. Its result ZIP checks for <code>go_terms.csv</code>, <code>foreground_threshold_comparison.csv</code>, <code>top_terms_comparison.csv</code>, and <code>fisher_ks_threshold_comparison.png</code>. The summary records selected-gene counts, FST thresholds and the numbers of terms passing the BH screen; the top-terms file lists the leading Fisher and KS terms at each setting. Keep your written prediction and interpretation with these files. The earlier QBIO305 worked example used its original SNP FST estimates, so its exact thresholds and adjusted p-values differ from this notebook’s results; compare the biological themes within each workflow.</p>
+<section id="optional-extended-investigation" class="level3">
 <h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
 <p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How does the top-5% versus top-10% foreground change GO enrichment while holding the eligible universe fixed?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether the larger foreground adds terms, weakens some adjusted enrichments, or both.</p>
 <p><strong>Inputs and checkpoints.</strong> Week 15 ranked gene scores, fixed eligible gene-to-GO universe and embedded topGO R analysis; topGO package.</p>
 <p><strong>Parameters to change.</strong> top 5% vs 10%; fixed eligible gene universe, ontology and BH method. Run the baseline and the stated alternative in separate <code>outputs/challenge_week15/</code> files; do not overwrite validated results.</p>
+</section>
 <section id="steps" class="level3">
 <h3 class="anchored" data-anchor-id="steps">Steps</h3>
 <ol type="1">
@@ -4247,7 +4261,7 @@ Filtered population VCF and 80-sample key <span class="status-pending">In prepar
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit universe/foreground counts, both result tables, plots, prediction and interpretation separating exploratory GO from primary FST hypothesis. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="5711f283" class="cell">
+<div id="9b1bc01a" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Re-run the embedded topGO Fisher and KS analyses with a 10% foreground and the same eligible universe.</span></span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd, subprocess</span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>challenge_dir<span class="op">=</span>OUT<span class="op">/</span><span class="st">"challenge_week15"</span><span class="op">;</span> challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>,exist_ok<span class="op">=</span><span class="va">True</span>)</span>

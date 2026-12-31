@@ -77,7 +77,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-46631ef7d5207a1ec5e6e4a429f0476e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -118,6 +118,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 <link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="assets/programme.css">
 <meta property="og:title" content="Week 01 · Plant Genomics in Practice">
 <meta property="og:description" content="Week 01: What ecological contrast is actually sampled?">
 <meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-01.png">
@@ -132,7 +133,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 <meta name="twitter:image-height" content="736">
 <meta name="twitter:image-width" content="1258">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/programme.css">
 </head>
 
 <body class="nav-sidebar docked programme-page quarto-light">
@@ -226,6 +226,9 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
 January · Weeks 1–4 · Week 01
@@ -241,7 +244,7 @@ Compare observed climate at the 80 VCF accessions; country labels are not climat
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_01.ipynb" download="">Download week 01 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_01.ipynb" download="">Download week 01 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -308,10 +311,13 @@ Compare observed climate at the 80 VCF accessions; country labels are not climat
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p><strong>R plotting from this Python notebook:</strong> After running Week 01, download <code>climate_values.csv</code> from <code>week_01_results/</code> in the Colab Files panel. Download <a href="r/plot_week_01.R" download><code>plot_week_01.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_week_01.R climate_values.csv week_01_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The original climate plot accepts the revised notebook CSV without changing its units or definition.</p>
-
-<p><strong>Original R worked example:</strong> Download <a href="r/examples/week01_climate_rows.csv" download><code>week01_climate_rows.csv</code></a> and <a href="r/plot_week_01.R" download><code>plot_week_01.R</code></a>; put them in one folder, then run <code>Rscript plot_week_01.R week01_climate_rows.csv week01_original_R.png</code>. Install <code>ggplot2</code> first if needed. Actual 80-row climate export from the current notebook.</p>
-<p><a class="button-secondary" href="r/plot_week_01.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_01.ipynb" download="">View the earlier worked code for this R table</a></p>
+<p>
+<strong>R plotting from this Python notebook:</strong> After running Week 01, download <code>climate_values.csv</code> from <code>week_01_results/</code> in the Colab Files panel. Download <a href="r/plot_week_01.R" download=""><code>plot_week_01.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_week_01.R climate_values.csv week_01_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The original climate plot accepts the revised notebook CSV without changing its units or definition.
+</p>
+<p>
+<strong>Original R worked example:</strong> Download <a href="r/examples/week01_climate_rows.csv" download=""><code>week01_climate_rows.csv</code></a> and <a href="r/plot_week_01.R" download=""><code>plot_week_01.R</code></a>; put them in one folder, then run <code>Rscript plot_week_01.R week01_climate_rows.csv week01_original_R.png</code>. Install <code>ggplot2</code> first if needed. Actual 80-row climate export from the current notebook.
+</p>
+<p><a class="button-secondary" href="r/plot_week_01.R" download="">Download the standalone R script</a></p>
 <p><strong>Parameter exercise:</strong> Vary point transparency and the temperature axis limits. Explain whether the sampled ESP–SWE separation is easier to see and keep the plotted units unchanged.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the measured climate context for each sampled accession.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_01.R week01_climate_rows.csv week01_climate.png</span></span>
@@ -376,7 +382,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="complete-notebook-code" class="level2">
 <h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
-<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<p>Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.</p>
 <details class="practical-code-index">
 <summary>
 Open the complete annotated analysis code
@@ -594,10 +600,10 @@ Open the complete annotated analysis code
 
 <section id="week-data" class="level2">
 <h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
-<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<p>The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the <a href="data/data_manifest.tsv">technical data manifest</a> for provenance and file details.</p>
 <ul>
 <li>
-<span>climate_data_summary.csv</span> <span class="status-pending">Official WorldClim reconstruction verified locally; hosted Colab check pending</span>
+<span>climate_data_summary.csv</span>
 </li>
 <li>
 <a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)
@@ -607,33 +613,40 @@ Open the complete annotated analysis code
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_01.ipynb" download="">Download week 01 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
-<p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_01.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
+<p>Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.</p>
 </section>
 <section id="beginner-python-notebook-companion" class="level2">
 <h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
-<p>The redesigned <a href="notebooks/week_01.ipynb">Week 01 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
-<figure><img src="figures/python-notebook/week_01/06_climate_correlation.png" alt="Climate correlations across the 80 accessions. Generated by the revised Week 01 Python notebook."><figcaption>Notebook-generated result: Climate correlations across the 80 accessions.</figcaption></figure>
-<p>A correlation measures how two variables vary together; it does not establish cause. Compare temperature and rainfall before treating climate as a possible explanation for genomic differences.</p>
+<p>The <a href="notebooks/week_01.ipynb">Week 01 Python notebook</a> guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/python-notebook/week_01/06_climate_correlation.png" class="img-fluid figure-img" alt="Climate correlations across the 80 accessions. Generated by the revised Week 01 Python notebook."></p>
+<figcaption>Climate correlations across the 80 accessions</figcaption>
+</figure>
+</div>
+<p><em>Notebook-generated result: Climate correlations across the 80 accessions.</em> A correlation measures how two variables vary together; it does not establish cause. Compare temperature and rainfall before treating climate as a possible explanation for genomic differences.</p>
 <p><strong>Try it in the Python notebook:</strong> Change the temperature threshold to 8, 10 and 12 °C; submit accession counts, temperature and rainfall plots, and a prediction about defence-region differentiation. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
 <p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
-<ol>
-<li><p>Predict how the population balance changes when the temperature threshold changes.</p></li>
-<li><p>Repeat steps 13–14 at 8, 10 and 12 °C.</p></li>
-<li><p>Select high- and low-temperature accessions and inspect rainfall.</p></li>
-<li><p>Explain how geography and population history might affect a genetic comparison.</p></li>
+<ol type="1">
+<li>Predict how the population balance changes when the temperature threshold changes.</li>
+<li>Repeat steps 13–14 at 8, 10 and 12 °C.</li>
+<li>Select high- and low-temperature accessions and inspect rainfall.</li>
+<li>Explain how geography and population history might affect a genetic comparison.</li>
 </ol>
 <p><strong>Submit:</strong> Your count table, temperature and rainfall plots, and a prediction about defence-region FST.</p>
 <p>The notebook saves the primary comparison in <code>challenge_week01/</code>. Its result ZIP checks for <code>threshold_counts.csv</code>, <code>threshold_temperature_rainfall.png</code>. Keep your written prediction and interpretation with these files.</p>
+<section id="optional-extended-investigation" class="level3">
 <h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
 <p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How do sampled climatic distributions differ between the ESP and SWE accessions?</p>
 <p><strong>Prediction before analysis.</strong> Before plotting, predict the direction of the annual-temperature and precipitation contrasts and whether a small number of locations could dominate the summary.</p>
 <p><strong>Inputs and checkpoints.</strong> data/climate/climate_data_summary.csv (80 accession rows; population, coordinates, temperature and precipitation).</p>
 <p><strong>Parameters to change.</strong> <code>precipitation_scale</code>: linear vs log; group statistic: median vs mean. Run the baseline and the stated alternative in separate <code>outputs/challenge_week01/</code> files; do not overwrite validated results.</p>
+</section>
 <section id="steps" class="level3">
 <h3 class="anchored" data-anchor-id="steps">Steps</h3>
 <ol type="1">
@@ -671,7 +684,7 @@ Open the complete annotated analysis code
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit the prediction, n/median/range table, both plots, interpretation, one alternative explanation and limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="0d4c31b9" class="cell">
+<div id="75ed3d7a" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare the two observed population distributions on linear and log precipitation scales.</span></span>
 <span id="cb8-2"><a href="#cb8-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb8-3"><a href="#cb8-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>

@@ -77,7 +77,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-46631ef7d5207a1ec5e6e4a429f0476e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -118,6 +118,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 <link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="assets/programme.css">
 <meta property="og:title" content="Week 14 · Plant Genomics in Practice">
 <meta property="og:description" content="Week 14: Which regions merit follow-up?">
 <meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-14.png">
@@ -132,7 +133,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 <meta name="twitter:image-height" content="808">
 <meta name="twitter:image-width" content="1278">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/programme.css">
 </head>
 
 <body class="nav-sidebar docked programme-page quarto-light">
@@ -226,6 +226,9 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
 April · Weeks 13–16 · Week 14
@@ -241,7 +244,7 @@ Rank outlier windows and annotate genes as exploratory.
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_14.ipynb" download="">Download week 14 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_14.ipynb" download="">Download week 14 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -365,30 +368,36 @@ Rank outlier windows and annotate genes as exploratory.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p><strong>R plotting from this Python notebook:</strong> After running Week 14, download <code>gene_scores.csv</code> from <code>week_14_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_14.R" download><code>plot_notebook_week_14.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_14.R gene_scores.csv week_14_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised export scores genes using SNP AMOVA FST. The original top-window and TAIR10 overlap figures remain separate and keep their original definitions.</p>
-<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<p>
+<strong>R plotting from this Python notebook:</strong> After running Week 14, download <code>gene_scores.csv</code> from <code>week_14_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_14.R" download=""><code>plot_notebook_week_14.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_14.R gene_scores.csv week_14_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised export scores genes using SNP AMOVA FST. The original top-window and TAIR10 overlap figures remain separate and keep their original definitions.
+</p>
+<details class="r-current-code">
+<summary>
+View the annotated R code for the current Python export
+</summary>
 <pre><code class="language-r">#!/usr/bin/env Rscript
-# Companion for Week 14: plot the revised Python notebook&#x27;s gene_scores.csv.
+# Companion for Week 14: plot the revised Python notebook's gene_scores.csv.
 # This does not replace the original plot_week_14.R worked example.
 # Usage: Rscript plot_notebook_week_14.R gene_scores.csv week_14_notebook_R.png
 args &lt;- commandArgs(trailingOnly=TRUE)
-if (length(args) != 2) stop(&quot;Supply gene_scores.csv and an output PNG path&quot;)
-if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+if (length(args) != 2) stop("Supply gene_scores.csv and an output PNG path")
+if (!requireNamespace("ggplot2", quietly=TRUE)) stop("Install ggplot2 with install.packages('ggplot2')")
 suppressPackageStartupMessages(library(ggplot2))
 d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
-if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
-need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
-need(c(&quot;gene_id&quot;, &quot;n_fst_snps&quot;, &quot;max_FST&quot;, &quot;mean_FST&quot;))
+if (nrow(d)==0) stop("The notebook CSV has no rows")
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop("Missing required notebook columns: ", paste(setdiff(columns,names(d)),collapse=", "))
+need(c("gene_id", "n_fst_snps", "max_FST", "mean_FST"))
 valid &lt;- d[is.finite(d$max_FST) &amp; is.finite(d$mean_FST), , drop=FALSE]
 stopifnot(nrow(valid)&gt;0)
-p &lt;- ggplot(valid, aes(mean_FST, max_FST)) + geom_point(alpha=.2, size=.7, colour=&quot;#2676B8&quot;) + geom_abline(slope=1, intercept=0, linetype=&quot;dashed&quot;) + labs(x=&quot;Mean SNP AMOVA FST per gene&quot;, y=&quot;Maximum SNP AMOVA FST per gene&quot;, title=&quot;Gene scoring: mean versus maximum&quot;) + theme_classic()
+p &lt;- ggplot(valid, aes(mean_FST, max_FST)) + geom_point(alpha=.2, size=.7, colour="#2676B8") + geom_abline(slope=1, intercept=0, linetype="dashed") + labs(x="Mean SNP AMOVA FST per gene", y="Maximum SNP AMOVA FST per gene", title="Gene scoring: mean versus maximum") + theme_classic()
 ggsave(args[[2]], p, width=8, height=5, dpi=180)
-cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+cat("Saved", args[[2]], "from", nrow(d), "actual notebook rows\n")
 </code></pre>
 </details>
-
-<p><strong>Original R worked example:</strong> Download <a href="r/examples/week14_top100_windows_exploratory.tsv" download><code>week14_top100_windows_exploratory.tsv</code></a>, <a href="r/examples/week14_gene_overlap_summary.tsv" download><code>week14_gene_overlap_summary.tsv</code></a> and <a href="r/plot_week_14.R" download><code>plot_week_14.R</code></a>; put them in one folder, then run <code>Rscript plot_week_14.R week14_top100_windows_exploratory.tsv week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> first if needed. The ranked windows use the verified original VCFtools mean-FST table; the overlap summary is the saved TAIR10/BEDTools checkpoint.</p>
-<p><a class="button-secondary" href="r/plot_week_14.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_14.ipynb" download="">View the earlier worked code for this R table</a></p>
+<p>
+<strong>Original R worked example:</strong> Download <a href="r/examples/week14_top100_windows_exploratory.tsv" download=""><code>week14_top100_windows_exploratory.tsv</code></a>, <a href="r/examples/week14_gene_overlap_summary.tsv" download=""><code>week14_gene_overlap_summary.tsv</code></a> and <a href="r/plot_week_14.R" download=""><code>plot_week_14.R</code></a>; put them in one folder, then run <code>Rscript plot_week_14.R week14_top100_windows_exploratory.tsv week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> first if needed. The ranked windows use the verified original VCFtools mean-FST table; the overlap summary is the saved TAIR10/BEDTools checkpoint.
+</p>
+<p><a class="button-secondary" href="r/plot_week_14.R" download="">Download the standalone R script</a></p>
 <p><strong>Parameter exercise:</strong> Change the number of ranked windows displayed, while keeping the overlap summary tied to the notebook’s recorded top-window count. Explain why changing only the display cutoff does not rerun gene annotation.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the top exploratory windows and their verified gene-overlap summary.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_14.R week14_top100_windows_exploratory.tsv week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</span></span>
@@ -469,7 +478,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="earlier-qbio305-practical-figures-and-r-code" class="level2">
 <h2 class="anchored" data-anchor-id="earlier-qbio305-practical-figures-and-r-code">Earlier QBIO305 practical figures and R code</h2>
-<p>These are <strong>earlier QBIO305 practical reference outputs</strong>, not outputs generated by this week’s notebook. The code below is from the cited practical source; required original population VCF and annotation inputs are not present locally, so these plots were not rerun here. Read the current notebook result separately from these historical worked examples.</p>
+<p>These are <strong>earlier QBIO305 practical reference figures</strong>. They illustrate a related analysis using different original inputs and are not results generated by this week’s Python notebook. Compare the methods and labels before interpreting the current outputs.</p>
 <section id="genome-wide-window-statistics-with-candidate-regions-marked" class="level3">
 <h3 class="anchored" data-anchor-id="genome-wide-window-statistics-with-candidate-regions-marked">Genome-wide window statistics with candidate regions marked</h3>
 <figure class="qbio-reference-figure figure">
@@ -480,7 +489,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> The plot locates candidate windows in genome context. A high or low point is an outlier candidate for follow-up, not evidence that a gene caused adaptation.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part1.qmd</code> produces the earlier-practical figure or statistic family for Genome-wide window statistics with candidate regions marked. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part1.qmd</code> produces the earlier-practical figure or statistic family for Genome-wide window statistics with candidate regions marked. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb3"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 16</span></span>
 <span id="cb3-2"><a href="#cb3-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 10</span></span>
@@ -561,7 +570,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> The thresholds flag empirical outliers only. They are not calibrated p-values and can be affected by linkage, unequal missingness, SNP density and background composition.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part1.qmd</code> produces the earlier-practical figure or statistic family for Candidate windows beyond empirical background percentiles. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part1.qmd</code> produces the earlier-practical figure or statistic family for Candidate windows beyond empirical background percentiles. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb4"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-width: 16</span></span>
 <span id="cb4-2"><a href="#cb4-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| fig-height: 10</span></span>
@@ -699,7 +708,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> This figure supports local candidate discovery and links windows to nearby genes. Proximity is not causality and high FST is not proof of adaptation.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Genome-wide FST outliers with region-associated gene track. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Genome-wide FST outliers with region-associated gene track. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb5"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: optional-gene-track</span></span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
@@ -880,7 +889,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </figure>
 <p><strong>Observed pattern and inference:</strong> The zoom helps inspect local SNP and gene context; a single high region can reflect linked history, mapping, or sampling effects.</p>
 <p><strong>Reproduction status:</strong> Existing reference figure preserved; original full input data are unavailable in this project copy, so it was not regenerated in this session.</p>
-<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Local view of the strongest candidate outlier window. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. Those original inputs are not present locally, so this code is displayed for inspection but was not rerun here.</p>
+<p><strong>Purpose and inputs:</strong> This R source chunk from <code>QBio305_Project_Part2.qmd</code> produces the earlier-practical figure or statistic family for Local view of the strongest candidate outlier window. Part 1 expects the TAIR10 ESP/SWE VCFs, population map and selected-gene intervals; Part 2 additionally expects the STACKS FST output and compatible full gene annotation. This historical code is included for comparison; its original inputs are separate from this notebook’s downloadable tables.</p>
 <p><strong>Original practical R code</strong> (not the executable source for this week’s Colab notebook):</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb6"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb6-1"><a href="#cb6-1" aria-hidden="true" tabindex="-1"></a><span class="co">#| label: optional-local-outlier-zoom</span></span>
 <span id="cb6-2"><a href="#cb6-2" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
@@ -958,7 +967,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="complete-notebook-code" class="level2">
 <h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
-<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<p>Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.</p>
 <details class="practical-code-index">
 <summary>
 Open the complete annotated analysis code
@@ -1308,13 +1317,13 @@ Open the complete annotated analysis code
 <section id="week-data" class="level2">
 <h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
 <p><strong>Reusable checkpoint:</strong> Sequential runs use Week 11’s 10-kb FST table. Independent runs accept the SHA-256-pinned table under <code>checkpoints/week11/</code>. This reuses one shared file and keeps Week 14’s local ranking exploratory. Public hosting remains pending.</p>
-<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<p>The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the <a href="data/data_manifest.tsv">technical data manifest</a> for provenance and file details.</p>
 <ul>
 <li>
-population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialleleic_80PcMissing_80SwEs.vcf.recode.vcf.gz
 </li>
 <li>
-<span>annotation/GFF_final_with_annotation_corrected.tsv (TAIR10 transcript annotation)</span> <span class="status-pending">Official TAIR10 reconstruction verified locally; hosted Colab check pending</span>
+<span>annotation/GFF_final_with_annotation_corrected.tsv (TAIR10 transcript annotation)</span>
 </li>
 <li>
 <a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)
@@ -1324,33 +1333,40 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_14.ipynb" download="">Download week 14 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
-<p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_14.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
+<p>Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.</p>
 </section>
 <section id="beginner-python-notebook-companion" class="level2">
 <h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
-<p>The redesigned <a href="notebooks/week_14.ipynb">Week 14 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
-<figure><img src="figures/python-notebook/week_14/06_snp_counts.png" alt="SNP-count context for gene ranking. Generated by the revised Week 14 Python notebook."><figcaption>Notebook-generated result: SNP-count context for gene ranking.</figcaption></figure>
-<p>A gene score can rise when a gene overlaps more measured SNPs. Compare rankings and overlap criteria before interpreting a high-scoring gene as biologically important.</p>
+<p>The <a href="notebooks/week_14.ipynb">Week 14 Python notebook</a> guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/python-notebook/week_14/06_snp_counts.png" class="img-fluid figure-img" alt="SNP-count context for gene ranking. Generated by the revised Week 14 Python notebook."></p>
+<figcaption>SNP-count context for gene ranking</figcaption>
+</figure>
+</div>
+<p><em>Notebook-generated result: SNP-count context for gene ranking.</em> A gene score can rise when a gene overlaps more measured SNPs. Compare rankings and overlap criteria before interpreting a high-scoring gene as biologically important.</p>
 <p><strong>Try it in the Python notebook:</strong> Compare 0.90 and 0.99 quantiles and BEDTools half-window overlap; submit candidate-list sensitivity. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
 <p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
-<ol>
-<li><p>Change gene_quantile to 0.90 and 0.99.</p></li>
-<li><p>Compare the upper-tail gene lists and overlap using maximum and mean FST.</p></li>
-<li><p>Repeat BEDtools overlap with -f 0.5 to require half of each selected window to overlap a gene.</p></li>
-<li><p>Explain why this changes the biological candidate list.</p></li>
+<ol type="1">
+<li>Change gene_quantile to 0.90 and 0.99.</li>
+<li>Compare the upper-tail gene lists and overlap using maximum and mean FST.</li>
+<li>Repeat BEDtools overlap with -f 0.5 to require half of each selected window to overlap a gene.</li>
+<li>Explain why this changes the biological candidate list.</li>
 </ol>
 <p><strong>Submit:</strong> The local zoom, annotated gene counts and gene-ranking sensitivity results.</p>
 <p>The notebook saves the primary comparison in <code>challenge_week14/</code>. Its result ZIP checks for <code>gene_ranking_quantiles.csv</code>, <code>gene_ranking_sensitivity.png</code>, <code>window_gene_half_overlap.tsv</code>. Keep your written prediction and interpretation with these files.</p>
+<section id="optional-extended-investigation" class="level3">
 <h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
 <p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How stable are candidate-gene annotations when 50, 100 or 200 top differentiated windows are followed up?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether increasing the number of ranked windows adds many new genes or mostly expands already represented regions.</p>
 <p><strong>Inputs and checkpoints.</strong> Full Week 11 windowed FST table and corrected TAIR10 transcript annotation; exploratory ranking only.</p>
 <p><strong>Parameters to change.</strong> top 50/100/200 ranked windows; keep annotation fixed. Run the baseline and the stated alternative in separate <code>outputs/challenge_week14/</code> files; do not overwrite validated results.</p>
+</section>
 <section id="steps" class="level3">
 <h3 class="anchored" data-anchor-id="steps">Steps</h3>
 <ol type="1">
@@ -1388,7 +1404,7 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit cutoff counts, one annotated example, interpretation, alternative explanation and a replication criterion. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="e11fb1d8" class="cell">
+<div id="3b93e2b1" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Re-rank the complete saved FST table at 50, 100 and 200 windows and report gene-overlap counts.</span></span>
 <span id="cb13-2"><a href="#cb13-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd, re</span>
 <span id="cb13-3"><a href="#cb13-3" aria-hidden="true" tabindex="-1"></a>challenge_dir<span class="op">=</span>OUT<span class="op">/</span><span class="st">"challenge_week14"</span><span class="op">;</span> challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>,exist_ok<span class="op">=</span><span class="va">True</span>)</span>

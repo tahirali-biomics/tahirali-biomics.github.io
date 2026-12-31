@@ -77,7 +77,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-46631ef7d5207a1ec5e6e4a429f0476e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -118,6 +118,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 <link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="assets/programme.css">
 <meta property="og:title" content="Week 05 · Plant Genomics in Practice">
 <meta property="og:description" content="Week 05: Which apparent differences have enough read evidence?">
 <meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-05.png">
@@ -132,7 +133,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 <meta name="twitter:image-height" content="718">
 <meta name="twitter:image-width" content="1205">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/programme.css">
 </head>
 
 <body class="nav-sidebar docked programme-page quarto-light">
@@ -226,6 +226,9 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
 February · Weeks 5–8 · Week 05
@@ -241,7 +244,7 @@ Jointly call the four read samples using BCFtools.
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_05.ipynb" download="">Download week 05 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_05.ipynb" download="">Download week 05 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -326,31 +329,37 @@ Jointly call the four read samples using BCFtools.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p><strong>R plotting from this Python notebook:</strong> After running Week 05, download <code>genotype_support.csv</code> from <code>week_05_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_05.R" download><code>plot_notebook_week_05.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_05.R genotype_support.csv week_05_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised CSV records alternate-allele fraction and DP. It does not contain AD read counts; the original REF/ALT count figure remains a separate worked example.</p>
-<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<p>
+<strong>R plotting from this Python notebook:</strong> After running Week 05, download <code>genotype_support.csv</code> from <code>week_05_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_05.R" download=""><code>plot_notebook_week_05.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_05.R genotype_support.csv week_05_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised CSV records alternate-allele fraction and DP. It does not contain AD read counts; the original REF/ALT count figure remains a separate worked example.
+</p>
+<details class="r-current-code">
+<summary>
+View the annotated R code for the current Python export
+</summary>
 <pre><code class="language-r">#!/usr/bin/env Rscript
-# Companion for Week 05: plot the revised Python notebook&#x27;s genotype_support.csv.
+# Companion for Week 05: plot the revised Python notebook's genotype_support.csv.
 # This does not replace the original plot_week_05.R worked example.
 # Usage: Rscript plot_notebook_week_05.R genotype_support.csv week_05_notebook_R.png
 args &lt;- commandArgs(trailingOnly=TRUE)
-if (length(args) != 2) stop(&quot;Supply genotype_support.csv and an output PNG path&quot;)
-if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+if (length(args) != 2) stop("Supply genotype_support.csv and an output PNG path")
+if (!requireNamespace("ggplot2", quietly=TRUE)) stop("Install ggplot2 with install.packages('ggplot2')")
 suppressPackageStartupMessages(library(ggplot2))
 d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
-if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
-need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
-need(c(&quot;CHROM&quot;, &quot;POS&quot;, &quot;sample&quot;, &quot;GT&quot;, &quot;DP&quot;, &quot;alternate_fraction&quot;))
+if (nrow(d)==0) stop("The notebook CSV has no rows")
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop("Missing required notebook columns: ", paste(setdiff(columns,names(d)),collapse=", "))
+need(c("CHROM", "POS", "sample", "GT", "DP", "alternate_fraction"))
 site &lt;- d[d$CHROM == d$CHROM[1] &amp; d$POS == d$POS[1], , drop=FALSE]
 stopifnot(nrow(site)==4, all(is.finite(site$alternate_fraction)), all(site$alternate_fraction &gt;= 0 &amp; site$alternate_fraction &lt;= 1))
-p &lt;- ggplot(site, aes(sample, alternate_fraction, size=DP)) + geom_point(colour=&quot;#2676B8&quot;) + geom_text(aes(label=GT), nudge_y=.08, size=3, show.legend=FALSE) + coord_cartesian(ylim=c(0,1.12)) + labs(x=&quot;Accession&quot;, y=&quot;Alternate-allele read fraction&quot;, title=paste(&quot;First regional variant:&quot;, site$CHROM[1], site$POS[1])) + theme_classic()
+p &lt;- ggplot(site, aes(sample, alternate_fraction, size=DP)) + geom_point(colour="#2676B8") + geom_text(aes(label=GT), nudge_y=.08, size=3, show.legend=FALSE) + coord_cartesian(ylim=c(0,1.12)) + labs(x="Accession", y="Alternate-allele read fraction", title=paste("First regional variant:", site$CHROM[1], site$POS[1])) + theme_classic()
 ggsave(args[[2]], p, width=8, height=5, dpi=180)
-cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+cat("Saved", args[[2]], "from", nrow(d), "actual notebook rows\n")
 </code></pre>
 </details>
-
-<p>The original four-sample GT/DP/AD example was recovered from the <a href="r/examples/week05_gt_dp_ad_example.tsv" download>verified first-variant record</a> (SHA-256 <code>a13ee7932b62480fb703a2e82be18081d9769154dc4672c8edc4d9eafc60afc1</code>). Use it with <code>plot_week_05.R</code> for the original REF/ALT count figure.</p>
+<p>
+The original four-sample GT/DP/AD example was recovered from the <a href="r/examples/week05_gt_dp_ad_example.tsv" download="">verified first-variant record</a> (SHA-256 <code>a13ee7932b62480fb703a2e82be18081d9769154dc4672c8edc4d9eafc60afc1</code>). Use it with <code>plot_week_05.R</code> for the original REF/ALT count figure.
+</p>
 <p>The earlier worked code in this lesson writes <code>week05_gt_dp_ad_example.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_05.R week05_gt_dp_ad_example.tsv week05_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
-<p><a class="button-secondary" href="r/plot_week_05.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_05.ipynb" download="">View the earlier worked code for this R table</a></p>
+<p><a class="button-secondary" href="r/plot_week_05.R" download="">Download the standalone R script</a></p>
 <p><strong>Parameter exercise:</strong> Switch the read-depth bars to a log scale, then explain which low-support calls become easier to distinguish and why GT alone is insufficient.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Display genotype and read support for the verified four-sample regional VCF record.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_05.R week05_gt_dp_ad_example.tsv week05_read_support.png</span></span>
@@ -427,7 +436,7 @@ The figure uses only recorded notebook outputs and the caption states the analys
 </section>
 <section id="complete-notebook-code" class="level2">
 <h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
-<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<p>Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.</p>
 <details class="practical-code-index">
 <summary>
 Open the complete annotated analysis code
@@ -763,11 +772,11 @@ Open the complete annotated analysis code
 
 <section id="week-data" class="level2">
 <h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
-<p><strong>Reusable checkpoint:</strong> Sequential runs use Week 4’s <code>outputs/alignment/</code>. A standalone Week 5 can use the four sorted BAMs under <code>checkpoints/week04/alignment/</code>, with checksums in the shared manifest. These BAMs are derived from the four-sample regional FASTQ track, not the 80-accession population VCF. Public checkpoint URLs remain <strong>In preparation</strong>.</p>
-<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<p><strong>Reusable checkpoint:</strong> A sequential run uses the Week 4 alignments. For a standalone run, the notebook retrieves the four regional BAM checkpoints. These BAMs come from the read demonstration, not the 80-accession population VCF.</p>
+<p>The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the <a href="data/data_manifest.tsv">technical data manifest</a> for provenance and file details.</p>
 <ul>
 <li>
-reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta
 </li>
 <li>
 <a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)
@@ -777,33 +786,40 @@ reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="st
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_05.ipynb" download="">Download week 05 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
-<p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
+<p>Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.</p>
 </section>
 <section id="beginner-python-notebook-companion" class="level2">
 <h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
-<p>The redesigned <a href="notebooks/week_05.ipynb">Week 05 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
-<figure><img src="figures/python-notebook/week_05/03_allele_balance.png" alt="Reference and alternate read support for genotype calls. Generated by the revised Week 05 Python notebook."><figcaption>Notebook-generated result: Reference and alternate read support for genotype calls.</figcaption></figure>
-<p>Allele balance is the alternate-read share among reads supporting either allele. A genotype is inferred from reads, so depth and balance must be inspected together.</p>
+<p>The <a href="notebooks/week_05.ipynb">Week 05 Python notebook</a> guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/python-notebook/week_05/03_allele_balance.png" class="img-fluid figure-img" alt="Reference and alternate read support for genotype calls. Generated by the revised Week 05 Python notebook."></p>
+<figcaption>Reference and alternate read support for genotype calls</figcaption>
+</figure>
+</div>
+<p><em>Notebook-generated result: Reference and alternate read support for genotype calls.</em> Allele balance is the alternate-read share among reads supporting either allele. A genotype is inferred from reads, so depth and balance must be inspected together.</p>
 <p><strong>Try it in the Python notebook:</strong> Compare DP5, DP10 and DP20 and two heterozygotes with different depth; submit support, balance and threshold results. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
 <p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
-<ol>
-<li><p>Predict what happens to heterozygous and homozygous calls as minimum depth rises.</p></li>
-<li><p>Compare DP5, DP10 and DP20.</p></li>
-<li><p>Inspect one heterozygote with low read depth and one with high depth.</p></li>
-<li><p>Explain why a variant call is an inference from read evidence.</p></li>
+<ol type="1">
+<li>Predict what happens to heterozygous and homozygous calls as minimum depth rises.</li>
+<li>Compare DP5, DP10 and DP20.</li>
+<li>Inspect one heterozygote with low read depth and one with high depth.</li>
+<li>Explain why a variant call is an inference from read evidence.</li>
 </ol>
 <p><strong>Submit:</strong> A genotype support table, allele-balance plot and depth-threshold comparison.</p>
 <p>The notebook saves the primary comparison in <code>challenge_week05/</code>. Its result ZIP checks for <code>DP5_DP10_DP20_counts.csv</code>, <code>low_high_depth_heterozygotes.csv</code>, <code>depth_and_allele_balance.png</code>. Keep your written prediction and interpretation with these files.</p>
+<section id="optional-extended-investigation" class="level3">
 <h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
 <p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> Do genotype, DP and AD jointly support the calls at selected regional sites?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether high-DP calls will usually have stronger allele-depth support and identify where a heterozygous label may be uncertain.</p>
 <p><strong>Inputs and checkpoints.</strong> Week 5 four-sample joint-call VCF from the four-FASTQ regional track; FORMAT GT/DP/AD.</p>
 <p><strong>Parameters to change.</strong> site count (up to 500) and minimum DP for review only. Run the baseline and the stated alternative in separate <code>outputs/challenge_week05/</code> files; do not overwrite validated results.</p>
+</section>
 <section id="steps" class="level3">
 <h3 class="anchored" data-anchor-id="steps">Steps</h3>
 <ol type="1">
@@ -841,7 +857,7 @@ reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="st
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit the selected records, prediction, evidence table, decisions, limitation of the small regional data and one alternative. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="ff84613b" class="cell">
+<div id="7dc3f8f5" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Inspect FORMAT GT, DP and AD for up to 500 regional variants and retain contrasting examples.</span></span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> gzip, pandas <span class="im">as</span> pd</span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>challenge_dir<span class="op">=</span>OUT<span class="op">/</span><span class="st">"challenge_week05"</span><span class="op">;</span> challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>,exist_ok<span class="op">=</span><span class="va">True</span>)</span>

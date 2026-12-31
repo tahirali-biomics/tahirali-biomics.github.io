@@ -77,7 +77,7 @@ pre > code.sourceCode > span > a:first-child::before { text-decoration: underlin
 <link href="../../site_libs/quarto-html/quarto-syntax-highlighting-dc55a5b9e770e841cd82e46aadbfb9b0.css" rel="stylesheet" id="quarto-text-highlighting-styles">
 <script src="../../site_libs/bootstrap/bootstrap.min.js"></script>
 <link href="../../site_libs/bootstrap/bootstrap-icons.css" rel="stylesheet">
-<link href="assets/bootstrap-6aaa0774afe6f647a8f6570ed259001e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
+<link href="../../site_libs/bootstrap/bootstrap-46631ef7d5207a1ec5e6e4a429f0476e.min.css" rel="stylesheet" append-hash="true" id="quarto-bootstrap" data-mode="light">
 <script id="quarto-search-options" type="application/json">{
   "location": "sidebar",
   "copy-button": false,
@@ -118,6 +118,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 <link rel="stylesheet" href="../../styles.css">
+<link rel="stylesheet" href="assets/programme.css">
 <meta property="og:title" content="Week 02 · Plant Genomics in Practice">
 <meta property="og:description" content="Week 02: How can read quality affect evidence for a biological difference?">
 <meta property="og:image" content="https://tahirali-biomics.github.io/workshops/plant-genomics-in-practice/figures/week-02-fastqc-quality.png">
@@ -132,7 +133,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 <meta name="twitter:image-height" content="1057">
 <meta name="twitter:image-width" content="1780">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="stylesheet" href="assets/programme.css">
 </head>
 
 <body class="nav-sidebar docked programme-page quarto-light">
@@ -226,6 +226,9 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 
 
 
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
 January · Weeks 1–4 · Week 02
@@ -241,7 +244,7 @@ Inspect the four matched paired FASTQ samples with FastQC and MultiQC.
 </div>
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
-<p><a class="button-secondary" href="notebooks/week_02.ipynb" download="">Download week 02 notebook</a> <a class="button-secondary" href="#week-data">Required data and checksums</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_02.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
+<p><a class="button-secondary" href="notebooks/week_02.ipynb" download="">Download week 02 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_02.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
@@ -371,29 +374,35 @@ Inspect the four matched paired FASTQ samples with FastQC and MultiQC.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p><strong>R plotting from this Python notebook:</strong> After running Week 02, download <code>per_base_quality.csv</code> from <code>week_02_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_02.R" download><code>plot_notebook_week_02.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_02.R per_base_quality.csv week_02_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The CSV uses FastQC&#x27;s <code>Mean</code> field; this is the same per-base Phred measure as the original TSV exercise. MultiQC is a report aggregator and does not change these values.</p>
-<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<p>
+<strong>R plotting from this Python notebook:</strong> After running Week 02, download <code>per_base_quality.csv</code> from <code>week_02_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_02.R" download=""><code>plot_notebook_week_02.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_02.R per_base_quality.csv week_02_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The CSV uses FastQC's <code>Mean</code> field; this is the same per-base Phred measure as the original TSV exercise. MultiQC is a report aggregator and does not change these values.
+</p>
+<details class="r-current-code">
+<summary>
+View the annotated R code for the current Python export
+</summary>
 <pre><code class="language-r">#!/usr/bin/env Rscript
-# Companion for Week 02: plot the revised Python notebook&#x27;s per_base_quality.csv.
+# Companion for Week 02: plot the revised Python notebook's per_base_quality.csv.
 # This does not replace the original plot_week_02.R worked example.
 # Usage: Rscript plot_notebook_week_02.R per_base_quality.csv week_02_notebook_R.png
 args &lt;- commandArgs(trailingOnly=TRUE)
-if (length(args) != 2) stop(&quot;Supply per_base_quality.csv and an output PNG path&quot;)
-if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+if (length(args) != 2) stop("Supply per_base_quality.csv and an output PNG path")
+if (!requireNamespace("ggplot2", quietly=TRUE)) stop("Install ggplot2 with install.packages('ggplot2')")
 suppressPackageStartupMessages(library(ggplot2))
 d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
-if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
-need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
-need(c(&quot;position&quot;, &quot;Mean&quot;, &quot;file&quot;, &quot;mate&quot;))
+if (nrow(d)==0) stop("The notebook CSV has no rows")
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop("Missing required notebook columns: ", paste(setdiff(columns,names(d)),collapse=", "))
+need(c("position", "Mean", "file", "mate"))
 stopifnot(is.numeric(d$Mean), is.numeric(d$position))
-p &lt;- ggplot(d, aes(position, Mean, colour=file, linetype=mate, group=interaction(file,mate))) + geom_line() + geom_hline(yintercept=20, linetype=&quot;dotted&quot;) + labs(x=&quot;Read position (base)&quot;, y=&quot;Mean Phred quality score (Q)&quot;, title=&quot;FastQC raw-read quality profiles&quot;) + theme_classic()
+p &lt;- ggplot(d, aes(position, Mean, colour=file, linetype=mate, group=interaction(file,mate))) + geom_line() + geom_hline(yintercept=20, linetype="dotted") + labs(x="Read position (base)", y="Mean Phred quality score (Q)", title="FastQC raw-read quality profiles") + theme_classic()
 ggsave(args[[2]], p, width=8, height=5, dpi=180)
-cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+cat("Saved", args[[2]], "from", nrow(d), "actual notebook rows\n")
 </code></pre>
 </details>
-
-<p><strong>Original R worked example:</strong> Download <a href="r/examples/week02_fastqc_quality.tsv" download><code>week02_fastqc_quality.tsv</code></a> and <a href="r/plot_week_02.R" download><code>plot_week_02.R</code></a>; put them in one folder, then run <code>Rscript plot_week_02.R week02_fastqc_quality.tsv week02_fastqc_quality.png</code>. Install <code>ggplot2</code> first if needed. This is the actual FastQC per-base mean table recovered from the current notebook export.</p>
-<p><a class="button-secondary" href="r/plot_week_02.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_02.ipynb" download="">View the earlier worked code for this R table</a></p>
+<p>
+<strong>Original R worked example:</strong> Download <a href="r/examples/week02_fastqc_quality.tsv" download=""><code>week02_fastqc_quality.tsv</code></a> and <a href="r/plot_week_02.R" download=""><code>plot_week_02.R</code></a>; put them in one folder, then run <code>Rscript plot_week_02.R week02_fastqc_quality.tsv week02_fastqc_quality.png</code>. Install <code>ggplot2</code> first if needed. This is the actual FastQC per-base mean table recovered from the current notebook export.
+</p>
+<p><a class="button-secondary" href="r/plot_week_02.R" download="">Download the standalone R script</a></p>
 <p><strong>Parameter exercise:</strong> Move the Q20 reference line to Q25 and compare which sample tails appear below it. State that the line is a visual prompt, not a universal read-quality pass threshold.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Replot the FastQC per-base mean Phred scores from this week's verified report output.</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a><span class="co"># Usage: Rscript plot_week_02.R week02_fastqc_quality.tsv week02_fastqc_quality.png</span></span>
@@ -433,11 +442,11 @@ The figure uses only recorded notebook outputs and the caption states the analys
 <li>Change one parameter, write a separate output and compare the effect.</li>
 <li>Save the expected learner submission and a short interpretation with a limitation.</li>
 </ol>
-<p>FastQC 0.12.1 and MultiQC 1.27.1 ran locally from <code>programme/environment/qc-tools</code>. The same pinned versions are specified for Colab; hosted Colab has not been tested.</p>
+<p>The notebook uses FastQC 0.12.1 and MultiQC 1.27.1 to inspect each read pair and combine the quality reports.</p>
 </section>
 <section id="complete-notebook-code" class="level2">
 <h2 class="anchored" data-anchor-id="complete-notebook-code">Earlier worked notebook code</h2>
-<p>These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the <code>R_SCRIPT</code> string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.</p>
+<p>Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.</p>
 <details class="practical-code-index">
 <summary>
 Open the complete annotated analysis code
@@ -794,31 +803,31 @@ Open the complete annotated analysis code
 
 <section id="week-data" class="level2">
 <h2 class="anchored" data-anchor-id="week-data">Required data and download links</h2>
-<p>The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the <a href="data/data_manifest.tsv">data manifest</a> and <a href="data/colab_release_manifest_v1.0.1.tsv">versioned input/checkpoint inventory</a>.</p>
+<p>The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the <a href="data/data_manifest.tsv">technical data manifest</a> for provenance and file details.</p>
 <ul>
 <li>
-fastq/SRR1945488.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1945488.Chr4_repair_1.fastq.gz
 </li>
 <li>
-fastq/SRR1945488.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1945488.Chr4_repair_2.fastq.gz
 </li>
 <li>
-fastq/SRR1945492.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1945492.Chr4_repair_1.fastq.gz
 </li>
 <li>
-fastq/SRR1945492.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1945492.Chr4_repair_2.fastq.gz
 </li>
 <li>
-fastq/SRR1945792.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1945792.Chr4_repair_1.fastq.gz
 </li>
 <li>
-fastq/SRR1945792.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1945792.Chr4_repair_2.fastq.gz
 </li>
 <li>
-fastq/SRR1946119.Chr4_repair_1.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1946119.Chr4_repair_1.fastq.gz
 </li>
 <li>
-fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span>
+fastq/SRR1946119.Chr4_repair_2.fastq.gz
 </li>
 <li>
 <a href="data/data_manifest.tsv">Compact data listing</a> (file size, SHA-256, source, version and release status)
@@ -828,33 +837,40 @@ fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public rele
 <section id="notebook-and-colab" class="level2">
 <h2 class="anchored" data-anchor-id="notebook-and-colab">Notebook and Colab</h2>
 <p><a class="button-secondary" href="notebooks/week_02.ipynb" download="">Download week 02 notebook</a></p>
-<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_02.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a></p>
-<p>This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.</p>
+<p><a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_02.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
+<p>Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.</p>
 </section>
 <section id="beginner-python-notebook-companion" class="level2">
 <h2 class="anchored" data-anchor-id="beginner-python-notebook-companion">Beginner Python notebook companion</h2>
-<p>The redesigned <a href="notebooks/week_02.ipynb">Week 02 Python notebook</a> builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.</p>
-<figure><img src="figures/python-notebook/week_02/06_adapter_screen.png" alt="FastQC adapter screen across the teaching FASTQs. Generated by the revised Week 02 Python notebook."><figcaption>Notebook-generated result: FastQC adapter screen across the teaching FASTQs.</figcaption></figure>
-<p>An adapter is sequence introduced during library preparation. A screening signal suggests a check, but does not by itself identify the exact adapter chemistry. Compare read mates and base-quality curves before choosing trimming settings.</p>
+<p>The <a href="notebooks/week_02.ipynb">Week 02 Python notebook</a> guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.</p>
+<div class="quarto-figure quarto-figure-center">
+<figure class="figure">
+<p><img src="figures/python-notebook/week_02/06_adapter_screen.png" class="img-fluid figure-img" alt="FastQC adapter screen across the teaching FASTQs. Generated by the revised Week 02 Python notebook."></p>
+<figcaption>FastQC adapter screen across the teaching FASTQs</figcaption>
+</figure>
+</div>
+<p><em>Notebook-generated result: FastQC adapter screen across the teaching FASTQs.</em> An adapter is sequence introduced during library preparation. A screening signal suggests a check, but does not by itself identify the exact adapter chemistry. Compare read mates and base-quality curves before choosing trimming settings.</p>
 <p><strong>Try it in the Python notebook:</strong> Compare Q15, Q20 and Q25; submit threshold results, three diagnostic plots and a processing choice. Keep the original independent challenge below as a deeper extension.</p>
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
 <p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
-<ol>
-<li><p>Predict which pair needs the most trimming.</p></li>
-<li><p>Repeat step 20 with Q15, Q20 and Q25.</p></li>
-<li><p>Inspect the FastQC and MultiQC reports. Compare the R1 and R2 curves, GC profiles and adapter screen.</p></li>
-<li><p>Explain why equal read counts do not guarantee equal read quality.</p></li>
+<ol type="1">
+<li>Predict which pair needs the most trimming.</li>
+<li>Repeat step 20 with Q15, Q20 and Q25.</li>
+<li>Inspect the FastQC and MultiQC reports. Compare the R1 and R2 curves, GC profiles and adapter screen.</li>
+<li>Explain why equal read counts do not guarantee equal read quality.</li>
 </ol>
 <p><strong>Submit:</strong> Your threshold comparison, three informative plots and a justified processing choice.</p>
 <p>The notebook saves the primary comparison in <code>challenge_week02/</code>. Its result ZIP checks for <code>quality_thresholds.csv</code>, <code>quality_threshold_comparison.png</code>. Keep your written prediction and interpretation with these files.</p>
+<section id="optional-extended-investigation" class="level3">
 <h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
 <p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> Does read quality differ by accession or paired-end mate?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether R1 and R2 have similar per-base quality and identify which accession may have the lowest read-end quality before summarizing.</p>
 <p><strong>Inputs and checkpoints.</strong> Eight verified FASTQs and the actual <code>week02_fastqc_quality.tsv</code> emitted by Week 2.</p>
 <p><strong>Parameters to change.</strong> accession and mate; compare all positions vs last 20 bases. Run the baseline and the stated alternative in separate <code>outputs/challenge_week02/</code> files; do not overwrite validated results.</p>
+</section>
 <section id="steps" class="level3">
 <h3 class="anchored" data-anchor-id="steps">Steps</h3>
 <ol type="1">
@@ -892,7 +908,7 @@ fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public rele
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit a prediction, table/figure, one technical interpretation, one downstream consequence and data limitation. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="628cebee" class="cell">
+<div id="7bc64aa0" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare mean per-base Phred quality across accessions and mate ends using the actual FastQC export.</span></span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
