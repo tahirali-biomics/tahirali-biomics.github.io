@@ -410,9 +410,29 @@ Use chromosome-aware or matched permutations.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 13, download <code>conditional_rotation_reference.csv</code> from <code>week_13_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_13.R" download><code>plot_notebook_week_13.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_13.R conditional_rotation_reference.csv week_13_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. This export is a conditional rotation reference, not the original synthetic calibration table. The original synthetic method-check plot remains separate.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 13: plot the revised Python notebook&#x27;s conditional_rotation_reference.csv.
+# This does not replace the original plot_week_13.R worked example.
+# Usage: Rscript plot_notebook_week_13.R conditional_rotation_reference.csv week_13_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply conditional_rotation_reference.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;difference&quot;, &quot;finite_candidates&quot;))
+valid &lt;- d[is.finite(d$difference), , drop=FALSE]
+stopifnot(nrow(valid)&gt;0, all(valid$finite_candidates &gt;= 0))
+p &lt;- ggplot(valid, aes(difference)) + geom_histogram(bins=35, fill=&quot;#789bb9&quot;, colour=&quot;white&quot;) + geom_vline(xintercept=0, linetype=&quot;dashed&quot;) + labs(x=&quot;Rotated candidate − background FST&quot;, y=&quot;Rotations (count)&quot;, title=&quot;Conditional circular-rotation reference&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
-<p>The earlier worked code in this lesson writes <code>week13_circular_shift_simulation_validation.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week13_circular_shift_simulation_validation.tsv" download><code>week13_circular_shift_simulation_validation.tsv</code></a> and <a href="r/plot_week_13.R" download><code>plot_week_13.R</code></a>; put them in one folder, then run <code>Rscript plot_week_13.R week13_circular_shift_simulation_validation.tsv week13_original_R.png</code>. Install <code>ggplot2</code> first if needed. Verified synthetic calibration checkpoint; this is not a real-data significance test.</p>
 <p><a class="button-secondary" href="r/plot_week_13.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_13.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Change the number of bins or the nominal reference line in the synthetic simulation display. Explain why this affects method presentation but cannot create a real-data test.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot synthetic null calibration and known-effect checks, not Arabidopsis inference.</span></span>
@@ -1676,6 +1696,17 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Predict whether independent shuffling produces a narrower reference.</p></li>
+<li><p>Increase n_perm to 1999.</p></li>
+<li><p>Repeat with a different seed and compare reference widths.</p></li>
+<li><p>Discuss how LD, callability, gene density and nonstationary chromosome features could violate the shift assumptions.</p></li>
+</ol>
+<p><strong>Submit:</strong> A conditional reference plot, comparison plot and explicit list of assumptions.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week13/</code>. Its result ZIP checks for <code>rotation_seed_comparison.csv</code>, <code>rotation_seed_comparison.png</code>, <code>circular_shift_seed_305.csv</code>, <code>circular_shift_seed_306.csv</code>. <code>independent_shuffle_seed_305.csv</code>, <code>conditional_reference_comparison.png</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How do spatial autocorrelation and a known effect affect a synthetic circular-shift null?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether stronger spatial autocorrelation changes nominal false-positive calibration and whether known positive effects are detected.</p>
 <p><strong>Inputs and checkpoints.</strong> Synthetic arrays only; fixed seed, contiguous candidate blocks and circular-shift permutations. Real Arabidopsis inference remains unresolved.</p>

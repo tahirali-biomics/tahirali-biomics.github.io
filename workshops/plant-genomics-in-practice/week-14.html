@@ -365,9 +365,29 @@ Rank outlier windows and annotate genes as exploratory.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 14, download <code>gene_scores.csv</code> from <code>week_14_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_14.R" download><code>plot_notebook_week_14.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_14.R gene_scores.csv week_14_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised export scores genes using SNP AMOVA FST. The original top-window and TAIR10 overlap figures remain separate and keep their original definitions.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 14: plot the revised Python notebook&#x27;s gene_scores.csv.
+# This does not replace the original plot_week_14.R worked example.
+# Usage: Rscript plot_notebook_week_14.R gene_scores.csv week_14_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply gene_scores.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;gene_id&quot;, &quot;n_fst_snps&quot;, &quot;max_FST&quot;, &quot;mean_FST&quot;))
+valid &lt;- d[is.finite(d$max_FST) &amp; is.finite(d$mean_FST), , drop=FALSE]
+stopifnot(nrow(valid)&gt;0)
+p &lt;- ggplot(valid, aes(mean_FST, max_FST)) + geom_point(alpha=.2, size=.7, colour=&quot;#2676B8&quot;) + geom_abline(slope=1, intercept=0, linetype=&quot;dashed&quot;) + labs(x=&quot;Mean SNP AMOVA FST per gene&quot;, y=&quot;Maximum SNP AMOVA FST per gene&quot;, title=&quot;Gene scoring: mean versus maximum&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
-<p>The earlier worked code in this lesson writes <code>week14_top100_windows_exploratory.tsv</code> and <code>week14_gene_overlap_summary.tsv</code>. Run that worked example, use both output tables, then run <code>Rscript r/plot_week_14.R outputs/week14_top100_windows_exploratory.tsv outputs/week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> with <code>install.packages(“ggplot2”)</code>.</p>
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week14_top100_windows_exploratory.tsv" download><code>week14_top100_windows_exploratory.tsv</code></a>, <a href="r/examples/week14_gene_overlap_summary.tsv" download><code>week14_gene_overlap_summary.tsv</code></a> and <a href="r/plot_week_14.R" download><code>plot_week_14.R</code></a>; put them in one folder, then run <code>Rscript plot_week_14.R week14_top100_windows_exploratory.tsv week14_gene_overlap_summary.tsv week14_top_windows.png week14_gene_overlap.png</code>. Install <code>ggplot2</code> first if needed. The ranked windows use the verified original VCFtools mean-FST table; the overlap summary is the saved TAIR10/BEDTools checkpoint.</p>
 <p><a class="button-secondary" href="r/plot_week_14.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_14.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Change the number of ranked windows displayed, while keeping the overlap summary tied to the notebook’s recorded top-window count. Explain why changing only the display cutoff does not rerun gene annotation.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Plot the top exploratory windows and their verified gene-overlap summary.</span></span>
@@ -1316,6 +1336,17 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Change gene_quantile to 0.90 and 0.99.</p></li>
+<li><p>Compare the upper-tail gene lists and overlap using maximum and mean FST.</p></li>
+<li><p>Repeat BEDtools overlap with -f 0.5 to require half of each selected window to overlap a gene.</p></li>
+<li><p>Explain why this changes the biological candidate list.</p></li>
+</ol>
+<p><strong>Submit:</strong> The local zoom, annotated gene counts and gene-ranking sensitivity results.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week14/</code>. Its result ZIP checks for <code>gene_ranking_quantiles.csv</code>, <code>gene_ranking_sensitivity.png</code>, <code>window_gene_half_overlap.tsv</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How stable are candidate-gene annotations when 50, 100 or 200 top differentiated windows are followed up?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether increasing the number of ranked windows adds many new genes or mostly expands already represented regions.</p>
 <p><strong>Inputs and checkpoints.</strong> Full Week 11 windowed FST table and corrected TAIR10 transcript annotation; exploratory ranking only.</p>

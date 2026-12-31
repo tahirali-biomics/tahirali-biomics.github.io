@@ -309,8 +309,28 @@ Separate GT, DP, GQ, site QUAL and FILTER fields.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 06, download <code>filter_sensitivity.csv</code> from <code>week_06_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_06.R" download><code>plot_notebook_week_06.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_06.R filter_sensitivity.csv week_06_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The notebook varies both site QUAL and missingness; the original single-threshold record-count plot remains available.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 06: plot the revised Python notebook&#x27;s filter_sensitivity.csv.
+# This does not replace the original plot_week_06.R worked example.
+# Usage: Rscript plot_notebook_week_06.R filter_sensitivity.csv week_06_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply filter_sensitivity.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;missing_limit&quot;, &quot;QUAL_min&quot;, &quot;retained&quot;, &quot;percent&quot;))
+stopifnot(all(d$retained &gt;= 0), all(d$percent &gt;= 0 &amp; d$percent &lt;= 100))
+p &lt;- ggplot(d, aes(factor(QUAL_min), factor(missing_limit), fill=percent)) + geom_tile() + geom_text(aes(label=sprintf(&quot;%.1f&quot;,percent)), size=3) + scale_fill_viridis_c(limits=c(0,100)) + labs(x=&quot;Minimum site QUAL&quot;, y=&quot;Maximum missing fraction&quot;, fill=&quot;Retained (%)&quot;, title=&quot;Population-VCF filter sensitivity&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
+<p>The earlier count-only R plot also accepts this <a href="r/examples/week06_filter_summary_for_original_R.tsv" download>verified count table</a> (SHA-256 <code>b17a3cd7f22bbdcbe0f40f3e2bcbe75f4bb42e4015cf0c640b8b00cec776bcd8</code>), reconstructed from the pinned Week 16 source and QUAL ≥30 counts. <code>Rscript plot_week_06.R week06_filter_summary_for_original_R.tsv week06_original_R.png</code>. The similarly named Week 16 checkpoint has a different three-column schema.</p>
 <p>The earlier worked code in this lesson writes <code>week06_filter_summary.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_06.R week06_filter_summary.tsv week06_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
 <p><a class="button-secondary" href="r/plot_week_06.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_06.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Add the retained-record fraction to the plot labels. Explain why a site QUAL filter can retain all records while still leaving genotype missingness unchanged.</p>
@@ -667,6 +687,17 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Predict how a stricter 10% missingness limit affects retained counts.</p></li>
+<li><p>Compare two plausible filtering choices.</p></li>
+<li><p>Report the number and percentage removed, overall and by chromosome.</p></li>
+<li><p>Explain why later lessons use the stated common input VCF rather than silently switching between filters.</p></li>
+</ol>
+<p><strong>Submit:</strong> A sensitivity heatmap, retention table and a justified filter choice.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week06/</code>. Its result ZIP checks for <code>quality_missingness_sensitivity.csv</code>, <code>filter_sensitivity.png</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How do site quality and missingness thresholds alter the 80-accession variant set?</p>
 <p><strong>Prediction before analysis.</strong> Predict how stricter QUAL and maximum missingness criteria will change retained record count, and whether both populations are affected similarly.</p>
 <p><strong>Inputs and checkpoints.</strong> Independent 80-accession population VCF plus BCFtools; do not mix it with the four-sample regional VCF.</p>

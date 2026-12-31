@@ -375,9 +375,29 @@ Compare the mean window FST in a frozen defence set against matched background w
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 12, download <code>matched_windows.csv</code> from <code>week_12_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_12.R" download><code>plot_notebook_week_12.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_12.R matched_windows.csv week_12_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised comparison is Stacks AMOVA window FST, with explicit candidate-control pairs; the original Weir–Cockerham window example is preserved separately.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 12: plot the revised Python notebook&#x27;s matched_windows.csv.
+# This does not replace the original plot_week_12.R worked example.
+# Usage: Rscript plot_notebook_week_12.R matched_windows.csv week_12_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply matched_windows.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;CHROM&quot;, &quot;candidate_start&quot;, &quot;control_start&quot;, &quot;candidate_FST&quot;, &quot;control_FST&quot;, &quot;difference&quot;))
+stopifnot(all(abs(d$difference-(d$candidate_FST-d$control_FST)) &lt; 1e-8))
+long &lt;- rbind(data.frame(pair=seq_len(nrow(d)), class=&quot;Candidate&quot;, FST=d$candidate_FST), data.frame(pair=seq_len(nrow(d)), class=&quot;Matched background&quot;, FST=d$control_FST))
+p &lt;- ggplot(long, aes(class, FST, group=pair)) + geom_line(alpha=.12, colour=&quot;grey45&quot;) + geom_boxplot(aes(fill=class, group=class), width=.5, outlier.size=.35, alpha=.75) + labs(x=NULL, y=&quot;Mean window SNP AMOVA FST (unitless)&quot;, title=&quot;Candidate windows and matched background&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
-<p>The earlier worked code in this lesson writes <code>week12_matching_pairs.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_12.R week12_matching_pairs.tsv week12_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week12_matching_pairs.tsv" download><code>week12_matching_pairs.tsv</code></a> and <a href="r/plot_week_12.R" download><code>plot_week_12.R</code></a>; put them in one folder, then run <code>Rscript plot_week_12.R week12_matching_pairs.tsv week12_matched_fst.png</code>. Install <code>ggplot2</code> first if needed. All 476 original same-chromosome pairs were reconstructed with the historical no-replacement rule and reproduce the saved effect summary exactly.</p>
 <p><a class="button-secondary" href="r/plot_week_12.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_12.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Increase or decrease the paired-line transparency and compare the candidate/background distributions. State the matched window count and avoid adding an unvalidated p-value.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Display matched candidate and background window FST values for the primary hypothesis.</span></span>
@@ -1495,6 +1515,17 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Predict the impact of narrowing the matching tolerance.</p></li>
+<li><p>Repeat steps 11–13 at 2, 5 and 20 SNPs.</p></li>
+<li><p>Compare retained pairs and mean differences with the unmatched comparison.</p></li>
+<li><p>Explain what SNP-count matching does and does not control.</p></li>
+</ol>
+<p><strong>Submit:</strong> The primary mean contrast, thresholds and matching sensitivity table.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week12/</code>. Its result ZIP checks for <code>matching_tolerance_summary.csv</code>, <code>matching_tolerance.png</code>, <code>matched_pairs_tolerance_2.csv</code>, <code>matched_pairs_tolerance_5.csv</code>, <code>matched_pairs_tolerance_10.csv</code>, <code>matched_pairs_tolerance_20.csv</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How sensitive is the descriptive candidate/background contrast to SNP-count matching tolerance?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether allowing less similar SNP counts changes the candidate-minus-background descriptive difference or the number of usable pairs.</p>
 <p><strong>Inputs and checkpoints.</strong> Week 12 matching-pair table, candidate BED windows, background FST windows; no valid real-data p-value is available.</p>

@@ -326,8 +326,29 @@ Jointly call the four read samples using BCFtools.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 05, download <code>genotype_support.csv</code> from <code>week_05_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_05.R" download><code>plot_notebook_week_05.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_05.R genotype_support.csv week_05_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised CSV records alternate-allele fraction and DP. It does not contain AD read counts; the original REF/ALT count figure remains a separate worked example.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 05: plot the revised Python notebook&#x27;s genotype_support.csv.
+# This does not replace the original plot_week_05.R worked example.
+# Usage: Rscript plot_notebook_week_05.R genotype_support.csv week_05_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply genotype_support.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;CHROM&quot;, &quot;POS&quot;, &quot;sample&quot;, &quot;GT&quot;, &quot;DP&quot;, &quot;alternate_fraction&quot;))
+site &lt;- d[d$CHROM == d$CHROM[1] &amp; d$POS == d$POS[1], , drop=FALSE]
+stopifnot(nrow(site)==4, all(is.finite(site$alternate_fraction)), all(site$alternate_fraction &gt;= 0 &amp; site$alternate_fraction &lt;= 1))
+p &lt;- ggplot(site, aes(sample, alternate_fraction, size=DP)) + geom_point(colour=&quot;#2676B8&quot;) + geom_text(aes(label=GT), nudge_y=.08, size=3, show.legend=FALSE) + coord_cartesian(ylim=c(0,1.12)) + labs(x=&quot;Accession&quot;, y=&quot;Alternate-allele read fraction&quot;, title=paste(&quot;First regional variant:&quot;, site$CHROM[1], site$POS[1])) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
+<p>The original four-sample GT/DP/AD example was recovered from the <a href="r/examples/week05_gt_dp_ad_example.tsv" download>verified first-variant record</a> (SHA-256 <code>a13ee7932b62480fb703a2e82be18081d9769154dc4672c8edc4d9eafc60afc1</code>). Use it with <code>plot_week_05.R</code> for the original REF/ALT count figure.</p>
 <p>The earlier worked code in this lesson writes <code>week05_gt_dp_ad_example.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_05.R week05_gt_dp_ad_example.tsv week05_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
 <p><a class="button-secondary" href="r/plot_week_05.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_05.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Switch the read-depth bars to a log scale, then explain which low-support calls become easier to distinguish and why GT alone is insufficient.</p>
@@ -768,6 +789,17 @@ reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="st
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Predict what happens to heterozygous and homozygous calls as minimum depth rises.</p></li>
+<li><p>Compare DP5, DP10 and DP20.</p></li>
+<li><p>Inspect one heterozygote with low read depth and one with high depth.</p></li>
+<li><p>Explain why a variant call is an inference from read evidence.</p></li>
+</ol>
+<p><strong>Submit:</strong> A genotype support table, allele-balance plot and depth-threshold comparison.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week05/</code>. Its result ZIP checks for <code>DP5_DP10_DP20_counts.csv</code>, <code>low_high_depth_heterozygotes.csv</code>, <code>depth_and_allele_balance.png</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> Do genotype, DP and AD jointly support the calls at selected regional sites?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether high-DP calls will usually have stronger allele-depth support and identify where a heterozygous label may be uncertain.</p>
 <p><strong>Inputs and checkpoints.</strong> Week 5 four-sample joint-call VCF from the four-FASTQ regional track; FORMAT GT/DP/AD.</p>

@@ -1,0 +1,13 @@
+panel	group	value	unit
+Climate observation	ESP	13.410919284820555	°C
+Climate observation	SWE	6.130734843015671	°C
+Regional read mapping	1254	94.98376769771846	%
+Regional read mapping	1552	90.4602510460251	%
+Regional read mapping	6971	71.43822883217847	%
+Regional read mapping	9520	78.09312465934751	%
+PCA explained variance	PC1	4.59334865665119	%
+PCA explained variance	PC2	3.05574803238591	%
+Primary matched FST contrast	Candidate	0.0457521280063025	unitless
+Primary matched FST contrast	Background	0.0543478630273109	unitless
+Tajima's D summary	ESP	-0.5556729809842649	unitless
+Tajima's D summary	SWE	0.034790243965288	unitless

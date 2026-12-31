@@ -371,9 +371,28 @@ Inspect the four matched paired FASTQ samples with FastQC and MultiQC.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 02, download <code>per_base_quality.csv</code> from <code>week_02_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_02.R" download><code>plot_notebook_week_02.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_02.R per_base_quality.csv week_02_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The CSV uses FastQC&#x27;s <code>Mean</code> field; this is the same per-base Phred measure as the original TSV exercise. MultiQC is a report aggregator and does not change these values.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 02: plot the revised Python notebook&#x27;s per_base_quality.csv.
+# This does not replace the original plot_week_02.R worked example.
+# Usage: Rscript plot_notebook_week_02.R per_base_quality.csv week_02_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply per_base_quality.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;position&quot;, &quot;Mean&quot;, &quot;file&quot;, &quot;mate&quot;))
+stopifnot(is.numeric(d$Mean), is.numeric(d$position))
+p &lt;- ggplot(d, aes(position, Mean, colour=file, linetype=mate, group=interaction(file,mate))) + geom_line() + geom_hline(yintercept=20, linetype=&quot;dotted&quot;) + labs(x=&quot;Read position (base)&quot;, y=&quot;Mean Phred quality score (Q)&quot;, title=&quot;FastQC raw-read quality profiles&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
-<p>The earlier worked code in this lesson writes <code>week02_fastqc_quality.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_02.R week02_fastqc_quality.tsv week02_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week02_fastqc_quality.tsv" download><code>week02_fastqc_quality.tsv</code></a> and <a href="r/plot_week_02.R" download><code>plot_week_02.R</code></a>; put them in one folder, then run <code>Rscript plot_week_02.R week02_fastqc_quality.tsv week02_fastqc_quality.png</code>. Install <code>ggplot2</code> first if needed. This is the actual FastQC per-base mean table recovered from the current notebook export.</p>
 <p><a class="button-secondary" href="r/plot_week_02.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_02.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Move the Q20 reference line to Q25 and compare which sample tails appear below it. State that the line is a visual prompt, not a universal read-quality pass threshold.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Replot the FastQC per-base mean Phred scores from this week's verified report output.</span></span>
@@ -821,6 +840,17 @@ fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public rele
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Predict which pair needs the most trimming.</p></li>
+<li><p>Repeat step 20 with Q15, Q20 and Q25.</p></li>
+<li><p>Inspect the FastQC and MultiQC reports. Compare the R1 and R2 curves, GC profiles and adapter screen.</p></li>
+<li><p>Explain why equal read counts do not guarantee equal read quality.</p></li>
+</ol>
+<p><strong>Submit:</strong> Your threshold comparison, three informative plots and a justified processing choice.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week02/</code>. Its result ZIP checks for <code>quality_thresholds.csv</code>, <code>quality_threshold_comparison.png</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> Does read quality differ by accession or paired-end mate?</p>
 <p><strong>Prediction before analysis.</strong> Predict whether R1 and R2 have similar per-base quality and identify which accession may have the lowest read-end quality before summarizing.</p>
 <p><strong>Inputs and checkpoints.</strong> Eight verified FASTQs and the actual <code>week02_fastqc_quality.tsv</code> emitted by Week 2.</p>

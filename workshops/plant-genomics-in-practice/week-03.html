@@ -393,9 +393,28 @@ Trim paired reads with Trimmomatic and retain paired/unpaired outputs.
 <summary>
 Plot the earlier worked example in R
 </summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 03, download <code>trimming_sensitivity.csv</code> from <code>week_03_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_03.R" download><code>plot_notebook_week_03.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_03.R trimming_sensitivity.csv week_03_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. This plot uses retained pairs divided by raw pairs. The original R exercise also displays an all-read-record denominator; retain that worked example for the distinct measure.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 03: plot the revised Python notebook&#x27;s trimming_sensitivity.csv.
+# This does not replace the original plot_week_03.R worked example.
+# Usage: Rscript plot_notebook_week_03.R trimming_sensitivity.csv week_03_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply trimming_sensitivity.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;accession&quot;, &quot;Q&quot;, &quot;raw_pairs&quot;, &quot;retained_pairs&quot;, &quot;retained_percent&quot;))
+stopifnot(all(d$raw_pairs &gt; 0), all(d$retained_pairs &gt;= 0), all(d$retained_percent &gt;= 0 &amp; d$retained_percent &lt;= 100))
+p &lt;- ggplot(d, aes(Q, retained_percent, colour=accession, group=accession)) + geom_line() + geom_point() + labs(x=&quot;Sliding-window quality threshold (Q)&quot;, y=&quot;Retained read pairs (%)&quot;, title=&quot;Paired-read retention across trimming thresholds&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
-<p>The earlier worked code in this lesson writes <code>week03_retention.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_03.R week03_retention.tsv week03_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages(“ggplot2”)</code>.</p>
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week03_retention.tsv" download><code>week03_retention.tsv</code></a> and <a href="r/plot_week_03.R" download><code>plot_week_03.R</code></a>; put them in one folder, then run <code>Rscript plot_week_03.R week03_retention.tsv week03_original_R.png</code>. Install <code>ggplot2</code> first if needed. Verified original paired-pair and all-read retention checkpoint.</p>
 <p><a class="button-secondary" href="r/plot_week_03.R" download="">Download the standalone R script</a> <a class="button-secondary" href="notebooks/week_03.ipynb" download="">View the earlier worked code for this R table</a></p>
 <p><strong>Parameter exercise:</strong> Plot paired-pair retention and all-read retention on separate panels with a 0–100% scale. Explain why the two denominators answer different questions.</p>
 <div class="code-copy-outer-scaffold"><div class="sourceCode" id="cb2"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Compare paired-read retention after documented quality-only trimming.</span></span>
@@ -1031,6 +1050,17 @@ fastq/SRR1946119.Chr4_repair_2.fastq.gz <span class="status-pending">Public rele
 </section>
 <section id="independent-research-challenge" class="level2">
 <h2 class="anchored" data-anchor-id="independent-research-challenge">Independent research challenge</h2>
+<p>The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.</p>
+<ol>
+<li><p>Predict whether Q25 will disproportionately affect one accession.</p></li>
+<li><p>Compare the three thresholds.</p></li>
+<li><p>Make an additional length plot for the most affected accession.</p></li>
+<li><p>Explain the trade-off between quality and retained sequence.</p></li>
+</ol>
+<p><strong>Submit:</strong> A retention table, raw/trimmed quality plot, and a justified choice of threshold.</p>
+<p>The notebook saves the primary comparison in <code>challenge_week03/</code>. Its result ZIP checks for <code>Q15_Q20_Q25_retention.csv</code>, <code>quality_retention_tradeoff.png</code>. Keep your written prediction and interpretation with these files.</p>
+<h3 class="anchored" data-anchor-id="optional-extended-investigation">Optional extended investigation</h3>
+<p>The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.</p>
 <p><strong>Research question.</strong> How does a quality threshold trade paired-read retention against retained quality?</p>
 <p><strong>Prediction before analysis.</strong> Predict before running whether Q15, Q20 or Q25 will retain the most complete pairs and whether stricter thresholds will improve base quality among survivors.</p>
 <p><strong>Inputs and checkpoints.</strong> The four original paired FASTQ samples; Trimmomatic 0.39, FastQC 0.12.1 and MultiQC 1.27.1. No adapter identity is assumed.</p>
