@@ -6,7 +6,12 @@ body-classes: programme-page
 format:
   html:
     toc: false
+    css: assets/programme.css
 ---
+
+<style>
+.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
+</style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">February · Weeks 5–8 · Week 05</div>
@@ -16,10 +21,10 @@ format:
 </section>
 <div class="week-quick-links" aria-label="Notebook and data links">
 <a class="button-secondary" href="notebooks/week_05.ipynb" download>Download week 05 notebook</a>
-<a class="button-secondary" href="#week-data">Required data and checksums</a>
+<a class="button-secondary" href="#week-data">Data and sources</a>
 <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
+<span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span>
 </div>
-
 ## Scientific background
 
 By the end of this week, learners will inspect BCFtools joint calls, read genotype depth and quality fields, and distinguish a supported genotype from a low-read or missing call.
@@ -203,7 +208,7 @@ The low depths for three samples make these calls uncertain even though GT is pr
 
 ## Earlier worked notebook code {#complete-notebook-code}
 
-These expandable code sections reproduce the source code cells of the downloadable notebook in order. Python cells are the executable notebook source; any displayed R block is extracted from the `R_SCRIPT` string in that same cell. The HTML code is kept synchronized with the notebook file distributed beside this page.
+Open the code examples below to see how each input becomes a result. Run the Python notebook to reproduce its figures and export tables.
 
 <details class="practical-code-index">
 <summary>Open the complete annotated analysis code</summary>
@@ -572,12 +577,12 @@ print("PASS: four unique samples; GT, total DP, and REF,ALT AD fields are presen
 
 ## Required data and download links {#week-data}
 
-**Reusable checkpoint:** Sequential runs use Week 4’s `outputs/alignment/`. A standalone Week 5 can use the four sorted BAMs under `checkpoints/week04/alignment/`, with checksums in the shared manifest. These BAMs are derived from the four-sample regional FASTQ track, not the 80-accession population VCF. Public checkpoint URLs remain **In preparation**.
+**Reusable checkpoint:** A sequential run uses the Week 4 alignments. For a standalone run, the notebook retrieves the four regional BAM checkpoints. These BAMs come from the read demonstration, not the 80-accession population VCF.
 
-The shared manifest lists the required inputs and reusable checkpoints with sizes, SHA-256 values, source notes and current availability. The 46 author-prepared data assets are available from the versioned public release; each public download passed size and SHA-256 verification. Climate, TAIR10 annotation and adapter inputs are reconstructed from their pinned official sources. No large genomic payload is included in the website repository. See the [data manifest](data/data_manifest.tsv) and [versioned input/checkpoint inventory](data/colab_release_manifest_v1.0.1.tsv).
+The Python notebook obtains its required inputs from the public teaching-data release or pinned official sources and checks them before analysis. See the [technical data manifest](data/data_manifest.tsv) for provenance and file details.
 
 <ul>
-<li>reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta <span class="status-pending">Public release download and SHA-256 verified; hosted Colab check pending</span></li>
+<li>reference/Arabidopsis_thaliana.TAIR10.dna.chromosome.4_98K.fasta</li>
 <li><a href="data/data_manifest.tsv">Compact data listing</a> · <a href="data/colab_release_manifest_v1.0.1.tsv">Versioned Colab input/checkpoint inventory</a> (file size, SHA-256, source, version and release status)</li>
 </ul>
 
@@ -586,12 +591,13 @@ The shared manifest lists the required inputs and reusable checkpoints with size
 <a class="button-secondary" href="notebooks/week_05.ipynb" download>Download week 05 notebook</a>
 
 <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_05.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
+<span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span>
 
-This notebook opens publicly in Google Colab and remains available to download. Its required inputs passed fresh local public-download and SHA-256 checks. Full hosted Colab CPU execution has not yet been verified.
+Run the Python notebook, download its result ZIP, and use the exported tables and figures in the exercises below.
 
 ## Beginner Python notebook companion
 
-The redesigned [Week 05 Python notebook](notebooks/week_05.ipynb) builds on the worked lesson above with short exploratory code steps. The earlier worked code remains as an additional teaching example; use the linked notebook for the current interactive exercise and its downloadable outputs.
+The [Week 05 Python notebook](notebooks/week_05.ipynb) guides you through short steps using the current teaching data. The worked examples above provide additional context; use the notebook and its exported outputs for this week’s hands-on exercise.
 
 ![Reference and alternate read support for genotype calls](figures/python-notebook/week_05/03_allele_balance.png){fig-alt="Reference and alternate read support for genotype calls. Generated by the revised Week 05 Python notebook."}
 
