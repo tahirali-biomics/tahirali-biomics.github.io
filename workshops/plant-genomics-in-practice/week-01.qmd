@@ -95,13 +95,13 @@ climate.to_csv(OUT / "week01_climate_rows.csv", index=False)
 
 <details class="r-plot-exercise">
 <summary>Plot the earlier worked example in R</summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 01, download <code>climate_values.csv</code> from <code>week_01_results/</code> in the Colab Files panel. Download <a href="r/plot_week_01.R" download><code>plot_week_01.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_week_01.R climate_values.csv week_01_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The original climate plot accepts the revised notebook CSV without changing its units or definition.</p>
 
 
-The earlier worked code in this lesson writes <code>week01_climate_rows.csv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_01.R week01_climate_rows.csv week01_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week01_climate_rows.csv" download><code>week01_climate_rows.csv</code></a> and <a href="r/plot_week_01.R" download><code>plot_week_01.R</code></a>; put them in one folder, then run <code>Rscript plot_week_01.R week01_climate_rows.csv week01_original_R.png</code>. Install <code>ggplot2</code> first if needed. Actual 80-row climate export from the current notebook.</p>
 
 <a class="button-secondary" href="r/plot_week_01.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_01.ipynb" download>View the earlier worked code for this R table</a>
+
 
 **Parameter exercise:** Vary point transparency and the temperature axis limits. Explain whether the sampled ESP–SWE separation is easier to see and keep the plotted units unchanged.
 
@@ -438,6 +438,21 @@ The redesigned [Week 01 Python notebook](notebooks/week_01.ipynb) builds on the 
 **Try it in the Python notebook:** Change the temperature threshold to 8, 10 and 12 °C; submit accession counts, temperature and rainfall plots, and a prediction about defence-region differentiation. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
+
+The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.
+
+1. Predict how the population balance changes when the temperature threshold changes.
+2. Repeat steps 13–14 at 8, 10 and 12 °C.
+3. Select high- and low-temperature accessions and inspect rainfall.
+4. Explain how geography and population history might affect a genetic comparison.
+
+**Submit:** Your count table, temperature and rainfall plots, and a prediction about defence-region FST.
+
+The notebook saves the primary comparison in `challenge_week01/`. Its result ZIP checks for `threshold_counts.csv`, `threshold_temperature_rainfall.png`. Keep your written prediction and interpretation with these files.
+
+### Optional extended investigation
+
+The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.
 
 **Research question.** How do sampled climatic distributions differ between the ESP and SWE accessions?
 

@@ -106,13 +106,32 @@ ax.legend(title="Population label"); fig.tight_layout(); fig.savefig(OUT/"week07
 
 <details class="r-plot-exercise">
 <summary>Plot the earlier worked example in R</summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 07, download <code>joined_metadata.csv</code> from <code>week_07_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_07.R" download><code>plot_notebook_week_07.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_07.R joined_metadata.csv week_07_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The notebook keeps <code>pop_key</code> and <code>pop_climate</code> separately to audit the join; this script checks they agree before plotting.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 07: plot the revised Python notebook&#x27;s joined_metadata.csv.
+# This does not replace the original plot_week_07.R worked example.
+# Usage: Rscript plot_notebook_week_07.R joined_metadata.csv week_07_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply joined_metadata.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;sample&quot;, &quot;pop_key&quot;, &quot;pop_climate&quot;, &quot;lon&quot;, &quot;lat&quot;))
+stopifnot(nrow(d)==80, !anyDuplicated(d$sample), all(d$pop_key == d$pop_climate))
+p &lt;- ggplot(d, aes(lon, lat, colour=pop_key)) + geom_point(size=2.2, alpha=.85) + labs(x=&quot;Longitude (degrees)&quot;, y=&quot;Latitude (degrees)&quot;, colour=&quot;Population&quot;, title=&quot;Locations of the 80 matched accessions&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
 
-The earlier worked code in this lesson writes <code>week07_join_audit.csv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_07.R week07_join_audit.csv week07_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week07_join_audit.csv" download><code>week07_join_audit.csv</code></a> and <a href="r/plot_week_07.R" download><code>plot_week_07.R</code></a>; put them in one folder, then run <code>Rscript plot_week_07.R week07_join_audit.csv week07_original_R.png</code>. Install <code>ggplot2</code> first if needed. Verified original 80-accession metadata join checkpoint.</p>
 
 <a class="button-secondary" href="r/plot_week_07.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_07.ipynb" download>View the earlier worked code for this R table</a>
+
 
 **Parameter exercise:** Change the map point shape by population while retaining colour. Explain whether this improves group distinction without changing the join or sample count.
 
@@ -424,6 +443,21 @@ The redesigned [Week 07 Python notebook](notebooks/week_07.ipynb) builds on the 
 **Try it in the Python notebook:** Shuffle metadata with two seeds and list Day 1 IDs absent from the VCF; submit membership and join checks. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
+
+The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.
+
+1. Predict what happens when you shuffle one table.
+2. Repeat with another random seed.
+3. List Day 1 IDs absent from the VCF using `~day1[id_col].isin(ids)`.
+4. Explain how erroneous population labels would affect PCA and FST.
+
+**Submit:** The membership plot, join check and a brief explanation of the shuffled-row experiment.
+
+The notebook saves the primary comparison in `challenge_week07/`. Its result ZIP checks for `shuffled_join_check.csv`, `day1_ids_absent_from_vcf.csv`, `join_method_comparison.png`. Keep your written prediction and interpretation with these files.
+
+### Optional extended investigation
+
+The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.
 
 **Research question.** Do the VCF header, population key and climate table describe the same 80 accessions?
 

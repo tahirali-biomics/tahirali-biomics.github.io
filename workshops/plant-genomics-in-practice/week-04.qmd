@@ -97,13 +97,32 @@ plt.savefig(OUT / "week04_depth.png", dpi=160)
 
 <details class="r-plot-exercise">
 <summary>Plot the earlier worked example in R</summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 04, download <code>mapping_summary.csv</code> from <code>week_04_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_04.R" download><code>plot_notebook_week_04.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_04.R mapping_summary.csv week_04_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The notebook export is primary-read mapped percent. The original worked plot uses MAPQ ≥20 mapped percent and mean depth; these are distinct metrics.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 04: plot the revised Python notebook&#x27;s mapping_summary.csv.
+# This does not replace the original plot_week_04.R worked example.
+# Usage: Rscript plot_notebook_week_04.R mapping_summary.csv week_04_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply mapping_summary.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;accession&quot;, &quot;kind&quot;, &quot;primary_reads&quot;, &quot;mapped_reads&quot;, &quot;mapped_percent&quot;))
+stopifnot(all(d$primary_reads &gt;= 0), all(d$mapped_reads &gt;= 0), all(d$mapped_percent &gt;= 0 &amp; d$mapped_percent &lt;= 100))
+p &lt;- ggplot(d, aes(kind, mapped_percent, colour=kind)) + geom_point(size=3) + facet_wrap(~accession) + labs(x=&quot;Read track&quot;, y=&quot;Mapped primary reads (%)&quot;, title=&quot;Raw and trimmed regional-read mapping&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
 
-The earlier worked code in this lesson writes <code>mapping_comparison.tsv</code> to its output folder. Run that worked example, use its output table, then run <code>Rscript r/plot_week_04.R outputs/week04_trim_comparison/mapping_comparison.tsv week04_plot.png</code> from this lesson’s folder. The script requires ggplot2; install it in a clean R session with <code>install.packages("ggplot2")</code>.
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/mapping_comparison.tsv" download><code>mapping_comparison.tsv</code></a> and <a href="r/plot_week_04.R" download><code>plot_week_04.R</code></a>; put them in one folder, then run <code>Rscript plot_week_04.R mapping_comparison.tsv week04_original_R.png</code>. Install <code>ggplot2</code> first if needed. Verified original MAPQ20 mapping and depth checkpoint.</p>
 
 <a class="button-secondary" href="r/plot_week_04.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_04.ipynb" download>View the earlier worked code for this R table</a>
+
 
 **Parameter exercise:** Change the mapping-comparison panel from points to paired lines by accession. Describe which samples gain or lose mapping percentage after quality-only trimming.
 
@@ -730,6 +749,21 @@ The redesigned [Week 04 Python notebook](notebooks/week_04.ipynb) builds on the 
 **Try it in the Python notebook:** Compare raw and trimmed groups and repeat depth with base-quality cutoffs 0 and 30; submit counts, breadth curves and a depth track. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
+
+The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.
+
+1. Predict whether trimming improves mapping percentage and/or coverage breadth.
+2. Compare raw and trimmed groups using both plots.
+3. Repeat depth with `-Q 0` and `-Q 30`.
+4. Explain why higher mapping percentage does not necessarily mean more usable coverage.
+
+**Submit:** Your mapping counts, coverage curves and one depth track, with clear denominators.
+
+The notebook saves the primary comparison in `challenge_week04/`. Its result ZIP checks for `MAPQ_depth_sensitivity.csv`, `MAPQ_depth_tracks.png`. Keep your written prediction and interpretation with these files.
+
+### Optional extended investigation
+
+The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.
 
 **Research question.** How sensitive are depth and potential callability to mapping-quality filtering?
 

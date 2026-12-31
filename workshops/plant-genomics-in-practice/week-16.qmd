@@ -215,15 +215,70 @@ print(evidence[["week", "analysis", "observed_result", "denominator_or_sample"]]
 
 <details class="r-plot-exercise">
 <summary>Plot the earlier worked example in R</summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 16, download <code>current_primary_contrast.csv</code> from <code>week_16_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_16.R" download><code>plot_notebook_week_16.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_16.R current_primary_contrast.csv week_16_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The revised notebook exports the primary contrast only. The original five-panel climate, mapping, PCA, FST and Tajima&#x27;s D synthesis remains a separate worked example.</p>
+<p><strong>Current five-stage synthesis in R:</strong> Run the revised Week 01, 04, 08, 10 and 16 Python notebooks and download their result ZIPs. Unpack each ZIP into its own week folder. Use <code>climate_values.csv</code> (Week 01), <code>mapping_summary.csv</code> (Week 04), <code>pca_ld_pruned.csv</code> (Week 08), <code>five_window_statistics.csv</code> (Week 10) and <code>current_primary_contrast.csv</code> (Week 16). Download <a href="r/plot_notebook_synthesis_week_16.R" download><code>plot_notebook_synthesis_week_16.R</code></a>. Install <code>ggplot2</code> and <code>gridExtra</code> if needed, then run <code>Rscript plot_notebook_synthesis_week_16.R week_01_results/climate_values.csv week_04_results/mapping_summary.csv week_08_results/pca_ld_pruned.csv week_10_results/five_window_statistics.csv week_16_results/current_primary_contrast.csv week16_synthesis_R.png</code>. The five panels show climate context, mapping, LD-pruned structure, retained-site Tajima D and the current primary FST contrast; they answer different questions and must not be read as five independent tests of adaptation.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current five-stage synthesis</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Five-panel synthesis using actual exports from redesigned Python notebooks.
+# Usage: Rscript plot_notebook_synthesis_week_16.R climate_values.csv mapping_summary.csv pca_ld_pruned.csv five_window_statistics.csv current_primary_contrast.csv week16_synthesis_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 6) stop(&quot;Supply five notebook CSVs in Week 1, 4, 8, 10, 16 order, then an output PNG&quot;)
+for (pkg in c(&quot;ggplot2&quot;, &quot;gridExtra&quot;)) if (!requireNamespace(pkg, quietly=TRUE)) stop(&quot;Install &quot;, pkg, &quot; first&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+read_checked &lt;- function(path, required) {
+  d &lt;- read.csv(path, stringsAsFactors=FALSE, check.names=FALSE)
+  if (!nrow(d) || !all(required %in% names(d))) stop(&quot;Empty or incompatible notebook CSV: &quot;, path)
+  d
+}
+climate &lt;- read_checked(args[[1]], c(&quot;sample&quot;, &quot;pop&quot;, &quot;Annual_Temp_C&quot;))
+mapping &lt;- read_checked(args[[2]], c(&quot;accession&quot;, &quot;kind&quot;, &quot;mapped_percent&quot;))
+mapping$accession &lt;- factor(mapping$accession) # Keep the four accessions equally spaced.
+pca &lt;- read_checked(args[[3]], c(&quot;sample&quot;, &quot;pop&quot;, &quot;PC1&quot;, &quot;PC2&quot;))
+windows &lt;- read_checked(args[[4]], c(&quot;class&quot;, &quot;ESP_D&quot;, &quot;SWE_D&quot;))
+primary &lt;- read_checked(args[[5]], c(&quot;class&quot;, &quot;count&quot;, &quot;mean&quot;))
+stopifnot(nrow(climate)==80, all(is.finite(climate$Annual_Temp_C)), all(primary$count&gt;0))
+temperature &lt;- aggregate(Annual_Temp_C ~ pop, climate, median)
+p1 &lt;- ggplot(temperature, aes(pop, Annual_Temp_C, fill=pop)) + geom_col() + labs(title=&quot;1. Climate context&quot;, x=NULL, y=&quot;Median annual °C&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+p2 &lt;- ggplot(mapping, aes(accession, mapped_percent, fill=kind)) + geom_col(position=&quot;dodge&quot;) + labs(title=&quot;2. Read mapping&quot;, x=&quot;Accession&quot;, y=&quot;Mapped primary reads (%)&quot;) + theme_classic()
+p3 &lt;- ggplot(pca, aes(PC1, PC2, colour=pop)) + geom_point() + labs(title=&quot;3. Structure after LD pruning&quot;) + theme_classic()
+d &lt;- rbind(data.frame(class=windows$class, population=&quot;ESP&quot;, Tajima_D=windows$ESP_D), data.frame(class=windows$class, population=&quot;SWE&quot;, Tajima_D=windows$SWE_D))
+d &lt;- d[is.finite(d$Tajima_D),,drop=FALSE]
+if (!nrow(d)) stop(&quot;No finite Tajima D values in Week 10 export&quot;)
+p4 &lt;- ggplot(d, aes(class, Tajima_D, fill=population)) + geom_boxplot(outlier.shape=NA) + labs(title=&quot;4. Retained-site Tajima D&quot;, x=NULL, y=&quot;Tajima D (unitless)&quot;) + theme_classic()
+p5 &lt;- ggplot(primary, aes(class, mean, fill=class)) + geom_col() + labs(title=&quot;5. Primary FST contrast&quot;, x=NULL, y=&quot;Mean window SNP FST&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+png(args[[6]], width=2100, height=1800, res=180)
+gridExtra::grid.arrange(p1,p2,p3,p4,p5,ncol=2)
+dev.off()
+cat(&quot;Saved synthesis from&quot;, nrow(climate), &quot;climate accessions,&quot;, nrow(mapping), &quot;mapping rows,&quot;, nrow(pca), &quot;PCA accessions,&quot;, nrow(d), &quot;finite D values and&quot;, nrow(primary), &quot;FST classes\n&quot;)
+</code></pre>
+</details>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 16: plot the revised Python notebook&#x27;s current_primary_contrast.csv.
+# This does not replace the original plot_week_16.R worked example.
+# Usage: Rscript plot_notebook_week_16.R current_primary_contrast.csv week_16_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply current_primary_contrast.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;class&quot;, &quot;count&quot;, &quot;mean&quot;, &quot;median&quot;))
+stopifnot(all(d$count &gt; 0), all(is.finite(d$mean)), all(is.finite(d$median)))
+p &lt;- ggplot(d, aes(class, mean, fill=class)) + geom_col() + geom_text(aes(label=sprintf(&quot;%.4f&quot;,mean)), vjust=-.3) + labs(x=NULL, y=&quot;Mean window SNP AMOVA FST (unitless)&quot;, title=&quot;Current primary candidate–background contrast&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
 
 
 
-The earlier worked code in this lesson writes <code>week16_synthesis_values.tsv</code>, the numeric input to the five-panel synthesis. Run that worked example, use its output table, then run <code>Rscript r/plot_week_16.R outputs/week16_synthesis_values.tsv week16_integrated_evidence_R.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c("ggplot2", "gridExtra"))</code>.
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week16_synthesis_values.tsv" download><code>week16_synthesis_values.tsv</code></a> and <a href="r/plot_week_16.R" download><code>plot_week_16.R</code></a>; put them in one folder, then run <code>Rscript plot_week_16.R week16_synthesis_values.tsv week16_integrated_evidence_R.png</code>. Install <code>ggplot2</code> first if needed and <code>gridExtra</code> for the five-panel layout. This is the original five-panel teaching synthesis with its original matched FST contrast; use the current-export synthesis above for the redesigned notebooks.</p>
 
 <a class="button-secondary" href="r/plot_week_16.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_16.ipynb" download>View the earlier worked code for this R table</a>
+
 
 **Parameter exercise:** Change the facet layout or bar-label angle. Explain why the presentation changes must leave the evidence roles, units and no-p-value limitation intact.
 
@@ -720,6 +775,21 @@ The redesigned [Week 16 Python notebook](notebooks/week_16.ipynb) builds on the 
 **Try it in the Python notebook:** Build an evidence table from your own matching outputs and submit plots, limitations and a testable follow-up experiment. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
+
+The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.
+
+1. Choose one result from each of the technical, population structure, primary comparison and functional stages.
+2. Replace the reference summaries with your own notebook outputs where methods match.
+3. State whether the primary comparison supports higher mean defence-region differentiation.
+4. Identify at least two alternative explanations and predict what your controlled experiment would show if the adaptation hypothesis were correct.
+
+**Submit:** A reproducible evidence table, selected plots and a one-page biological conclusion with a testable follow-up experiment.
+
+The notebook saves the primary comparison in `challenge_week16/`. Its result ZIP checks for `selected_evidence.csv`, `current_primary_contrast.csv`, `primary_fst_comparison.png`. Keep your written prediction and interpretation with these files.
+
+### Optional extended investigation
+
+The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.
 
 **Research question.** Does the combined evidence support the primary hypothesis that prespecified defence windows have higher mean FST than comparable background?
 

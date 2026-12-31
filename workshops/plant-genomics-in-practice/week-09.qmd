@@ -113,15 +113,34 @@ print("R diversity figure:", figure_path)  # Report the figure path for subseque
 
 <details class="r-plot-exercise">
 <summary>Plot the earlier worked example in R</summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 09, download <code>heterozygosity.csv</code> from <code>week_09_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_09.R" download><code>plot_notebook_week_09.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_09.R heterozygosity.csv week_09_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The notebook&#x27;s <code>Hobs</code> is called-genotype heterozygosity. The original two-panel R example also uses a separate population MAF table; keep that example for the frequency panel.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 09: plot the revised Python notebook&#x27;s heterozygosity.csv.
+# This does not replace the original plot_week_09.R worked example.
+# Usage: Rscript plot_notebook_week_09.R heterozygosity.csv week_09_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply heterozygosity.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;sample&quot;, &quot;heterozygous&quot;, &quot;called&quot;, &quot;Hobs&quot;, &quot;pop&quot;))
+stopifnot(all(d$called &gt; 0), all(d$heterozygous &gt;= 0), all(abs(d$Hobs - d$heterozygous/d$called) &lt; 1e-8))
+p &lt;- ggplot(d, aes(pop, Hobs, colour=pop)) + geom_jitter(width=.12, height=0, alpha=.7) + labs(x=&quot;Population&quot;, y=&quot;Observed heterozygous genotypes / called sites&quot;, title=&quot;Observed heterozygosity at retained SNP calls&quot;) + theme_classic() + theme(legend.position=&quot;none&quot;)
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
 
 
 
-The earlier worked code in this lesson writes <code>week09_observed_heterozygosity.tsv</code> and <code>week09_maf_by_population.tsv</code>. Run that worked example, use both output tables, then run <code>Rscript r/plot_week_09.R outputs/week09_observed_heterozygosity.tsv outputs/week09_maf_by_population.tsv week09_diversity.png</code>. This script needs <code>ggplot2</code> and <code>gridExtra</code>; install them with <code>install.packages(c("ggplot2", "gridExtra"))</code>.
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week09_observed_heterozygosity.tsv" download><code>week09_observed_heterozygosity.tsv</code></a>, <a href="r/examples/week09_MAF_first1000_sites.tsv" download><code>week09_MAF_first1000_sites.tsv</code></a> and <a href="r/plot_week_09.R" download><code>plot_week_09.R</code></a>; put them in one folder, then run <code>Rscript plot_week_09.R week09_observed_heterozygosity.tsv week09_MAF_first1000_sites.tsv week09_diversity.png</code>. Install <code>ggplot2</code> first if needed. Heterozygosity includes all 80 accessions; the MAF panel is explicitly an illustrative first-1,000-SNP subset, not the full-genome distribution.</p>
 
 <a class="button-secondary" href="r/plot_week_09.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_09.ipynb" download>View the earlier worked code for this R table</a>
+
 
 **Parameter exercise:** Change the MAF histogram bin width and the heterozygosity y-range separately. Explain how each display choice affects visibility while keeping the observed per-SNP denominator explicit.
 
@@ -819,6 +838,21 @@ The redesigned [Week 09 Python notebook](notebooks/week_09.ipynb) builds on the 
 **Try it in the Python notebook:** Compare 5- and 20-kb diversity windows with the baseline; submit finite counts, medians and candidate/background distributions. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
+
+The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.
+
+1. Predict how increasing window size changes the diversity tracks.
+2. Change window_size to 5000 and 20000, rerun the window, track and distribution cells.
+3. Record the finite count and median for both groups.
+4. Discuss ascertainment, missingness and the effect of using a SNP-only VCF.
+
+**Submit:** A window-size comparison and two candidate/background distributions.
+
+The notebook saves the primary comparison in `challenge_week09/`. Its result ZIP checks for `diversity_window_comparison.csv`, `diversity_window_comparison.png`, `diversity_windows_5000bp.csv`, `diversity_windows_10000bp.csv`, `diversity_windows_20000bp.csv`. `candidate_background_pi_5000bp.png`, `candidate_background_pi_20000bp.png`. Keep your written prediction and interpretation with these files.
+
+### Optional extended investigation
+
+The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.
 
 **Research question.** How do retained-SNP frequency distributions and literal GT encodings shape observed heterozygosity?
 

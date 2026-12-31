@@ -196,15 +196,35 @@ print("STACKS AMOVA FST and VCFtools Weir-Cockerham FST are different estimators
 
 <details class="r-plot-exercise">
 <summary>Plot the earlier worked example in R</summary>
-<p>The R script in this section uses the earlier worked example's table and column names. The revised Python notebook exports its own CSV result tables. After downloading one of those CSVs, you can make an exploratory R plot with <code>Rscript r/plot_python_csv.R input.csv plot.png</code> or specify column names as two more arguments. Compare methods and units before interpreting either plot.</p>
+<p><strong>R plotting from this Python notebook:</strong> After running Week 11, download <code>estimator_example.csv</code> from <code>week_11_results/</code> in the Colab Files panel. Download <a href="r/plot_notebook_week_11.R" download><code>plot_notebook_week_11.R</code></a>, put the CSV and script in the same folder, and run <code>Rscript plot_notebook_week_11.R estimator_example.csv week_11_notebook_R.png</code>. Install <code>ggplot2</code> first if needed. The notebook export uses <code>FST</code> for STACKS AMOVA and <code>WEIR_AND_COCKERHAM_FST</code> for the other estimator. This is a 10,000-site preview, while the original R exercise retains the complete matched-site and window plots.</p>
+<details class="r-current-code"><summary>View the annotated R code for the current Python export</summary>
+<pre><code class="language-r">#!/usr/bin/env Rscript
+# Companion for Week 11: plot the revised Python notebook&#x27;s estimator_example.csv.
+# This does not replace the original plot_week_11.R worked example.
+# Usage: Rscript plot_notebook_week_11.R estimator_example.csv week_11_notebook_R.png
+args &lt;- commandArgs(trailingOnly=TRUE)
+if (length(args) != 2) stop(&quot;Supply estimator_example.csv and an output PNG path&quot;)
+if (!requireNamespace(&quot;ggplot2&quot;, quietly=TRUE)) stop(&quot;Install ggplot2 with install.packages(&#x27;ggplot2&#x27;)&quot;)
+suppressPackageStartupMessages(library(ggplot2))
+d &lt;- read.csv(args[[1]], stringsAsFactors=FALSE, check.names=FALSE)
+if (nrow(d)==0) stop(&quot;The notebook CSV has no rows&quot;)
+need &lt;- function(columns) if (!all(columns %in% names(d))) stop(&quot;Missing required notebook columns: &quot;, paste(setdiff(columns,names(d)),collapse=&quot;, &quot;))
+need(c(&quot;FST&quot;, &quot;WEIR_AND_COCKERHAM_FST&quot;, &quot;CHROM&quot;, &quot;POS&quot;))
+valid &lt;- d[is.finite(d$FST) &amp; is.finite(d$WEIR_AND_COCKERHAM_FST), , drop=FALSE]
+stopifnot(nrow(valid)&gt;0)
+p &lt;- ggplot(valid, aes(WEIR_AND_COCKERHAM_FST, FST)) + geom_point(alpha=.13, size=.5) + geom_abline(slope=1, intercept=0, linetype=&quot;dashed&quot;) + labs(x=&quot;Weir–Cockerham SNP FST&quot;, y=&quot;Stacks AMOVA SNP FST&quot;, title=&quot;Different estimators at matched SNPs&quot;) + theme_classic()
+ggsave(args[[2]], p, width=8, height=5, dpi=180)
+cat(&quot;Saved&quot;, args[[2]], &quot;from&quot;, nrow(d), &quot;actual notebook rows\n&quot;)
+</code></pre>
+</details>
 
 
 
 
-The earlier worked code in this lesson writes <code>week11_10kb.windowed.weir.fst</code> and <code>week11_stacks_vcftools_matched_sites.tsv</code>. Run that worked example, use both output tables, then run <code>Rscript r/plot_week_11.R outputs/week11_10kb.windowed.weir.fst outputs/week11_stacks_vcftools_matched_sites.tsv week11_window_fst.png week11_estimators.png</code>. Install <code>ggplot2</code> with <code>install.packages("ggplot2")</code>.
+<p><strong>Original R worked example:</strong> Download <a href="r/examples/week11_10kb.windowed.weir.fst" download><code>week11_10kb.windowed.weir.fst</code></a>, <a href="r/examples/week11_matched_site_10000_example.tsv" download><code>week11_matched_site_10000_example.tsv</code></a> and <a href="r/plot_week_11.R" download><code>plot_week_11.R</code></a>; put them in one folder, then run <code>Rscript plot_week_11.R week11_10kb.windowed.weir.fst week11_matched_site_10000_example.tsv week11_window_fst.png week11_estimators.png</code>. Install <code>ggplot2</code> first if needed. The window table is complete; the matched-site estimator panel uses the first 10,000 finite matched sites as an authentic worked subset.</p>
 
 <a class="button-secondary" href="r/plot_week_11.R" download>Download the standalone R script</a>
-<a class="button-secondary" href="notebooks/week_11.ipynb" download>View the earlier worked code for this R table</a>
+
 
 **Parameter exercise:** Change the window-histogram bin count and the matched-site point transparency. State whether the estimator relationship or only the figure’s density changes.
 
@@ -2405,6 +2425,21 @@ The redesigned [Week 11 Python notebook](notebooks/week_11.ipynb) builds on the 
 **Try it in the Python notebook:** Compare mean and median SNP FST and 5-, 10- and 20-kb windows; submit estimator and top-window comparisons. Keep the original independent challenge below as a deeper extension.
 
 ## Independent research challenge
+
+The current Python notebook asks you to complete the following investigation. Run its steps, then download the result ZIP. Keep your prediction, parameters, figures and interpretation together.
+
+1. Compare mean SNP FST and median SNP FST in candidate and background regions.
+2. Rerun the window calculation at 5, 10 and 20 kb.
+3. Identify the highest-ranked window in each case.
+4. Explain why FST values from different methods should not be pooled.
+
+**Submit:** An estimator comparison, genome-wide track and table of top windows.
+
+The notebook saves the primary comparison in `challenge_week11/`. Its result ZIP checks for `top_window_by_size.csv`, `top_window_by_size.png`, `fst_windows_5000bp.csv`, `fst_windows_10000bp.csv`, `fst_windows_20000bp.csv`. Keep your written prediction and interpretation with these files.
+
+### Optional extended investigation
+
+The following investigation comes from the original teaching lesson. It remains available for deeper study and uses separate challenge outputs.
 
 **Research question.** Do mean and weighted FST tell the same story across window sizes?
 

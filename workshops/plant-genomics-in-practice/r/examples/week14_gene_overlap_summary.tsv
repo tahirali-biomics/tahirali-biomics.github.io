@@ -1,0 +1,2 @@
+top_windows	windows_overlapping_gene	windows_without_gene_overlap	unique_overlapping_genes	window_gene_overlaps	annotation_assembly	overlap_method
+100	100	0	324	333	TAIR10	BEDTools intersect; GFF 1-based inclusive converted to BED 0-based half-open; transcript spans merged by TAIR locus Parent

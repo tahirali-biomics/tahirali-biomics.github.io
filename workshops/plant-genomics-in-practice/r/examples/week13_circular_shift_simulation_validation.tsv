@@ -1,0 +1,5 @@
+scenario	seed	chromosomes	windows_per_chromosome	candidate_windows_per_chromosome	permutations	valid_replicates	one_sided_p_or_summary	interpretation
+null_calibration	13015	2	1000	50	999	200	0.04	False-positive fraction at nominal 0.05 under stationary circular AR(1) null; not real-data inference
+positive_effect_check	13015	2	1000	50	999	1	0.004	Known +0.75 candidate shift should yield a small upper-tail p; validates direction and +1 correction
+null_p_median	13015	2	1000	50	999	200	0.4945	Median illustrative null p across simulated replicates
+null_p_min	13015	2	1000	50	999	200	0.006	Minimum illustrative null p across simulated replicates

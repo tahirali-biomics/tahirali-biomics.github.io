@@ -1,0 +1,5 @@
+sample	input_read_pairs	paired_pairs_retained	R1_unpaired_reads	R2_unpaired_reads	dropped_pairs	paired_pair_retention_percent	all_read_retention_percent	input_read_count	retained_read_count
+SRR1945488	23722	22178	912	410	222	93.491	96.278	47444	45678
+SRR1945492	8632	4780	2030	509	1313	55.375	70.082	17264	12099
+SRR1945792	54590	17751	3615	17851	15373	32.517	52.178	109180	56968
+SRR1946119	36565	25686	2388	3972	4519	70.248	78.944	73130	57732
