@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">March · Weeks 9–12 · Week 09</div>
+<div class="eyebrow">Weeks 9–12 · Week 09</div>
 <h1 id="week-title">How does genetic variation differ within populations?</h1>
 <p class="lead">Estimate allele frequencies and observed heterozygosity; assess support for π.</p>
 <div class="tag-row"><span class="tag">Within-population variation</span><span class="tag">Plant Genomics in Practice</span></div>

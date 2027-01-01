@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">January · Weeks 1–4 · Week 01</div>
+<div class="eyebrow">Weeks 1–4 · Week 01</div>
 <h1 id="week-title">What ecological contrast is actually sampled?</h1>
 <p class="lead">Compare observed climate at the 80 VCF accessions; country labels are not climate measurements.</p>
 <div class="tag-row"><span class="tag">Climate and metadata</span><span class="tag">Plant Genomics in Practice</span></div>

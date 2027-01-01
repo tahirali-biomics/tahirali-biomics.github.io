@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">April · Weeks 13–16 · Week 13</div>
+<div class="eyebrow">Weeks 13–16 · Week 13</div>
 <h1 id="week-title">How surprising is the candidate contrast under a suitable null?</h1>
 <p class="lead">Use chromosome-aware or matched permutations.</p>
 <div class="tag-row"><span class="tag">Matched null</span><span class="tag">Plant Genomics in Practice</span></div>

@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">March · Weeks 9–12 · Week 10</div>
+<div class="eyebrow">Weeks 9–12 · Week 10</div>
 <h1 id="week-title">What does retained-site Tajima’s D show, and what limits inference?</h1>
 <p class="lead">Calculate retained-record Tajima’s D, audit segregating-site ascertainment and missingness, and keep π denominator requirements separate.</p>
 <div class="tag-row"><span class="tag">Site-frequency spectrum</span><span class="tag">Plant Genomics in Practice</span></div>

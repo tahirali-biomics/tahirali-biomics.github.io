@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">January · Weeks 1–4 · Week 02</div>
+<div class="eyebrow">Weeks 1–4 · Week 02</div>
 <h1 id="week-title">How can read quality affect evidence for a biological difference?</h1>
 <p class="lead">Inspect the four matched paired FASTQ samples with FastQC and MultiQC.</p>
 <div class="tag-row"><span class="tag">Read quality</span><span class="tag">Plant Genomics in Practice</span></div>

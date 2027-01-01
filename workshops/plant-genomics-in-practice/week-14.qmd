@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">April · Weeks 13–16 · Week 14</div>
+<div class="eyebrow">Weeks 13–16 · Week 14</div>
 <h1 id="week-title">Which regions merit follow-up?</h1>
 <p class="lead">Rank outlier windows and annotate genes as exploratory.</p>
 <div class="tag-row"><span class="tag">Exploratory follow-up</span><span class="tag">Plant Genomics in Practice</span></div>

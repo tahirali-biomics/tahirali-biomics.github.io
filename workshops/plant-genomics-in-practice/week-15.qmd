@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">April · Weeks 13–16 · Week 15</div>
+<div class="eyebrow">Weeks 13–16 · Week 15</div>
 <h1 id="week-title">Do enriched functions improve the interpretation?</h1>
 <p class="lead">Test GO enrichment with a defined tested-gene universe.</p>
 <div class="tag-row"><span class="tag">Functional context</span><span class="tag">Plant Genomics in Practice</span></div>

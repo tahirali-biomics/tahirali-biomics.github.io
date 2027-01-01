@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">February · Weeks 5–8 · Week 06</div>
+<div class="eyebrow">Weeks 5–8 · Week 06</div>
 <h1 id="week-title">How do genotype and site filters change results?</h1>
 <p class="lead">Separate GT, DP, GQ, site QUAL and FILTER fields.</p>
 <div class="tag-row"><span class="tag">Variant filtering</span><span class="tag">Plant Genomics in Practice</span></div>

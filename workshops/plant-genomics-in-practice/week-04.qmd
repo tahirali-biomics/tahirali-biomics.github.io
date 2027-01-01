@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">January · Weeks 1–4 · Week 04</div>
+<div class="eyebrow">Weeks 1–4 · Week 04</div>
 <h1 id="week-title">Where in the reference did the selected reads map?</h1>
 <p class="lead">Align with BWA-MEM and inspect sorted/indexed BAMs using SAMtools.</p>
 <div class="tag-row"><span class="tag">Reference alignment</span><span class="tag">Plant Genomics in Practice</span></div>

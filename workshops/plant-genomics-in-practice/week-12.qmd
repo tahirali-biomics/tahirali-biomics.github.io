@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">March · Weeks 9–12 · Week 12</div>
+<div class="eyebrow">Weeks 9–12 · Week 12</div>
 <h1 id="week-title">Are preselected defence windows more differentiated?</h1>
 <p class="lead">Compare the mean window FST in a frozen defence set against matched background windows.</p>
 <div class="tag-row"><span class="tag">Candidate windows</span><span class="tag">Plant Genomics in Practice</span></div>

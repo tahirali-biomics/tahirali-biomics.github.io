@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">January · Weeks 1–4 · Week 03</div>
+<div class="eyebrow">Weeks 1–4 · Week 03</div>
 <h1 id="week-title">Does quality-only trimming change usable read evidence?</h1>
 <p class="lead">Trim paired reads with Trimmomatic and retain paired/unpaired outputs.</p>
 <div class="tag-row"><span class="tag">Paired-end trimming</span><span class="tag">Plant Genomics in Practice</span></div>

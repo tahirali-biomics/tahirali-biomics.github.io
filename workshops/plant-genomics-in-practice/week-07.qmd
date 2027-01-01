@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">February · Weeks 5–8 · Week 07</div>
+<div class="eyebrow">Weeks 5–8 · Week 07</div>
 <h1 id="week-title">Where do the 80 population VCF samples come from?</h1>
 <p class="lead">Audit exact IDs and join to the VCF population key and climate summary.</p>
 <div class="tag-row"><span class="tag">Population metadata</span><span class="tag">Plant Genomics in Practice</span></div>
@@ -25,6 +25,7 @@ format:
 <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_07.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a>
 <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span>
 </div>
+<p class="track-note"><strong>Two data tracks:</strong> Weeks 2–5 use four selected chromosome 4 read pairs for a regional variant demonstration. Weeks 6–16 use a separate precomputed 80-accession population VCF. This lesson checks population metadata and the historical Day 1 crosswalk; it does not compare read-derived and population genotypes. Matching accession labels alone do not establish genotype agreement.</p>
 ## Scientific background
 
 By the end of this week, learners will validate VCF-header IDs against the VCF-specific population key, join that key to the climate table, and audit the separate Day 1 metadata crosswalk independently.

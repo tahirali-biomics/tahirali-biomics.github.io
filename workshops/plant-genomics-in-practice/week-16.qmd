@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">April · Weeks 13–16 · Week 16</div>
+<div class="eyebrow">Weeks 13–16 · Week 16</div>
 <h1 id="week-title">What does the combined evidence actually support?</h1>
 <p class="lead">Reproduce figures and integrate climate, structure and candidate-window evidence.</p>
 <div class="tag-row"><span class="tag">Synthesis and reproducibility</span><span class="tag">Plant Genomics in Practice</span></div>

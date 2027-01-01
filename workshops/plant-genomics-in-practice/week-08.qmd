@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">February · Weeks 5–8 · Week 08</div>
+<div class="eyebrow">Weeks 5–8 · Week 08</div>
 <h1 id="week-title">Are sample differences consistent with broad population structure?</h1>
 <p class="lead">Explore PCA from the filtered 80-accession genotype matrix.</p>
 <div class="tag-row"><span class="tag">Population structure</span><span class="tag">Plant Genomics in Practice</span></div>

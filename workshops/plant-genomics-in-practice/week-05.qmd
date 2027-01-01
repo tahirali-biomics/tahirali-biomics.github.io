@@ -14,7 +14,7 @@ format:
 </style>
 
 <section class="page-hero programme-hero" aria-labelledby="week-title">
-<div class="eyebrow">February · Weeks 5–8 · Week 05</div>
+<div class="eyebrow">Weeks 5–8 · Week 05</div>
 <h1 id="week-title">Which apparent differences have enough read evidence?</h1>
 <p class="lead">Jointly call the four read samples using BCFtools.</p>
 <div class="tag-row"><span class="tag">Joint variant calling</span><span class="tag">Plant Genomics in Practice</span></div>
