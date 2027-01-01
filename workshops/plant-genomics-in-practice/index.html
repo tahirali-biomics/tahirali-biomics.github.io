@@ -205,7 +205,6 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 .programme-table-scroll table { width:100%; min-width:690px; }
 .programme-week-table th:first-child, .programme-week-table td:first-child { width:3.5rem; min-width:3.5rem; text-align:center; }
 .programme-week-card h3 { margin-top:.4rem; }
-.week-quick-links { display:flex; flex-wrap:wrap; gap:.6rem; align-items:center; }
 @media (max-width:1050px) { .programme-journey { grid-template-columns:repeat(2,minmax(0,1fr)); } .programme-journey li:last-child { grid-column:1 / -1; } }
 @media (max-width:720px) { .programme-journey { grid-template-columns:1fr; } .programme-journey li:last-child { grid-column:auto; } .programme-journey img { height:auto; max-height:240px; } }
 </style>
@@ -288,12 +287,19 @@ Weigh climate, structure, differentiation and limits together. A descriptive pat
 </p>
 </li>
 </ol>
-<p>In this programme you ask whether plants sampled in contrasting Spanish and Swedish environments differ genetically, and whether preselected defence-gene regions differ more than comparable genomic background. You examine climate at the sampled locations, follow selected paired-end reads through quality control, alignment and a <strong>regional chromosome 4 variant demonstration</strong>, then use a <strong>separate, precomputed 80-accession population VCF</strong> for population analyses. The few read samples do not generate that population VCF.</p>
+<p>In this programme you ask whether plants sampled in contrasting Spanish and Swedish environments differ genetically, and whether preselected defence-gene regions differ more than comparable genomic background. You examine gridded climate estimates at accession locations, follow selected paired-end reads through quality control, alignment and a <strong>regional chromosome 4 variant demonstration</strong>, then use a <strong>separate, precomputed 80-accession population VCF</strong> for population analyses. The few read samples do not generate that population VCF.</p>
 <p>You will produce quality reports, variant and metadata audits, maps, population-structure and differentiation figures, annotated candidate tables and a final evidence-based report. Along the way, you learn to test alternatives such as ancestry, relatedness, filtering and missing data. A high differentiation score alone does not establish adaptation.</p>
+</section>
+<section id="how-it-works" class="level2">
+<h2 class="anchored" data-anchor-id="how-it-works">How it works</h2>
+<p>Each week pairs one practical module with one independent research challenge. Beginners are welcome: the lessons introduce tools and terms as they are needed. Researchers can use the same exercises to examine real genomic evidence, assumptions and limits.</p>
+<p>
+<a class="btn btn-dark" href="https://forms.gle/ZyjFaCmsdLxJcNKm7" aria-label="Express interest in additional support beyond the lessons">Express interest in additional support</a>
+</p>
 </section>
 <section id="learning-objectives" class="level2">
 <h2 class="anchored" data-anchor-id="learning-objectives">Learning objectives</h2>
-<p>By the end, learners can: formulate a biological prediction and null before inspecting results; describe climate at sampled locations; inspect paired reads and explain quality, mapping and genotype fields; use conventional genomics tools; audit sample IDs, reference assemblies and coordinates; distinguish SNP-only statistics from callable-base estimands; estimate and interpret population structure and differentiation; design a matched, chromosome-aware null; and write a reproducible report that separates evidence from interpretation.</p>
+<p>By the end, learners can: formulate a biological prediction and null before inspecting results; describe climate at sampled locations; inspect paired reads and explain quality, mapping and genotype fields; use conventional genomics tools; audit sample IDs, reference assemblies and coordinates; distinguish SNP-only statistics from callable-base estimands; estimate and interpret population structure and differentiation; evaluate what a valid matched, chromosome-aware null would require; and write a reproducible report that separates evidence from interpretation.</p>
 </section>
 <section id="recommended-preparation" class="level2">
 <h2 class="anchored" data-anchor-id="recommended-preparation">Recommended preparation</h2>
@@ -374,18 +380,18 @@ Weigh climate, structure, differentiation and limits together. A descriptive pat
 <section id="weekly-sequence" class="level2">
 <h2 class="anchored" data-anchor-id="weekly-sequence">Weekly sequence</h2>
 </section>
-<section id="january-weeks-14" class="level2">
-<h2 class="anchored" data-anchor-id="january-weeks-14">January · Weeks 1–4</h2>
+<section id="weeks-14" class="level2">
+<h2 class="anchored" data-anchor-id="weeks-14">Weeks 1–4</h2>
 <div class="programme-week-grid">
 <article class="workshop-card programme-week-card">
 <div class="card-kicker">
 Week 01 · Climate and metadata
 </div>
 <h3 class="anchored">
-What ecological contrast is actually sampled?
+<a href="week-01.html">What ecological contrast is actually sampled?</a>
 </h3>
 <p>
-Compare observed climate at the 80 VCF accessions; country labels are not climate measurements.
+Compare gridded climate estimates at accession locations for the 80 population VCF samples; country labels are not climate measurements.
 </p>
 <p>
 <strong>Analysis:</strong> Map sampled sites and summarise annual temperature and precipitation; compare a second climate variable.
@@ -399,7 +405,7 @@ Compare observed climate at the 80 VCF accessions; country labels are not climat
 Week 02 · Read quality
 </div>
 <h3 class="anchored">
-How can read quality affect evidence for a biological difference?
+<a href="week-02.html">How can read quality affect evidence for a biological difference?</a>
 </h3>
 <p>
 Inspect the four matched paired FASTQ samples with FastQC and MultiQC.
@@ -416,7 +422,7 @@ Inspect the four matched paired FASTQ samples with FastQC and MultiQC.
 Week 03 · Paired-end trimming
 </div>
 <h3 class="anchored">
-Does quality-only trimming change usable read evidence?
+<a href="week-03.html">Does quality-only trimming change usable read evidence?</a>
 </h3>
 <p>
 Compare the verified quality-only Trimmomatic run with its raw-read FastQC baseline.
@@ -433,7 +439,7 @@ Compare the verified quality-only Trimmomatic run with its raw-read FastQC basel
 Week 04 · Reference alignment
 </div>
 <h3 class="anchored">
-Where in the reference did the selected reads map?
+<a href="week-04.html">Where in the reference did the selected reads map?</a>
 </h3>
 <p>
 Align with BWA-MEM and inspect sorted/indexed BAMs using SAMtools.
@@ -447,15 +453,15 @@ Align with BWA-MEM and inspect sorted/indexed BAMs using SAMtools.
 </article>
 </div>
 </section>
-<section id="february-weeks-58" class="level2">
-<h2 class="anchored" data-anchor-id="february-weeks-58">February · Weeks 5–8</h2>
+<section id="weeks-58" class="level2">
+<h2 class="anchored" data-anchor-id="weeks-58">Weeks 5–8</h2>
 <div class="programme-week-grid">
 <article class="workshop-card programme-week-card">
 <div class="card-kicker">
 Week 05 · Joint variant calling
 </div>
 <h3 class="anchored">
-Which apparent differences have enough read evidence?
+<a href="week-05.html">Which apparent differences have enough read evidence?</a>
 </h3>
 <p>
 Jointly call the four read samples using BCFtools.
@@ -472,7 +478,7 @@ Jointly call the four read samples using BCFtools.
 Week 06 · Variant filtering
 </div>
 <h3 class="anchored">
-How do genotype and site filters change results?
+<a href="week-06.html">How do genotype and site filters change results?</a>
 </h3>
 <p>
 Separate GT, DP, GQ, site QUAL and FILTER fields.
@@ -489,16 +495,16 @@ Separate GT, DP, GQ, site QUAL and FILTER fields.
 Week 07 · Population metadata
 </div>
 <h3 class="anchored">
-Where do the 80 population VCF samples come from?
+<a href="week-07.html">How do population and climate records connect?</a>
 </h3>
 <p>
-Audit exact IDs and join to the VCF population key and climate summary.
+Check population VCF IDs against their population key and join the key to climate summaries; keep the historical Day 1 list separate.
 </p>
 <p>
-<strong>Analysis:</strong> VCF header ↔︎ population key 80/80; key ↔︎ climate 80/80. Audit the separate 76-row Day 1 crosswalk independently (22 shared IDs).
+<strong>Analysis:</strong> Audit the VCF-header and population-key join, the climate join and the historical crosswalk. The published Week 7 notebook does not compare regional read calls with population genotypes.
 </p>
 <p>
-<strong>Learning challenge:</strong> Audited sample table and location map.
+<strong>Learning challenge:</strong> Produce an audited population table and location map, then explain what an ID match can and cannot establish.
 </p>
 </article>
 <article class="workshop-card programme-week-card">
@@ -506,7 +512,7 @@ Audit exact IDs and join to the VCF population key and climate summary.
 Week 08 · Population structure
 </div>
 <h3 class="anchored">
-Are sample differences consistent with broad population structure?
+<a href="week-08.html">Are sample differences consistent with broad population structure?</a>
 </h3>
 <p>
 Explore PCA from the filtered 80-accession genotype matrix.
@@ -520,15 +526,15 @@ Explore PCA from the filtered 80-accession genotype matrix.
 </article>
 </div>
 </section>
-<section id="march-weeks-912" class="level2">
-<h2 class="anchored" data-anchor-id="march-weeks-912">March · Weeks 9–12</h2>
+<section id="weeks-912" class="level2">
+<h2 class="anchored" data-anchor-id="weeks-912">Weeks 9–12</h2>
 <div class="programme-week-grid">
 <article class="workshop-card programme-week-card">
 <div class="card-kicker">
 Week 09 · Within-population variation
 </div>
 <h3 class="anchored">
-How does genetic variation differ within populations?
+<a href="week-09.html">How does genetic variation differ within populations?</a>
 </h3>
 <p>
 Summarise allele frequencies and observed heterozygosity among 40 ESP and 40 SWE accessions.
@@ -545,7 +551,7 @@ Summarise allele frequencies and observed heterozygosity among 40 ESP and 40 SWE
 Week 10 · Site-frequency spectrum
 </div>
 <h3 class="anchored">
-What does retained-site Tajima’s D show, and what limits inference?
+<a href="week-10.html">What does retained-site Tajima’s D show, and what limits inference?</a>
 </h3>
 <p>
 Calculate windowed Tajima’s D from the filtered SNP VCF; ascertainment and missingness constrain interpretation.
@@ -562,7 +568,7 @@ Calculate windowed Tajima’s D from the filtered SNP VCF; ascertainment and mis
 Week 11 · Population differentiation
 </div>
 <h3 class="anchored">
-How differentiated are ESP and SWE?
+<a href="week-11.html">How differentiated are ESP and SWE?</a>
 </h3>
 <p>
 Estimate FST in prespecified genomic windows.
@@ -579,7 +585,7 @@ Estimate FST in prespecified genomic windows.
 Week 12 · Candidate windows
 </div>
 <h3 class="anchored">
-Are preselected defence windows more differentiated?
+<a href="week-12.html">Are preselected defence windows more differentiated?</a>
 </h3>
 <p>
 Compare the mean window FST in a frozen defence set against matched background windows.
@@ -593,15 +599,15 @@ Compare the mean window FST in a frozen defence set against matched background w
 </article>
 </div>
 </section>
-<section id="april-weeks-1316" class="level2">
-<h2 class="anchored" data-anchor-id="april-weeks-1316">April · Weeks 13–16</h2>
+<section id="weeks-1316" class="level2">
+<h2 class="anchored" data-anchor-id="weeks-1316">Weeks 13–16</h2>
 <div class="programme-week-grid">
 <article class="workshop-card programme-week-card">
 <div class="card-kicker">
 Week 13 · Matched null
 </div>
 <h3 class="anchored">
-How surprising is the candidate contrast under a suitable null?
+<a href="week-13.html">How surprising is the candidate contrast under a suitable null?</a>
 </h3>
 <p>
 Audit whether a valid chromosome-aware or matched permutation can be defined.
@@ -618,7 +624,7 @@ Audit whether a valid chromosome-aware or matched permutation can be defined.
 Week 14 · Exploratory follow-up
 </div>
 <h3 class="anchored">
-Which regions merit follow-up?
+<a href="week-14.html">Which regions merit follow-up?</a>
 </h3>
 <p>
 Rank outlier windows and annotate genes as exploratory.
@@ -635,7 +641,7 @@ Rank outlier windows and annotate genes as exploratory.
 Week 15 · Functional context
 </div>
 <h3 class="anchored">
-Do enriched functions improve the interpretation?
+<a href="week-15.html">Do enriched functions improve the interpretation?</a>
 </h3>
 <p>
 Audit the available TAIR10 defense annotation and determine whether GO enrichment inputs are adequate.
@@ -652,7 +658,7 @@ Audit the available TAIR10 defense annotation and determine whether GO enrichmen
 Week 16 · Synthesis and reproducibility
 </div>
 <h3 class="anchored">
-What does the combined evidence actually support?
+<a href="week-16.html">What does the combined evidence actually support?</a>
 </h3>
 <p>
 Reproduce figures and integrate climate, structure and candidate-window evidence.
@@ -668,6 +674,9 @@ Reproduce figures and integrate climate, structure and candidate-window evidence
 </p>
 </article>
 </div>
+<p>
+<a class="btn btn-dark" href="https://forms.gle/ZyjFaCmsdLxJcNKm7" aria-label="Express interest in additional support beyond the lessons">Express interest in additional support</a>
+</p>
 </section>
 <section id="weekly-analyses-and-scientific-findings" class="level2">
 <h2 class="anchored" data-anchor-id="weekly-analyses-and-scientific-findings">Weekly analyses and scientific findings</h2>
@@ -694,9 +703,9 @@ Reproduce figures and integrate climate, structure and candidate-window evidence
 <tr class="odd">
 <td style="text-align: center;">1</td>
 <td style="text-align: left;">What environments were sampled?</td>
-<td style="text-align: left;">Accession locations and climate summaries.</td>
+<td style="text-align: left;">Gridded climate estimates at accession locations.</td>
 <td style="text-align: left;">Map, climate plots, prediction.</td>
-<td style="text-align: left;">Measured climate describes these samples, not adaptation.</td>
+<td style="text-align: left;">These estimates describe sampled locations, not adaptation.</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">2</td>
@@ -735,10 +744,10 @@ Reproduce figures and integrate climate, structure and candidate-window evidence
 </tr>
 <tr class="odd">
 <td style="text-align: center;">7</td>
-<td style="text-align: left;">Are sample identities joined correctly?</td>
-<td style="text-align: left;">VCF IDs, population key and climate metadata.</td>
-<td style="text-align: left;">Audited join and location map.</td>
-<td style="text-align: left;">Exact IDs must agree before population comparisons.</td>
+<td style="text-align: left;">Do population and climate records join correctly?</td>
+<td style="text-align: left;">VCF header, population key, climate metadata and a separate historical Day 1 crosswalk.</td>
+<td style="text-align: left;">Audited population join and location map.</td>
+<td style="text-align: left;">Metadata checks establish record membership; they do not compare the separate read-call and population-genotype tracks.</td>
 </tr>
 <tr class="even">
 <td style="text-align: center;">8</td>
@@ -809,11 +818,11 @@ Reproduce figures and integrate climate, structure and candidate-window evidence
 </section>
 <section id="learner-outputs" class="level2">
 <h2 class="anchored" data-anchor-id="learner-outputs">Learner outputs</h2>
-<p>Each week produces a figure or table, a one-parameter sensitivity comparison, and a short evidence-based research note. The final report records input hashes, software versions, denominators, uncertainty, limitations and a next experiment. Use the <a href="submission-rubric.html">submission rubric</a> when preparing work.</p>
+<p>Across the programme, learners produce figures and tables, test selected analytical choices, and write short evidence-based research notes. The final report records input hashes, software versions, denominators, uncertainty, limitations and a next experiment. Use the <a href="submission-rubric.html">submission rubric</a> when preparing work.</p>
 </section>
 <section id="data-access" class="level2">
 <h2 class="anchored" data-anchor-id="data-access">Data access</h2>
-<p>The notebooks obtain teaching inputs from a versioned public release or pinned official sources and verify files before use. You can download result tables and figures for further work in R. The <a href="data/data_manifest.tsv">technical data manifest</a> records sizes, hashes, provenance and delivery details.</p>
+<p>The published notebooks obtain teaching inputs from versioned public releases or pinned official sources and verify files before use. You can download result tables and figures for further work in R. The selected-read Chr4 demonstration and the separate precomputed 80-accession population analyses serve different purposes. The <a href="data/data_manifest.tsv">technical data manifest</a> records sizes, hashes, provenance and delivery details.</p>
 </section>
 <section id="future-directions" class="level2">
 <h2 class="anchored" data-anchor-id="future-directions">Future directions</h2>

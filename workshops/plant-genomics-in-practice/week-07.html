@@ -231,7 +231,7 @@ gtag('config', 'G-0LPGXESG7T', { 'anonymize_ip': true});
 </style>
 <section class="page-hero programme-hero" aria-labelledby="week-title">
 <div class="eyebrow">
-February · Weeks 5–8 · Week 07
+Weeks 5–8 · Week 07
 </div>
 <h1 id="week-title">
 Where do the 80 population VCF samples come from?
@@ -246,6 +246,9 @@ Audit exact IDs and join to the VCF population key and climate summary.
 <div class="week-quick-links" aria-label="Notebook and data links">
 <p><a class="button-secondary" href="notebooks/week_07.ipynb" download="">Download week 07 notebook</a> <a class="button-secondary" href="#week-data">Data and sources</a> <a class="btn btn-primary" href="https://colab.research.google.com/github/tahirali-biomics/tahirali-biomics.github.io/blob/gh-pages/workshops/plant-genomics-in-practice/notebooks/week_07.ipynb" target="_blank" rel="noopener">Open Python notebook in Google Colab</a> <span class="button-disabled" aria-disabled="true" title="R notebooks are under development">R notebook (planned)</span></p>
 </div>
+<p class="track-note">
+<strong>Two data tracks:</strong> Weeks 2–5 use four selected chromosome 4 read pairs for a regional variant demonstration. Weeks 6–16 use a separate precomputed 80-accession population VCF. This lesson checks population metadata and the historical Day 1 crosswalk; it does not compare read-derived and population genotypes. Matching accession labels alone do not establish genotype agreement.
+</p>
 <section id="scientific-background" class="level2">
 <h2 class="anchored" data-anchor-id="scientific-background">Scientific background</h2>
 <p>By the end of this week, learners will validate VCF-header IDs against the VCF-specific population key, join that key to the climate table, and audit the separate Day 1 metadata crosswalk independently.</p>
@@ -696,7 +699,7 @@ population_vcf/1001genomes_snp-short-indel_only_ACGTN_Dp10GQ20Q30_NoIndel_Bialle
 <h3 class="anchored" data-anchor-id="what-to-submit">What to submit</h3>
 <p>Download and use the <a href="submission-template.md">weekly research challenge submission template</a> to report your prediction, inputs, outputs, interpretation, limits and next step.</p>
 <p>Submit each key, count table, one verified map or table, interpretation and the distinct role of Day 1 metadata. Include your question and pre-analysis prediction, methods and parameter values, result table/figure, biological or methodological interpretation, an alternative explanation, limitations, and a concise conclusion.</p>
-<div id="387edb16" class="cell">
+<div id="39340dfa" class="cell">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Rebuild the two population-data joins and audit the separate Day 1 crosswalk.</span></span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd, subprocess</span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>challenge_dir<span class="op">=</span>OUT<span class="op">/</span><span class="st">"challenge_week07"</span><span class="op">;</span> challenge_dir.mkdir(parents<span class="op">=</span><span class="va">True</span>,exist_ok<span class="op">=</span><span class="va">True</span>)</span>
